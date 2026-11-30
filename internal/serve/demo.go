@@ -111,6 +111,9 @@ func newDemo(srv *server.Server) (*demo, error) {
 	d.hist.EnableNode(sine.ID(), demoHistory)
 	d.hist.RecordValue(sine.ID(), d.sine.Load())
 	srv.SetHistorian(d.hist)
+	if err := srv.EnableAnnotations(sine.ID()); err != nil {
+		return nil, err
+	}
 
 	d.level = add(DemoLevel, id.Double, demoLevelStart, readOnly|byte(ua.AccessLevelTypeCurrentWrite))
 	// Its DisplayName and Description may be written as well (write attr).

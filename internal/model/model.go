@@ -243,6 +243,10 @@ type HistoryValue struct {
 	StatusCode      uint32      `json:"statusCode"`
 	SourceTimestamp string      `json:"sourceTimestamp"`
 	ServerTimestamp string      `json:"serverTimestamp,omitempty"`
+	// How the value was modified (--mode modified).
+	ModificationTime string `json:"modificationTime,omitempty"`
+	UpdateType       string `json:"updateType,omitempty"`
+	UserName         string `json:"userName,omitempty"`
 }
 
 // BrowsePathResult represents a resolved browse path.

@@ -61,3 +61,22 @@ type View struct {
 	DisplayName     string `json:"displayName"`
 	ContainsNoLoops bool   `json:"containsNoLoops"`
 }
+
+// Annotation is an annotation in the history of a node (Part 11 §6.6.6).
+type Annotation struct {
+	NodeID         string `json:"nodeId"`
+	Time           string `json:"time"`
+	Message        string `json:"message,omitempty"`
+	UserName       string `json:"userName,omitempty"`
+	AnnotationTime string `json:"annotationTime,omitempty"`
+	Status         string `json:"status"`
+	StatusCode     uint32 `json:"statusCode"`
+}
+
+// HistoryCapability is a history capability of a server, one of its
+// aggregate functions, or a setting of the history of a node.
+type HistoryCapability struct {
+	Source string `json:"source"`
+	Name   string `json:"name"`
+	Value  any    `json:"value"`
+}
