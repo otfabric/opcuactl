@@ -305,6 +305,19 @@ opcuactl write value "${CONN[@]}" -n "ns=2;s=ArrayNode" \
 opcuactl get value "${CONN[@]}" -n "ns=2;s=Setpoint"
 ```
 
+A structure is a JSON object with its fields; opcuactl encodes it by the DataTypeDefinition the server has for the DataType of the node:
+
+```sh
+# Read it, change it, write it back
+opcuactl get value "${CONN[@]}" -n "ns=2;s=Pump1" --decode-types
+opcuactl write value "${CONN[@]}" -n "ns=2;s=Pump1" --type struct \
+  --value '{"Name":"P-101","Speed":{"Low":10,"High":1450}}' --dry-run
+opcuactl write value "${CONN[@]}" -n "ns=2;s=Pump1" --type struct \
+  --value '{"Name":"P-101","Speed":{"Low":10,"High":1450}}' --yes
+```
+
+A field that is left out gets its default value (an optional field is absent), so send all fields that should stay. A field the structure does not have, or a value that does not fit, exits 2 and writes nothing.
+
 ---
 
 ## 6. Historical Data and Export
@@ -491,7 +504,7 @@ opcuactl call method "${CONN[@]}" \
   --arg-json '[42, "hello"]'
 ```
 
-The JSON values take the types of the method's InputArguments: for a method `Add(a Int32, b Int32)`, `--arg-json '[2, 40]'` sends two Int32. A value that does not fit (`2.5`, `3000000000`) is rejected with exit 2 before the call.
+The JSON values take the types of the method's InputArguments: for a method `Add(a Int32, b Int32)`, `--arg-json '[2, 40]'` sends two Int32. A value that does not fit (`2.5`, `3000000000`) is rejected with exit 2 before the call. A structure argument is an object with its fields: `--arg-json '[{"Low":10,"High":1450}]'`.
 
 ---
 
@@ -618,6 +631,23 @@ chmod 600 sg1-keys.json
 opcuactl pubsub decode secured.hex --keys-file sg1-keys.json
 ```
 
+With the roles for it, the same commands manage the Security Key Service (Part 14 §8):
+
+```sh
+# The SecurityGroups, and a new one
+opcuactl pubsub sks groups "${SKS[@]}"
+opcuactl pubsub sks add-group sg2 "${SKS[@]}" --key-lifetime 1h --max-future-keys 3 --yes
+
+# Use the next key now; or, after a leak or when a subscriber left that has the future keys,
+# make all keys invalid and create new ones
+opcuactl pubsub sks force-rotation sg1 "${SKS[@]}" --yes
+opcuactl pubsub sks invalidate-keys sg1 "${SKS[@]}" --yes
+
+# Push the saved keys to a publisher or subscriber that does not pull them (SetSecurityKeys);
+# the keys come from the file and are not printed
+opcuactl pubsub sks set-keys "${PLC[@]}" --keys-file sg1-keys.json --time-to-next-key 20m --yes
+```
+
 ---
 
 ## 15. Test a PubSub Subscriber
@@ -669,6 +699,21 @@ opcuactl pubsub config remove connection "${CONN[@]}" --node "$CONN_ID"
 ```
 
 The add-connection command also takes Ethernet and broker connections: `--url opc.eth://01-00-5E-00-00-01 --interface eth0`, `--url mqtt://broker:1883 --mqtt-version 5.0`, or `--url amqp://broker:5672 --transport-property target-capabilities=queue` (`--transport-property` is repeatable and becomes the ConnectionProperties of the connection).
+
+A whole configuration goes from one server to the next as a file (`PLC` and `SPARE` are the flags of the two servers):
+
+```sh
+opcuactl pubsub config export "${PLC[@]}" --out pubsub.json
+
+# Is the file valid? What would change? Both exit 1 when there is a problem
+opcuactl pubsub config import pubsub.json --validate
+opcuactl pubsub config import pubsub.json "${SPARE[@]}" --mode update --dry-run
+
+# Make all changes or none (--partial: those the server can make, exit 7 when some fail)
+opcuactl pubsub config import pubsub.json "${SPARE[@]}" --mode update --yes
+```
+
+The NodeIds of the published Variables have the namespace indexes of the server that wrote the file: check them when the two servers differ.
 
 ---
 
@@ -1464,6 +1509,12 @@ opcuactl roles show Operator "${SEC[@]}"
 # Grant it to the user, or to all certificates of a trusted client application
 opcuactl roles grant Operator "${SEC[@]}" --identity user:joe
 opcuactl roles grant Operator "${SEC[@]}" --identity trusted-application
+
+# Let the Operator write the node: take its permissions, change them, set them.
+# The array replaces the permissions of all roles
+opcuactl get permissions "${CONN[@]}" -n "ns=2;s=Setpoint" --format json | jq -c '.[0].rolePermissions' > perms.json
+opcuactl write attr "${SEC[@]}" -n "ns=2;s=Setpoint" --attr RolePermissions \
+  --value "$(jq -c 'map(if .role == "Operator" then .permissions += ["Write"] else . end)' perms.json)" --dry-run
 
 # An audit of all roles, for the files
 opcuactl roles list "${SEC[@]}" --format json > "roles-$(date +%F).json"

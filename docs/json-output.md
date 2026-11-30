@@ -117,7 +117,7 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 
 `role`, `roleId`, `permissions`
 
-**Change** — one change of the address space or the configuration of a server: the `nodes`, `roles`, `file` and `gds keycredential` commands, `history annotate` and `delete-annotations`, `diagnostics request-state`. `target` is what was changed, `nodeId` the node the change created.
+**Change** — one change of the address space or the configuration of a server: the `nodes`, `roles`, `file` and `gds keycredential` commands, `history annotate` and `delete-annotations`, `diagnostics request-state`, `pubsub config import`, the `pubsub sks` and `fx vars` commands that change something. `target` is what was changed, `nodeId` the node the change created. With `pubsub config import` a `status` of `NotApplied` (and `statusCode` Good) is a change the server accepted and did not make because it made none of them; with `--dry-run` `status` is Good, or what the server would refuse the change with.
 
 `action`, `target`, `nodeId`?, `status`, `statusCode`
 
@@ -264,6 +264,10 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 **SecurityKey** — one key of a SecurityGroup.
 
 `tokenId`, `length`, `key`?
+
+**SecurityGroup** — a SecurityGroup of a Security Key Service, or a folder of them (`kind`: `group` or `folder`), of `pubsub sks groups`. `path` is the names of the folders it is in and its own, with slashes; `folder` the node of the folder it is in.
+
+`kind`, `name`, `path`, `nodeId`, `folder`, `securityGroupId`?, `keyLifetime`?, `securityPolicyUri`?, `maxFutureKeyCount`, `maxPastKeyCount`
 
 **PubSubComponent** — a component of the PublishSubscribe configuration of a server.
 
@@ -470,6 +474,10 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 **FxCMWrite** — one write of an edit.
 
 `path`, `nodeId`?, `value`, `status`?, `statusCode`?
+
+**FxStoredVariable** — a configuration Variable a FunctionalEntity stored, of `fx vars list` (§6.4.6.5). `arrayIndex` is the element of an array that is stored; without it `value` is the whole value.
+
+`nodeId`, `arrayIndex`?, `value`, `type`?
 
 ### GDS and certificate management
 

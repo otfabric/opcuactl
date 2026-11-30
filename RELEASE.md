@@ -5,7 +5,7 @@
 **Date:** 2026-11-30
 **Previous release:** v0.23.0
 
-Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: trust lists with revocation lists, roles, permissions, files, node management, views, annotations, log records, KeyCredentials, aggregates in subscriptions, mDNS and discovery watches. Changes that need attention when upgrading: the policies Basic128Rsa15 and Basic256 need `--allow-obsolete-policy`; `gds trustlist add` and `set`, and `serve` for its clients, take a CA with its CRL; `gds self-signed` needs `--replace` where the server has a certificate; RawData String and ByteString fields of `pubsub` need a MaxStringLength.
+Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: trust lists with revocation lists, roles, permissions, files, node management, views, annotations, log records, KeyCredentials, aggregates in subscriptions, mDNS and discovery watches, PubSub configurations from a file, SecurityGroups, stored UAFX Variables and structures from plain JSON. Changes that need attention when upgrading: the policies Basic128Rsa15 and Basic256 need `--allow-obsolete-policy`; `gds trustlist add` and `set`, and `serve` for its clients, take a CA with its CRL; `gds self-signed` needs `--replace` where the server has a certificate; RawData String and ByteString fields of `pubsub` need a MaxStringLength.
 
 ### Added
 
@@ -24,6 +24,11 @@ Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: 
 - `discover mdns` finds servers without a discovery server; `discover watch-servers` and `watch-endpoints` report new servers and changed endpoints.
 - `get log` reads the records of a LogObject (Part 26), also those of a UAFX AutomationComponent and ConnectionManager.
 - `gds keycredential list|create|update|delete` manage the KeyCredentials of a server (Part 12 §8.6); the secret comes from a file.
+- `pubsub config import` adds, updates or removes the PubSub components of a file, as `pubsub config export` writes it (CloseAndUpdate, Part 14 §9.1.3.7.6). `--validate` checks the file without a server, `--dry-run` compares it with the server; both exit 1 when there is a problem. The server makes all changes or none, unless `--partial`.
+- `pubsub sks groups`, `add-group`, `remove-group`, `add-folder` and `remove-folder` manage the SecurityGroups of a Security Key Service (Part 14 §8.5), `invalidate-keys` and `force-rotation` their keys (§8.4), and `set-keys` pushes keys from a file to a publisher or subscriber (§9.1.3.3).
+- `fx vars list|set|clear` work with the configuration Variables a FunctionalEntity stores (OPC 10000-81 §6.4.6).
+- `write value --type struct` (`--data-type`) and the JSON arguments of `call method` take structures as plain JSON, encoded by the DataTypeDefinition of the server.
+- `write attr --attr RolePermissions` takes the array `get permissions` prints.
 - `diagnostics request-state` calls RequestServerStateChange (Part 5 §9.4).
 - The new commands that change a server ask on a terminal and need `--yes` without one (exit 2).
 - `serve`: `Demo.Sine` keeps annotations.

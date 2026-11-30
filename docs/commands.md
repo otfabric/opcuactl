@@ -919,7 +919,7 @@ Inspect the OPC UA FX model of a server, establish its connections and manage Co
 opcuactl fx [command]
 ```
 
-Subcommands: [`close`](#opcuactl-fx-close), [`cm`](#opcuactl-fx-cm), [`connect`](#opcuactl-fx-connect), [`inspect`](#opcuactl-fx-inspect).
+Subcommands: [`close`](#opcuactl-fx-close), [`cm`](#opcuactl-fx-cm), [`connect`](#opcuactl-fx-connect), [`inspect`](#opcuactl-fx-inspect), [`vars`](#opcuactl-fx-vars).
 
 ## opcuactl fx close
 
@@ -1033,6 +1033,50 @@ opcuactl fx inspect [flags]
 | `--max-components` | `int` | Most AutomationComponents and ConnectionManagers read (0: 256) |
 | `--max-depth` | `int` | Most levels of SubFunctionalEntities read (0: 8) |
 | `--max-nodes` | `int` | Most nodes read in all; more ends with the report so far and exit 7 (0: 10000) |
+
+## opcuactl fx vars
+
+Manage the stored configuration Variables of a FunctionalEntity.
+
+```text
+opcuactl fx vars [command]
+```
+
+Subcommands: [`clear`](#opcuactl-fx-vars-clear), [`list`](#opcuactl-fx-vars-list), [`set`](#opcuactl-fx-vars-set).
+
+## opcuactl fx vars clear
+
+Clear the stored values of configuration Variables (ClearStoredVariables).
+
+```text
+opcuactl fx vars clear <FunctionalEntity> <variable>... [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl fx vars list
+
+List the stored Variables with their values (ListStoredVariables).
+
+```text
+opcuactl fx vars list <FunctionalEntity> [flags]
+```
+
+No flags of its own; the global flags apply.
+
+## opcuactl fx vars set
+
+Store the values of configuration Variables (SetStoredVariables).
+
+```text
+opcuactl fx vars set <FunctionalEntity> <variable>... [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds
 
@@ -2107,6 +2151,8 @@ opcuactl nodes delete-ref <source> <target> [flags]
 | `--inverse` |  | The reference points from the target to the source |
 | `--one-side` |  | Keep the opposite reference of the target |
 | `--ref` | `string` | Reference type (required) |
+| `--target-namespace` | `string` | Namespace URI of a target on another server |
+| `--target-server` | `string` | ApplicationUri of the server the target is on (default: this server) |
 | `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl ping
@@ -2175,7 +2221,7 @@ Show and change the PubSub configuration of a server.
 opcuactl pubsub config [command]
 ```
 
-Subcommands: [`add-action`](#opcuactl-pubsub-config-add-action), [`add-connection`](#opcuactl-pubsub-config-add-connection), [`add-dataset`](#opcuactl-pubsub-config-add-dataset), [`add-reader`](#opcuactl-pubsub-config-add-reader), [`add-reader-group`](#opcuactl-pubsub-config-add-reader-group), [`add-writer`](#opcuactl-pubsub-config-add-writer), [`add-writer-group`](#opcuactl-pubsub-config-add-writer-group), [`diagnostics`](#opcuactl-pubsub-config-diagnostics), [`disable`](#opcuactl-pubsub-config-disable), [`enable`](#opcuactl-pubsub-config-enable), [`export`](#opcuactl-pubsub-config-export), [`remove`](#opcuactl-pubsub-config-remove), [`reserve-ids`](#opcuactl-pubsub-config-reserve-ids), [`show`](#opcuactl-pubsub-config-show).
+Subcommands: [`add-action`](#opcuactl-pubsub-config-add-action), [`add-connection`](#opcuactl-pubsub-config-add-connection), [`add-dataset`](#opcuactl-pubsub-config-add-dataset), [`add-reader`](#opcuactl-pubsub-config-add-reader), [`add-reader-group`](#opcuactl-pubsub-config-add-reader-group), [`add-writer`](#opcuactl-pubsub-config-add-writer), [`add-writer-group`](#opcuactl-pubsub-config-add-writer-group), [`diagnostics`](#opcuactl-pubsub-config-diagnostics), [`disable`](#opcuactl-pubsub-config-disable), [`enable`](#opcuactl-pubsub-config-enable), [`export`](#opcuactl-pubsub-config-export), [`import`](#opcuactl-pubsub-config-import), [`remove`](#opcuactl-pubsub-config-remove), [`reserve-ids`](#opcuactl-pubsub-config-reserve-ids), [`show`](#opcuactl-pubsub-config-show).
 
 ## opcuactl pubsub config add-action
 
@@ -2351,6 +2397,22 @@ opcuactl pubsub config export [flags]
 |---|---|---|
 | `--out` | `string` | Write the configuration to this file |
 | `--ua-encoding` | `string` | OPC UA encoding of the output (json\|json-verbose\|json-reversible\|json-nonreversible\|xml) (default "json-reversible") |
+
+## opcuactl pubsub config import
+
+Change the PubSub configuration of a server from a file (CloseAndUpdate).
+
+```text
+opcuactl pubsub config import <file> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--dry-run` |  | Print the changes, compared with the configuration of the server, and make none |
+| `--mode` | `string` | What to do with the elements of the file (add\|update\|remove) (default "add") |
+| `--partial` |  | Let the server make the changes it can instead of all or none |
+| `--validate` |  | Check the file, without a server |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config remove
 
@@ -2547,7 +2609,49 @@ Security Key Service (SKS) client.
 opcuactl pubsub sks [command]
 ```
 
-Subcommands: [`get-keys`](#opcuactl-pubsub-sks-get-keys).
+Subcommands: [`add-folder`](#opcuactl-pubsub-sks-add-folder), [`add-group`](#opcuactl-pubsub-sks-add-group), [`force-rotation`](#opcuactl-pubsub-sks-force-rotation), [`get-keys`](#opcuactl-pubsub-sks-get-keys), [`groups`](#opcuactl-pubsub-sks-groups), [`invalidate-keys`](#opcuactl-pubsub-sks-invalidate-keys), [`remove-folder`](#opcuactl-pubsub-sks-remove-folder), [`remove-group`](#opcuactl-pubsub-sks-remove-group), [`set-keys`](#opcuactl-pubsub-sks-set-keys).
+
+## opcuactl pubsub sks add-folder
+
+Add a folder for SecurityGroups (AddSecurityGroupFolder).
+
+```text
+opcuactl pubsub sks add-folder <name> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--folder` | `string` | Folder to add it to: a path or NodeId (default: SecurityGroups) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl pubsub sks add-group
+
+Add a SecurityGroup (AddSecurityGroup).
+
+```text
+opcuactl pubsub sks add-group <name> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--folder` | `string` | Folder to add it to: a path or NodeId (default: SecurityGroups) |
+| `--key-lifetime` | `duration` | Lifetime of a key (0: that of the service) |
+| `--max-future-keys` | `uint32` | Future keys the service keeps (0: those of the service) |
+| `--max-past-keys` | `uint32` | Past keys the service keeps |
+| `--policy` | `string` | SecurityPolicyUri of the keys (default: that of the service) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl pubsub sks force-rotation
+
+Go to the next key of a SecurityGroup (ForceKeyRotation).
+
+```text
+opcuactl pubsub sks force-rotation <SecurityGroupId|path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub sks get-keys
 
@@ -2563,6 +2667,67 @@ opcuactl pubsub sks get-keys [flags]
 | `--security-group` | `string` | SecurityGroupId |
 | `--show-keys` |  | Print the key material (base64); treat the output as a secret |
 | `--starting-token` | `uint32` | First token id wanted (0 = the current key) |
+
+## opcuactl pubsub sks groups
+
+List the SecurityGroups of a Security Key Service.
+
+```text
+opcuactl pubsub sks groups [flags]
+```
+
+No flags of its own; the global flags apply.
+
+## opcuactl pubsub sks invalidate-keys
+
+Invalidate the keys of a SecurityGroup (InvalidateKeys).
+
+```text
+opcuactl pubsub sks invalidate-keys <SecurityGroupId|path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl pubsub sks remove-folder
+
+Remove a folder of SecurityGroups (RemoveSecurityGroupFolder).
+
+```text
+opcuactl pubsub sks remove-folder <path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl pubsub sks remove-group
+
+Remove a SecurityGroup (RemoveSecurityGroup).
+
+```text
+opcuactl pubsub sks remove-group <SecurityGroupId|path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl pubsub sks set-keys
+
+Give a publisher or subscriber the keys of a SecurityGroup (SetSecurityKeys).
+
+```text
+opcuactl pubsub sks set-keys [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--keys-file` | `string` | File with the keys, saved with 'pubsub sks get-keys --show-keys --format json' |
+| `--security-group` | `string` | SecurityGroupId (default: that of the file) |
+| `--time-to-next-key` | `duration` | Time until the next key is used (default: that of the file) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub subscribe
 
@@ -2794,7 +2959,7 @@ opcuactl write attr [flags]
 | `--attr` | `string` | Attribute name or numeric id (required; e.g. DisplayName, Description, AccessLevel) |
 | `--dry-run` |  | Read the current attribute and show the conversion, do not write |
 | `--node`, `-n` | `string` | Target node ID (required) |
-| `--type` | `string` | Value type (auto\|bool\|byte\|uint16\|int32\|uint32\|double\|string\|localizedtext\|qualifiedname\|nodeid\|uint32-array\|ua-json\|ua-xml); auto: the data type of the attribute (default "auto") |
+| `--type` | `string` | Value type (auto\|bool\|byte\|uint16\|int32\|uint32\|double\|string\|localizedtext\|qualifiedname\|nodeid\|uint32-array\|role-permissions\|ua-json\|ua-xml); auto: the data type of the attribute (default "auto") |
 | `--value` | `string` | Value to write (required) |
 | `--yes` |  | Skip write confirmation prompt |
 
@@ -2808,9 +2973,10 @@ opcuactl write value [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
+| `--data-type` | `string` | DataType of --type struct: a NodeId or a standard name (default: the DataType of the node) |
 | `--dry-run` |  | Validate and parse only, do not send to server |
 | `--index-range` | `string` | OPC UA index range for array writes (e.g. "0:2") |
 | `--node`, `-n` | `string` | Target node ID (required) |
-| `--type` | `string` | Value type (bool\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json\|ua-json\|ua-xml) (default "string") |
+| `--type` | `string` | Value type (bool\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json\|struct\|ua-json\|ua-xml) (default "string") |
 | `--value` | `string` | Value to write (required) |
 | `--yes` |  | Skip write confirmation prompt |

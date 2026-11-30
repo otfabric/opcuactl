@@ -57,6 +57,7 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 ### PubSub Keys
 
 - `pubsub sks get-keys` prints key material only with `--show-keys`; the keys it prints (and the `--keys-file` it is saved to) decrypt and forge the messages of the SecurityGroup until the keys rotate — treat them like a password (`chmod 600`, do not commit them)
+- `pubsub sks set-keys` takes keys from `--keys-file` only and never prints them
 - Prefer `--security-group`, which pulls keys from the Security Key Service when needed and keeps them in memory only
 - Broker passwords (MQTT, AMQP): prefer `OPCUACTL_BROKER_PASSWORD` over `--broker-password`; `--mqtt-password` and `OPCUACTL_MQTT_PASSWORD` are the deprecated names of v0.4
 
