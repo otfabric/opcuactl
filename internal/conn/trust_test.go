@@ -352,3 +352,29 @@ func TestFileError(t *testing.T) {
 		t.Errorf("a flag: %v", err)
 	}
 }
+
+// An issuer that --trusted-cert does not have names the server certificate and
+// what to pass; with a trust list the list is the answer.
+func TestUntrusted_unknownIssuer(t *testing.T) {
+	t.Parallel()
+	cause := fmt.Errorf("connecting: %w", x509.UnknownAuthorityError{})
+	cfg := Config{TrustedCertFiles: []string{"ca.der"}, remoteCert: LeafCertificate([]byte{0x30, 0x00, 0x30, 0x00})}
+	err := cfg.explain(cause)
+	var untrusted *UntrustedCertificateError
+	if !errors.As(err, &untrusted) || untrusted.NoTrustList || untrusted.Thumbprint != Thumbprint([]byte{0x30, 0x00}) {
+		t.Fatalf("got %#v", err)
+	}
+	if !strings.Contains(err.Error(), "none of them issued it") || !strings.Contains(err.Error(), untrusted.Thumbprint) {
+		t.Errorf("got %q", err)
+	}
+	if !errors.As(err, new(x509.UnknownAuthorityError)) {
+		t.Error("the cause is lost")
+	}
+	cfg.TrustListDir = "pki"
+	if err := cfg.untrusted(cause); err != nil {
+		t.Errorf("with a trust list: %v", err)
+	}
+	if got := LeafCertificate([]byte("no DER")); string(got) != "no DER" {
+		t.Errorf("got %q", got)
+	}
+}
