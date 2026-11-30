@@ -26,7 +26,7 @@ Examples:
   opcuactl get server --endpoint opc.tcp://localhost:4840
   opcuactl get permissions --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temp"`,
 	}
-	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd(), newGetPermissionsCmd())
+	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd(), newGetPermissionsCmd(), newGetLogCmd())
 	return cmd
 }
 

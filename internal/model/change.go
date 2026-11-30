@@ -144,3 +144,27 @@ type ServerState struct {
 	ShutdownReason      string  `json:"shutdownReason,omitempty"`
 	EstimatedReturnTime string  `json:"estimatedReturnTime,omitempty"`
 }
+
+// KeyCredential is a credential a server uses for a resource (Part 12 §8.6).
+// The secret cannot be read.
+type KeyCredential struct {
+	NodeID        string   `json:"nodeId"`
+	Name          string   `json:"name"`
+	ResourceURI   string   `json:"resourceUri"`
+	ProfileURI    string   `json:"profileUri"`
+	EndpointURLs  []string `json:"endpointUrls"`
+	ServiceStatus string   `json:"serviceStatus,omitempty"`
+}
+
+// LogRecord is a record of a LogObject (Part 26 §5).
+type LogRecord struct {
+	Time       string         `json:"time"`
+	Severity   uint16         `json:"severity"`
+	Message    string         `json:"message"`
+	EventType  string         `json:"eventType,omitempty"`
+	SourceNode string         `json:"sourceNode,omitempty"`
+	SourceName string         `json:"sourceName,omitempty"`
+	TraceID    string         `json:"traceId,omitempty"`
+	SpanID     string         `json:"spanId,omitempty"`
+	Data       map[string]any `json:"data,omitempty"`
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/otfabric/go-opcua/server"
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
+	"github.com/otfabric/opcuactl/internal/serve"
 )
 
 // jsonLines decodes newline-delimited JSON.
@@ -231,4 +232,16 @@ func TestE2E_RequestState(t *testing.T) {
 	_ = s
 	plain := startServer(t)
 	refused(t, exitPermission, []string{"diagnostics", "request-state", "suspended", "--yes", "-e", plain.url}, "only an administrator")
+}
+
+func TestE2E_MonitorAggregate(t *testing.T) {
+	s, ep := startDemo(t, "--sim-interval", "20ms")
+	args := []string{"monitor", "value", "-e", ep, "-n", s.node(serve.DemoSine)}
+	got := jsonLines[model.MonitoredValue](t, mustRun(t, append(args, "--aggregate", "count", "--processing-interval", "200ms", "--sampling", "20ms", "--count", "2", "--duration", "20s", "--jsonl")...))
+	if len(got) != 2 {
+		t.Errorf("values = %+v", got)
+	}
+	refused(t, exitUsage, append(args, "--aggregate", "count"), "--processing-interval")
+	refused(t, exitUsage, append(args, "--aggregate", "median", "--processing-interval", "1s"))
+	refused(t, exitUsage, append(args, "--aggregate", "count", "--processing-interval", "1s", "--trigger", "status"), "does not go with")
 }
