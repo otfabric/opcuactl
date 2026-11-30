@@ -13,6 +13,7 @@ import (
 
 	uaerrors "github.com/otfabric/go-opcua/errors"
 	"github.com/otfabric/go-opcua/ua"
+	"github.com/otfabric/opcuactl/internal/conn"
 )
 
 // Process exit codes: the organisation table (docs/exitcodes.md).
@@ -71,7 +72,10 @@ func refine(code int, err error) int {
 	if code == exitPartial || code == exitFindings {
 		return code
 	}
-	var pe *fs.PathError
+	var (
+		pe *fs.PathError
+		fe *conn.FileError
+	)
 	switch {
 	case errors.Is(err, context.Canceled):
 		return exitInterrupted
@@ -81,7 +85,7 @@ func refine(code int, err error) int {
 		return exitUnsupported
 	case errors.Is(err, ua.StatusBadUserAccessDenied), errors.Is(err, fs.ErrPermission):
 		return exitPermission
-	case code == exitUsage && errors.As(err, &pe):
+	case code == exitUsage && errors.As(err, &pe), errors.As(err, &fe):
 		return exitInvalidInput
 	case code == exitProtocol && connectionLost(err):
 		return exitTransport

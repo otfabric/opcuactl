@@ -283,3 +283,22 @@ func TestE2E_ServeClientTrustList(t *testing.T) {
 		t.Error("a client was accepted without a CRL of its CA")
 	}
 }
+
+// TestE2E_MissingFiles: a file of the configuration that is missing is an
+// invalid input, wherever it is read.
+func TestE2E_MissingFiles(t *testing.T) {
+	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
+	s := secureServer(t, srvID.der, srvID)
+	missing := filepath.Join(t.TempDir(), "missing")
+	for _, c := range [][]string{
+		{"--security-policy", "auto", "--cert", missing, "--key", cli.keyFile, "--trusted-cert", srvID.certFile},
+		{"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt", "--cert", missing, "--key", cli.keyFile, "--trusted-cert", srvID.certFile},
+		{"--security-policy", "auto", "--cert", cli.certFile, "--key", missing, "--trusted-cert", srvID.certFile},
+		{"--security-policy", "auto", "--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", missing},
+	} {
+		refused(t, exitInvalidInput, append([]string{"get", "value", "-n", s.node("Int32"), "-e", s.url}, c...), "no such file")
+		refused(t, exitInvalidInput, append([]string{"alarms", "list", "-e", s.url}, c...), "no such file")
+	}
+	refused(t, exitInvalidInput, []string{"alarms", "list", "-e", s.url, "--security-policy", "auto", "--create-cert",
+		"--cert", filepath.Join(cli.certFile, "c"), "--key", filepath.Join(cli.certFile, "k"), "--trusted-cert", srvID.certFile}, "--create-cert")
+}

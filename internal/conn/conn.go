@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -198,17 +199,33 @@ func (cfg *Config) NewChannel(ctx context.Context, extra ...opcua.Option) (*opcu
 	return cfg.newClient(ctx, false, extra...)
 }
 
+// FileError is an error about a file of the configuration, as --cert, that
+// cannot be opened. It comes before the connection to the endpoint.
+type FileError struct{ err error }
+
+func (e *FileError) Error() string { return e.err.Error() }
+
+func (e *FileError) Unwrap() error { return e.err }
+
+// fileError returns err as a FileError where a file is the cause.
+func fileError(err error) error {
+	if pe := (*fs.PathError)(nil); errors.As(err, &pe) {
+		return &FileError{err: err}
+	}
+	return err
+}
+
 func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.Option) (*opcua.Client, error) {
 	if err := cfg.RequireEndpoint(); err != nil {
 		return nil, err
 	}
 
 	if err := cfg.createCert(); err != nil {
-		return nil, err
+		return nil, fileError(err)
 	}
 	opts, err := cfg.buildOptions(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fileError(err)
 	}
 
 	c, err := opcua.NewClient(cfg.Endpoint, append(opts, extra...)...)
@@ -219,7 +236,7 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 		return nil, fmt.Errorf("%w: set --security-policy (auto, or a policy) with --trusted-cert, or accept this with --insecure-no-security", err)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("creating client: %w", err)
+		return nil, fileError(fmt.Errorf("creating client: %w", err))
 	}
 
 	connectCtx := ctx

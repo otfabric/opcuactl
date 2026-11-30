@@ -37,6 +37,7 @@ Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: 
 - `history update-events`: `insert` and `update` send the fields an event requires (ReceiveTime, SourceNode, Severity, and a null SourceName or Message); with `replace` the server keeps the fields that are not given (Part 11 §6.9.4.2, §6.9.4.3).
 - `history value` follows the continuation points of modified, processed and at-time reads too, and lets the server use its own aggregate configuration, where it sent one with zero percentages.
 - PubSub: `pubsub publish` numbers its messages from 0; a String or ByteString field with RawData encoding has a MaxStringLength, `--field Name:String/64` (Part 14 §7.2.4.5.11), with `decode` and `subscribe` too.
+- A missing file of the security configuration (`--cert` with `--security-policy auto`, `--trusted-cert`, …) exits 3 in every command; some exited 4.
 
 ---
 ## v0.23.0
