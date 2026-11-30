@@ -45,6 +45,13 @@ func startFxCMServer(t *testing.T) *fxCMServer {
 // the ConnectionManagerConfiguration file.
 func startFxCMServerWith(t *testing.T, editable, file bool) *fxCMServer {
 	t.Helper()
+	return startFxCMServerLog(t, editable, file, nil)
+}
+
+// startFxCMServerLog starts the server with a ConnectionManagerLog, unless log
+// is nil.
+func startFxCMServerLog(t *testing.T, editable, file bool, log *fxserver.LogOptions) *fxCMServer {
+	t.Helper()
 	srv, err := server.New(
 		server.EndPoint("localhost", 0),
 		server.InsecureNoSecurity(),
@@ -63,13 +70,14 @@ func startFxCMServerWith(t *testing.T, editable, file bool) *fxCMServer {
 			opcua.ApplicationURI(cmAppURI), opcua.InsecureNoSecurity(), opcua.DialTimeout(time.Second),
 		}},
 		ApplicationURI: cmAppURI,
+		TraceCalls:     log != nil,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &fxCMServer{srv: srv, m: m}
 	cm, err := fxserver.EnableConnectionManager(srv, ns, fxserver.ConnectionManagerOptions{
-		Manager: m, Editable: editable, File: file,
+		Manager: m, Editable: editable, File: file, Log: log,
 		Authorizer: func(ctx context.Context, r fxserver.CMRequest) ua.StatusCode {
 			if s.deny.Load() {
 				return ua.StatusBadUserAccessDenied

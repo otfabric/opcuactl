@@ -3,6 +3,7 @@
 package opcuactl
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -18,7 +19,7 @@ import (
 
 // writeAttrTypeValues are the --type values of write attr.
 var writeAttrTypeValues = []string{"auto", "bool", "byte", "uint16", "int32", "uint32", "double", "string",
-	"localizedtext", "qualifiedname", "nodeid", "uint32-array", "ua-json", "ua-xml"}
+	"localizedtext", "qualifiedname", "nodeid", "uint32-array", "role-permissions", "ua-json", "ua-xml"}
 
 // attributeType is the --type of an attribute's data type (Part 3 §5, the
 // attributes of the NodeClasses); "" for a structure, which needs ua-json
@@ -46,6 +47,8 @@ func attributeType(attr ua.AttributeID) string {
 		return "double"
 	case ua.AttributeIDArrayDimensions:
 		return "uint32-array"
+	case ua.AttributeIDRolePermissions:
+		return "role-permissions"
 	}
 	return ""
 }
@@ -59,6 +62,8 @@ func attributeValue(value, typ string) (any, error) {
 			return nil, err
 		}
 		return v.Value(), nil
+	case "role-permissions":
+		return parse.RolePermissions(value)
 	case "bool", "boolean":
 		return strconv.ParseBool(value)
 	case "byte":
@@ -135,8 +140,15 @@ get attr.
   AccessLevel, UserAccessLevel, EventNotifier, WriteMask, AccessLevelEx
                                           a number (decimal, or 0x.. hex)
   IsAbstract, Historizing, Executable, ...  true or false
+  RolePermissions                         a JSON array, as the rolePermissions
+                                          of get permissions --format json:
+                                          the roles with their permissions, by
+                                          name or as a number
 --type ua-json and ua-xml take a Variant in the OPC UA JSON or XML encoding,
-for the structured attributes (RolePermissions, DataTypeDefinition).
+for the other structured attributes (DataTypeDefinition, ...).
+
+RolePermissions replaces the permissions of every role of the node: one that
+is not in the array has none. Take what get permissions prints and change it.
 
 Servers let a client write an attribute only when the WriteMask of the node
 allows it (Part 3, WriteMask); other writes are refused, typically with
@@ -149,7 +161,8 @@ Examples:
   opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr DisplayName --value "en:Temperature"
   opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr Description --value "Tank 1 temperature" --yes
   opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr Historizing --value true
-  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr AccessLevel --value 0x03 --dry-run`,
+  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr AccessLevel --value 0x03 --dry-run
+  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr RolePermissions --value '[{"role":"Operator","permissions":["Browse","Read"]}]'`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if nodeStr == "" {
@@ -268,17 +281,36 @@ func writableAttributeNames() []string {
 	return out
 }
 
+// attributeView is the value of an attribute as it is printed: role
+// permissions with the names of the permissions, as --value takes them.
+func attributeView(v any) any {
+	list, ok := v.([]*ua.ExtensionObject)
+	if !ok {
+		return v
+	}
+	out := []model.RolePermission{}
+	for _, eo := range list {
+		if p, ok := roleOf(eo); ok {
+			out = append(out, model.RolePermission{Role: cmp.Or(wellKnownRole(p.RoleID), p.RoleID.String()), RoleID: p.RoleID.String(), Permissions: permissionNames(p.Permissions)})
+		}
+	}
+	if len(out) != len(list) {
+		return v
+	}
+	return out
+}
+
 // writeAttrDryRun reads the attribute, when the server can be reached, and
 // prints what would be written.
 func writeAttrDryRun(ctx context.Context, nodeID *ua.NodeID, attr ua.AttributeID, goVal any, typ string) error {
-	result := model.DryRunResult{NodeID: nodeID.String(), Attribute: friendlyAttrName(attr), NewValue: goVal, NewType: typ, Status: "DryRun"}
+	result := model.DryRunResult{NodeID: nodeID.String(), Attribute: friendlyAttrName(attr), NewValue: attributeView(goVal), NewType: typ, Status: "DryRun"}
 	if c, err := connCfg.NewClient(ctx); err == nil {
 		defer func() { _ = c.Close(ctx) }()
 		opCtx, opCancel := connCfg.TimeoutContext(ctx)
 		defer opCancel()
 		resp, err := c.Read(opCtx, &ua.ReadRequest{NodesToRead: []*ua.ReadValueID{{NodeID: nodeID, AttributeID: attr}}})
 		if err == nil && len(resp.Results) == 1 && resp.Results[0].Status == ua.StatusOK && resp.Results[0].Value != nil {
-			result.CurrentValue = resp.Results[0].Value.Value()
+			result.CurrentValue = attributeView(resp.Results[0].Value.Value())
 		}
 	}
 	w := newWriter()

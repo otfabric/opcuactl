@@ -31,6 +31,8 @@ func startTLSServer(t *testing.T, opts ...server.Option) *tlsServer {
 		server.ApplicationIdentity(cert.der, cert.key),
 		server.WebSocketEndPoint("localhost", 0),
 		server.HTTPSEndPoint("localhost", 0),
+		// opc.https offers a policy that has Sign (Part 6 §7.4.1).
+		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSign),
 		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt),
 	}, opts...)...)
 	port := func(a net.Addr) int {
@@ -45,6 +47,14 @@ func startTLSServer(t *testing.T, opts ...server.Option) *tlsServer {
 		wss:        fmt.Sprintf("opc.wss://localhost:%d", port(s.srv.WebSocketAddr())),
 		https:      fmt.Sprintf("opc.https://localhost:%d", port(s.srv.HTTPSAddr())),
 	}
+}
+
+// TLS encrypts opc.https: its endpoints have the mode Sign.
+func TestE2E_HTTPSSignAndEncrypt(t *testing.T) {
+	s, cli := startTLSServer(t), newIdentity(t, "rsa", clientURI)
+	refused(t, exitTransport, []string{"get", "value", "-n", "i=2258", "-e", s.https, "--tls-ca", s.cert.certFile,
+		"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
+		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", s.cert.certFile}, "None or Sign, Part 6 §7.4.1")
 }
 
 // TestE2E_HTTPSAndWebSocket runs commands over opc.wss and opc.https.

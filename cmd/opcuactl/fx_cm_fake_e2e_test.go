@@ -17,6 +17,7 @@ import (
 	"github.com/otfabric/go-opcua/uafx"
 	"github.com/otfabric/go-opcua/uafx/fxcmid"
 	"github.com/otfabric/go-opcua/uafx/fxserver"
+	"github.com/otfabric/go-opcua/uasc"
 	"github.com/otfabric/opcuactl/internal/model"
 )
 
@@ -59,8 +60,31 @@ func (a *fakeACL) deny(names map[string]bool, n *ua.NodeID) ua.StatusCode {
 	return ua.StatusOK
 }
 
-func (a *fakeACL) CheckBrowse(_ context.Context, _ *server.Session, n *ua.NodeID) ua.StatusCode {
-	return a.deny(a.browse, n)
+// browseHandler answers Browse of the nodes refuse names with
+// Bad_UserAccessDenied and shows the references to them, as servers do that
+// check the browsed node only. go-opcua's own Browse leaves out the
+// references to a node its AccessController refuses (Part 3 §8.55).
+func (a *fakeACL) browseHandler(_ context.Context, _ *uasc.SecureChannel, r ua.Request, _ uint32) (ua.Response, error) {
+	req := r.(*ua.BrowseRequest)
+	resp := &ua.BrowseResponse{ResponseHeader: &ua.ResponseHeader{
+		Timestamp:          time.Now(),
+		RequestHandle:      req.RequestHeader.RequestHandle,
+		ServiceDiagnostics: &ua.DiagnosticInfo{},
+		StringTable:        []string{},
+		AdditionalHeader:   ua.NewExtensionObject(nil),
+	}}
+	for _, br := range req.NodesToBrowse {
+		res := &ua.BrowseResult{StatusCode: a.deny(a.browse, br.NodeID)}
+		if res.StatusCode == ua.StatusOK {
+			ns, err := a.srv.Namespace(int(br.NodeID.Namespace()))
+			if err != nil {
+				return nil, err
+			}
+			res = ns.Browse(br)
+		}
+		resp.Results = append(resp.Results, res)
+	}
+	return resp, nil
 }
 
 func (a *fakeACL) CheckRead(_ context.Context, _ *server.Session, n *ua.NodeID) ua.StatusCode {
@@ -91,6 +115,7 @@ func startFakeCM(t *testing.T) *fakeCM {
 		t.Fatal(err)
 	}
 	acl.srv = srv
+	srv.RegisterHandler(id.BrowseRequestEncodingDefaultBinary, acl.browseHandler)
 	nss, err := fxserver.AddModel(srv, fxserver.ModelCM)
 	if err != nil {
 		t.Fatal(err)

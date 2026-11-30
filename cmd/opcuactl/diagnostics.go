@@ -50,7 +50,7 @@ Examples:
 		newDiagnosticsSubscriptionsCmd(),
 		newDiagnosticsSamplingCmd(),
 		newDiagnosticsEnableCmd(true),
-		newDiagnosticsEnableCmd(false),
+		newDiagnosticsEnableCmd(false), newDiagnosticsRequestStateCmd(),
 	)
 	return cmd
 }

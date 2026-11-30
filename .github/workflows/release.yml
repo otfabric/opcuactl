@@ -28,4 +28,8 @@ jobs:
       main-path: ./
       ldflags: "-s -w -X main.version=${VERSION} -X main.tag=${TAG} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}"
       run-tests: true
+      # The default also tests cmd/opcuactl. As in ci.yml, it runs in the cli
+      # job (10 min race): under the race detector it goes over the 120 s
+      # timeout this workflow gives a package.
+      test-exclude-regex: "(/example(s)?($|/)|/cmd/opcuactl$)"
     secrets: inherit

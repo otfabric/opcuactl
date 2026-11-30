@@ -316,8 +316,9 @@ func TestE2E_HistoryEventUpdates(t *testing.T) {
 		if !slices.Equal(msgs, []string{"first, corrected", "second", "third, updated", "fourth", "fifth"}) {
 			t.Errorf("messages %q", msgs)
 		}
-		// The replaced event keeps its Time, takes the fields given.
-		if recs[0].Fields["Time"] != "2001-03-01T00:00:00Z" || recs[0].Fields["Severity"] != float64(250) || recs[0].Fields["SourceName"] != nil {
+		// The replaced event keeps the fields that are not given (Part 11
+		// §6.9.4.3).
+		if recs[0].Fields["Time"] != "2001-03-01T00:00:00Z" || recs[0].Fields["Severity"] != float64(250) || recs[0].Fields["SourceName"] != "Demo" {
 			t.Errorf("replaced event %v", recs[0].Fields)
 		}
 	})
@@ -357,7 +358,7 @@ func TestE2E_HistoryEventUpdates(t *testing.T) {
 
 	t.Run("not writable", func(t *testing.T) {
 		res := del(6, "--event-id", "0x01", "-n", "i=2253")
-		if res[0].Status != ua.StatusBadHistoryOperationUnsupported.Symbol() {
+		if res[0].Status != ua.StatusBadUserAccessDenied.Symbol() {
 			t.Errorf("delete on the Server object %+v", res)
 		}
 		res = update(6, "-n", s.node("Nope"), "--event", `{"Message":"x"}`)

@@ -33,6 +33,9 @@ var fileFlags = map[string][]string{
 	"cert":         certFileExts,
 	"server-cert":  certFileExts,
 	"trusted-cert": certFileExts,
+	"issuer-cert":  certOrCRLExts,
+	"cert-issuer":  certFileExts,
+	"crl":          {"crl", "pem", "der"},
 	"tls-ca":       certFileExts,
 	"tls-cert":     certFileExts,
 	"csr":          {"pem", "der", "csr"},
@@ -54,7 +57,7 @@ var anyFileFlags = map[string]bool{
 }
 
 // dirFlags name a directory.
-var dirFlags = map[string]bool{"trust-dir": true, "trust-out": true}
+var dirFlags = map[string]bool{"trust-list": true, "trust-dir": true, "trust-out": true}
 
 func registerDefaultCompletions(c *cobra.Command) {
 	if c.Runnable() && c.ValidArgs == nil && c.ValidArgsFunction == nil {

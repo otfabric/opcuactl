@@ -384,3 +384,13 @@ type FxCMWrite struct {
 	Status     string `json:"status,omitempty"`
 	StatusCode uint32 `json:"statusCode,omitempty"`
 }
+
+// FxStoredVariable is a stored configuration Variable of a FunctionalEntity
+// (Part 81 §6.4.6.5).
+type FxStoredVariable struct {
+	NodeID string `json:"nodeId"`
+	// ArrayIndex is the element of an array that is stored; empty: the value.
+	ArrayIndex []uint32 `json:"arrayIndex,omitempty"`
+	Value      any      `json:"value"`
+	Type       string   `json:"type,omitempty"`
+}

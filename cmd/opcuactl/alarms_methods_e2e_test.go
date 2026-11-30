@@ -28,7 +28,7 @@ type alarm105Server struct {
 
 func startAlarm105Server(t *testing.T) *alarm105Server {
 	t.Helper()
-	s := startServer(t, server.WithAuditing(true))
+	s := startServer(t, server.WithAuditing(true), withRoles(ua.RoleSecurityAdmin))
 	area := server.NewFolderNode(ua.NewStringNodeID(s.ns.ID(), "Area"), "Area")
 	s.ns.AddNode(area)
 	s.ns.Objects().AddRef(area, server.RefTypeIDOrganizes, true)
@@ -175,6 +175,10 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if err := a.pump.SetActive(false); err != nil {
 			t.Fatal(err)
 		}
+		// Still to be acknowledged and confirmed (Part 9 §5.8.5 Table 44).
+		fail(t, "", "alarms", "reset", pump)
+		run(t, "alarms", "ack", pump)
+		run(t, "alarms", "confirm", pump)
 		run(t, "alarms", "reset", pump, "-m", "cleared")
 		if a.pump.State().Latched {
 			t.Fatal("still latched")

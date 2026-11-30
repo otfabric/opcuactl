@@ -25,6 +25,7 @@ import (
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/go-opcua/uapolicy"
 	"github.com/otfabric/opcuactl/internal/model"
+	"github.com/otfabric/opcuactl/internal/pki"
 )
 
 func TestGDSHint(t *testing.T) {
@@ -70,7 +71,7 @@ func TestReadCertsAndCRLs(t *testing.T) {
 		{"badcert.pem", []byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"), 0, 0, "badcert.pem"},
 		{"badcrl.pem", []byte("-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----\n"), 0, 0, "badcrl.pem"},
 	} {
-		certs, crls, err := readCertsAndCRLs(write(tc.name, tc.data))
+		certs, crls, err := pki.ReadFile(write(tc.name, tc.data))
 		if tc.wantErrorStr != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.wantErrorStr) {
 				t.Errorf("%s: err = %v, want %q", tc.name, err, tc.wantErrorStr)
@@ -84,7 +85,7 @@ func TestReadCertsAndCRLs(t *testing.T) {
 	if _, err := readCerts(write("only.crl", crl)); err == nil {
 		t.Error("readCerts accepted a CRL")
 	}
-	if _, _, err := readCertsAndCRLs(filepath.Join(dir, "missing")); err == nil {
+	if _, _, err := pki.ReadFile(filepath.Join(dir, "missing")); err == nil {
 		t.Error("a missing file was read")
 	}
 }
@@ -298,7 +299,7 @@ func TestReadPKIDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "trusted", "certs"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readPKIDir(dir, &ua.TrustListDataType{}); err == nil {
+	if _, err := pki.ReadDir(dir, &ua.TrustListDataType{}); err == nil {
 		t.Error("trusted/certs as a file was accepted")
 	}
 
@@ -312,13 +313,13 @@ func TestReadPKIDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	tl := &ua.TrustListDataType{}
-	if m, err := readPKIDir(ok, tl); err != nil || m != ua.TrustListMasksIssuerCertificates {
-		t.Errorf("readPKIDir = %v, %v", m, err)
+	if m, err := pki.ReadDir(ok, tl); err != nil || m != ua.TrustListMasksIssuerCertificates {
+		t.Errorf("ReadDir = %v, %v", m, err)
 	}
 	if err := os.WriteFile(filepath.Join(certs, "junk.der"), []byte("junk"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readPKIDir(ok, tl); err == nil {
+	if _, err := pki.ReadDir(ok, tl); err == nil {
 		t.Error("a junk file was accepted")
 	}
 }

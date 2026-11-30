@@ -23,9 +23,10 @@ func newGetCmd() *cobra.Command {
 Examples:
   opcuactl get value --endpoint opc.tcp://localhost:4840 --node i=2258
   opcuactl get node --endpoint opc.tcp://localhost:4840 --node i=2258
-  opcuactl get server --endpoint opc.tcp://localhost:4840`,
+  opcuactl get server --endpoint opc.tcp://localhost:4840
+  opcuactl get permissions --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temp"`,
 	}
-	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd())
+	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd(), newGetPermissionsCmd(), newGetLogCmd())
 	return cmd
 }
 
@@ -156,7 +157,7 @@ func outputValues(w *format.Writer, nodeIDs []*ua.NodeID, dvs []*ua.DataValue, t
 			StatusCode: dv.Status.Uint32(),
 		}
 		if dv.Value != nil {
-			nv.Value = dv.Value.Value()
+			nv.Value = format.Value(dv.Value.Value())
 			nv.Type = dv.Value.Type().String()
 		}
 		if timestamps {
@@ -278,7 +279,7 @@ Examples:
 					info.TypeDefinition = ua.TypeDefinitionDisplayName(summary.TypeDefinition)
 				}
 				if summary.Value != nil && summary.Value.Value != nil {
-					info.Value = summary.Value.Value.Value()
+					info.Value = format.Value(summary.Value.Value.Value())
 					info.ValueStatus = summary.Value.Status.Symbol()
 				}
 
@@ -486,7 +487,7 @@ func formatAttrValue(v interface{}) interface{} {
 		}
 		return t.NodeID.String()
 	default:
-		return v
+		return format.Value(v)
 	}
 }
 

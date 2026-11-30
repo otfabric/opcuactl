@@ -4,6 +4,7 @@ package opcuactl
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rsa"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 	"github.com/otfabric/opcuactl/internal/format"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/otfabric/opcuactl/internal/parse"
+	"github.com/otfabric/opcuactl/internal/pki"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -86,6 +89,7 @@ NodeId of a group the server defines (gds groups lists them).`,
 		trustlist,
 		newGDSCSRCmd(),
 		newGDSUpdateCertCmd(),
+		newGDSKeyCredentialCmd(),
 		newGDSRejectedCmd(),
 		newGDSTransactionCmd(true),
 		newGDSTransactionCmd(false),
@@ -115,16 +119,20 @@ func gdsHint(err error) string {
 		return "the certificate must carry the ApplicationUri of the server"
 	case errors.Is(err, ua.StatusBadCertificateTimeInvalid):
 		return "the certificate is not valid now"
+	case errors.Is(err, ua.StatusBadCertificateUntrusted), errors.Is(err, ua.StatusBadCertificateChainIncomplete):
+		return "the CA of the certificate must be in the trust list of the server first: gds trustlist add ca.pem ca.crl"
+	case errors.Is(err, ua.StatusBadCertificateRevocationUnknown), errors.Is(err, ua.StatusBadCertificateIssuerRevocationUnknown):
+		return "the trust list of the server has no current CRL of the CA: gds trustlist add ca.crl"
 	case errors.Is(err, ua.StatusBadSecurityChecksFailed):
 		return "the server did not accept the certificate: the private key does not match it or it is not issued by the given issuers"
 	case errors.Is(err, ua.StatusBadCertificateInvalid):
-		return "the server cannot use the certificate (not a certificate of the requested type)"
+		return "the server cannot use the certificate (not one of the requested type, or a CA certificate that its CRL or chain must come with)"
 	case errors.Is(err, ua.StatusBadNotSupported):
 		return "the server does not support this request (key type, PFX key or certificate type)"
 	case errors.Is(err, ua.StatusBadEncodingLimitsExceeded):
 		return "the trust list exceeds MaxTrustListSize of the server"
 	case errors.Is(err, ua.StatusBadInvalidState):
-		return "the server refuses this in its current state (no certificate of the type, or one its endpoints still use)"
+		return "the server refuses this in its current state (no certificate of the type, or one its endpoints still use; a new self-signed certificate needs --replace when there is one)"
 	}
 	return ""
 }
@@ -211,57 +219,9 @@ func groupSuffix(group *ua.NodeID) string {
 
 // --- files ---
 
-// readCertsAndCRLs reads the certificates and CRLs of a PEM file (any number
-// of CERTIFICATE and X509 CRL blocks) or of a DER file (a certificate, a
-// chain of certificates or a CRL).
-func readCertsAndCRLs(file string) (certs, crls [][]byte, err error) {
-	b, err := os.ReadFile(file)
-	if err != nil {
-		return nil, nil, err
-	}
-	rest := b
-	found := false
-	for {
-		var block *pem.Block
-		block, rest = pem.Decode(rest)
-		if block == nil {
-			break
-		}
-		found = true
-		switch block.Type {
-		case "CERTIFICATE":
-			if _, err := uapolicy.ParseCertificate(block.Bytes); err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", file, err)
-			}
-			certs = append(certs, block.Bytes)
-		case "X509 CRL":
-			if _, err := x509.ParseRevocationList(block.Bytes); err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", file, err)
-			}
-			crls = append(crls, block.Bytes)
-		}
-	}
-	if found {
-		if len(certs)+len(crls) == 0 {
-			return nil, nil, fmt.Errorf("%s: not a certificate or CRL (no CERTIFICATE or X509 CRL PEM block)", file)
-		}
-		return certs, crls, nil
-	}
-	if cs, err := uapolicy.ParseCertificates(b); err == nil && len(cs) > 0 {
-		for _, c := range cs {
-			certs = append(certs, c.Raw)
-		}
-		return certs, nil, nil
-	}
-	if _, err := x509.ParseRevocationList(b); err == nil {
-		return nil, [][]byte{b}, nil
-	}
-	return nil, nil, fmt.Errorf("%s: not a certificate or CRL (PEM or DER)", file)
-}
-
-// readCerts is readCertsAndCRLs for files that must hold certificates.
+// readCerts is pki.ReadFile for files that must hold certificates.
 func readCerts(file string) ([][]byte, error) {
-	certs, crls, err := readCertsAndCRLs(file)
+	certs, crls, err := pki.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -269,26 +229,6 @@ func readCerts(file string) ([][]byte, error) {
 		return nil, fmt.Errorf("%s: not a certificate", file)
 	}
 	return certs, nil
-}
-
-// The directories of a trust list in the PKI layout of OPC UA applications
-// (UA-.NETStandard, open62541): trusted/certs, trusted/crl, issuer/certs,
-// issuer/crl.
-var pkiDirs = []struct {
-	list string
-	dir  string
-	mask ua.TrustListMasks
-}{
-	{"trusted", filepath.Join("trusted", "certs"), ua.TrustListMasksTrustedCertificates},
-	{"trusted-crl", filepath.Join("trusted", "crl"), ua.TrustListMasksTrustedCrls},
-	{"issuer", filepath.Join("issuer", "certs"), ua.TrustListMasksIssuerCertificates},
-	{"issuer-crl", filepath.Join("issuer", "crl"), ua.TrustListMasksIssuerCrls},
-}
-
-// trustListLists returns the four lists of a trust list in the order of
-// pkiDirs.
-func trustListLists(tl *ua.TrustListDataType) [4]*[][]byte {
-	return [4]*[][]byte{&tl.TrustedCertificates, &tl.TrustedCrls, &tl.IssuerCertificates, &tl.IssuerCrls}
 }
 
 // describe returns the summary of a certificate or CRL of a list.
@@ -531,11 +471,11 @@ Examples:
 					return gdsFailed("reading the trust list", err)
 				}
 				var entries []model.GDSCertificate
-				for i, l := range trustListLists(tl) {
+				for i, l := range pki.Lists(tl) {
 					for _, der := range *l {
-						e := describe(pkiDirs[i].list, der)
+						e := describe(pki.Dirs[i].List, der)
 						if out != "" {
-							if err := writeEntry(filepath.Join(out, pkiDirs[i].dir), &e, der); err != nil {
+							if err := writeEntry(filepath.Join(out, pki.Dirs[i].Dir), &e, der); err != nil {
 								return exitCode(exitUsage, err)
 							}
 						}
@@ -559,47 +499,132 @@ func newGDSTrustListAddCmd() *cobra.Command {
 		group           string
 	)
 	cmd := &cobra.Command{
-		Use:   "add <cert>...",
-		Short: "Add certificates to the trusted (or issuer) certificates",
-		Long: `Add certificates (PEM or DER files; a PEM file may hold several) to the
-trusted certificates of the trust list, or with --issuer to the issuer
-certificates (CA certificates that validate chains without being trusted
-themselves). opcuactl then calls ApplyChanges unless --no-apply.
+		Use:   "add <crl|cert>...",
+		Short: "Add certificates and CRLs to the trusted (or issuer) lists",
+		Long: `Add certificates and CRLs (PEM or DER files; a PEM file may hold several)
+to the trusted certificates and CRLs of the trust list, or with --issuer to
+the issuer certificates and CRLs (CA certificates that validate chains
+without being trusted themselves). opcuactl then calls ApplyChanges unless
+--no-apply.
 
-AddCertificate cannot add CRLs: use gds trustlist set for them.
+Application certificates go with AddCertificate. That Method refuses issuer
+and CA certificates, and takes no CRLs (Part 12 §7.8.2.6): for them opcuactl
+reads the lists, adds the entries that are not there (a CRL replaces the
+older one of its CA) and writes the lists back in one transaction.
+
+Add a CA together with its CRL: a server checks certificates against the
+CRL of their CA, and may refuse them while it has none.
 
 Examples:
   opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC client.der
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer ca.pem
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem --issuer`,
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ca.pem ca.crl
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer root.pem root.crl
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem user-ca.crl`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var certs [][]byte
+			var certs, crls [][]byte
+			write := issuer
 			for _, f := range args {
-				cs, err := readCerts(f)
+				cs, ls, err := pki.ReadFile(f)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
-				certs = append(certs, cs...)
+				certs, crls = append(certs, cs...), append(crls, ls...)
+			}
+			if len(crls) > 0 || slices.ContainsFunc(certs, isCACertificate) {
+				write = true
 			}
 			list := listName(issuer)
 			return withGDSGroup(group, func(ctx context.Context, g *gds.Client, grp *ua.NodeID) error {
 				list += groupSuffix(grp)
 				res := model.GDSResult{Action: "add", ApplyChangesRequired: true}
-				for _, der := range certs {
-					if err := g.AddCertificate(ctx, der, !issuer); err != nil {
-						return gdsFailed("adding "+gds.Thumbprint(der), err)
-					}
+				for _, der := range append(slices.Clone(certs), crls...) {
 					res.Thumbprints = append(res.Thumbprints, gds.Thumbprint(der))
 				}
-				return finishChange(ctx, g, res, noApply, fmt.Sprintf("Added %d certificate(s) to the %s: %s", len(certs), list, strings.Join(res.Thumbprints, ", ")))
+				what := fmt.Sprintf("%d certificate(s)", len(certs))
+				if len(crls) > 0 {
+					what += fmt.Sprintf(" and %d CRL(s)", len(crls))
+				}
+				if write {
+					required, err := addToLists(ctx, g, issuer, certs, crls)
+					if err != nil {
+						return err
+					}
+					res.ApplyChangesRequired = required
+				} else {
+					for i, der := range certs {
+						if err := g.AddCertificate(ctx, der, true); err != nil {
+							return gdsFailed("adding "+res.Thumbprints[i], err)
+						}
+					}
+				}
+				return finishChange(ctx, g, res, noApply, fmt.Sprintf("Added %s to the %s: %s", what, list, strings.Join(res.Thumbprints, ", ")))
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&issuer, "issuer", false, "Add to the issuer certificates instead of the trusted certificates")
+	cmd.Flags().BoolVar(&issuer, "issuer", false, "Add to the issuer certificates and CRLs instead of the trusted ones")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
 	groupFlag(cmd, &group, "whose trust list to change")
 	return cmd
+}
+
+// isCACertificate reports whether a certificate is one of a CA, which
+// AddCertificate refuses (Part 12 §7.8.2.6). Self-signed application
+// certificates may have the cA flag too; they carry an ApplicationUri.
+func isCACertificate(der []byte) bool {
+	c, err := uapolicy.ParseCertificate(der)
+	return err == nil && c.BasicConstraintsValid && c.IsCA && (len(c.URIs) == 0 || !uapolicy.IsSelfSigned(c))
+}
+
+// addToLists adds certificates and CRLs to the trusted or issuer lists of
+// the trust list by writing both lists, and reports whether ApplyChanges is
+// required.
+func addToLists(ctx context.Context, g *gds.Client, issuer bool, certs, crls [][]byte) (applyChangesRequired bool, err error) {
+	masks := ua.TrustListMasksTrustedCertificates | ua.TrustListMasksTrustedCrls
+	if issuer {
+		masks = ua.TrustListMasksIssuerCertificates | ua.TrustListMasksIssuerCrls
+	}
+	tl, err := g.ReadTrustList(ctx, masks)
+	if err != nil {
+		return false, gdsFailed("reading the trust list", err)
+	}
+	if issuer {
+		tl.IssuerCertificates, tl.IssuerCrls = addEntries(tl.IssuerCertificates, certs), addCRLs(tl.IssuerCrls, crls)
+	} else {
+		tl.TrustedCertificates, tl.TrustedCrls = addEntries(tl.TrustedCertificates, certs), addCRLs(tl.TrustedCrls, crls)
+	}
+	tl.SpecifiedLists = uint32(masks)
+	required, err := g.WriteTrustList(ctx, tl)
+	if err != nil {
+		return false, gdsFailed("writing the trust list", err)
+	}
+	return required, nil
+}
+
+// addEntries appends the entries that are not in list.
+func addEntries(list, entries [][]byte) [][]byte {
+	for _, der := range entries {
+		if !slices.ContainsFunc(list, func(b []byte) bool { return bytes.Equal(b, der) }) {
+			list = append(list, der)
+		}
+	}
+	return list
+}
+
+// addCRLs appends the CRLs, each in place of those its CA issued before.
+func addCRLs(list, crls [][]byte) [][]byte {
+	for _, der := range crls {
+		crl, err := x509.ParseRevocationList(der)
+		if err == nil {
+			list = slices.DeleteFunc(list, func(b []byte) bool {
+				old, err := x509.ParseRevocationList(b)
+				return err == nil && bytes.Equal(old.RawIssuer, crl.RawIssuer) && bytes.Equal(old.AuthorityKeyId, crl.AuthorityKeyId) &&
+					!old.ThisUpdate.After(crl.ThisUpdate)
+			})
+		}
+		list = addEntries(list, [][]byte{der})
+	}
+	return list
 }
 
 func listName(issuer bool) string {
@@ -673,44 +698,6 @@ Examples:
 	return cmd
 }
 
-// readPKIDir reads a directory in the layout of pkiDirs into tl and returns
-// the lists it found.
-func readPKIDir(dir string, tl *ua.TrustListDataType) (ua.TrustListMasks, error) {
-	var found ua.TrustListMasks
-	lists := trustListLists(tl)
-	for i, d := range pkiDirs {
-		files, err := os.ReadDir(filepath.Join(dir, d.dir))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, err
-		}
-		found |= d.mask
-		for _, f := range files {
-			if f.IsDir() || strings.HasPrefix(f.Name(), ".") {
-				continue
-			}
-			certs, crls, err := readCertsAndCRLs(filepath.Join(dir, d.dir, f.Name()))
-			if err != nil {
-				return 0, err
-			}
-			switch crl := strings.HasSuffix(d.list, "-crl"); {
-			case crl && len(certs) > 0:
-				return 0, fmt.Errorf("%s: a certificate in %s", filepath.Join(dir, d.dir, f.Name()), d.dir)
-			case !crl && len(crls) > 0:
-				return 0, fmt.Errorf("%s: a CRL in %s", filepath.Join(dir, d.dir, f.Name()), d.dir)
-			}
-			*lists[i] = append(*lists[i], certs...)
-			*lists[i] = append(*lists[i], crls...)
-		}
-	}
-	if found == 0 {
-		return 0, fmt.Errorf("%s: no trusted/certs, trusted/crl, issuer/certs or issuer/crl directory", dir)
-	}
-	return found, nil
-}
-
 func newGDSTrustListSetCmd() *cobra.Command {
 	var (
 		issuers []string
@@ -754,14 +741,14 @@ Examples:
 			var given ua.TrustListMasks
 			for _, a := range args {
 				if st, err := os.Stat(a); err == nil && st.IsDir() {
-					found, err := readPKIDir(a, tl)
+					found, err := pki.ReadDir(a, tl)
 					if err != nil {
 						return exitCode(exitUsage, err)
 					}
 					given |= found
 					continue
 				}
-				certs, crls, err := readCertsAndCRLs(a)
+				certs, crls, err := pki.ReadFile(a)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
@@ -769,20 +756,20 @@ Examples:
 				tl.TrustedCrls = append(tl.TrustedCrls, crls...)
 			}
 			for _, f := range issuers {
-				certs, crls, err := readCertsAndCRLs(f)
+				certs, crls, err := pki.ReadFile(f)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
 				tl.IssuerCertificates = append(tl.IssuerCertificates, certs...)
 				tl.IssuerCrls = append(tl.IssuerCrls, crls...)
 			}
-			for i, l := range trustListLists(tl) {
+			for i, l := range pki.Lists(tl) {
 				if len(*l) > 0 {
-					given |= pkiDirs[i].mask
+					given |= pki.Dirs[i].Mask
 				}
-				if lists&pkiDirs[i].mask == 0 {
+				if lists&pki.Dirs[i].Mask == 0 {
 					if len(*l) > 0 {
-						return exitCodef(exitUsage, "%s entries given, but --masks does not replace that list", pkiDirs[i].list)
+						return exitCodef(exitUsage, "%s entries given, but --masks does not replace that list", pki.Dirs[i].List)
 					}
 					*l = nil
 				}
@@ -1049,7 +1036,8 @@ new certificate; channels already open keep the old one.
 <cert> is a PEM or DER file. A PEM file may carry the issuer chain after
 the certificate; --issuer adds CA certificates (repeatable). The
 certificate must carry the ApplicationUri of the server and, with issuers,
-be issued by one of them.
+be issued by one of them. Servers check it against their trust list: add its
+CA and the CRL of the CA first (gds trustlist add).
 
 For a certificate issued for a request of gds csr the server has the key.
 For one made elsewhere, --private-key gives its private key (PEM, DER, or a
@@ -1072,7 +1060,8 @@ it).
 
 Examples:
   opcuactl gds csr -e opc.tcp://plc:4840 $SEC --regenerate --out plc.csr
-  # ... the CA issues plc.pem for plc.csr ...
+  # ... the CA issues plc.pem for plc.csr; the server must know the CA ...
+  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC ca.pem ca.crl
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.key --yes
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.p12 --pfx-password-file plc-p12.txt

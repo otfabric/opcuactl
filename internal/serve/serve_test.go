@@ -190,7 +190,7 @@ func TestDemo(t *testing.T) {
 		{[]any{int32(2), int32(3)}, ua.StatusOK},
 		{[]any{int32(2)}, ua.StatusBadArgumentsMissing},
 		{[]any{int32(1), int32(2), int32(3)}, ua.StatusBadTooManyArguments},
-		{[]any{"x", int32(1)}, ua.StatusBadTypeMismatch},
+		{[]any{"x", int32(1)}, ua.StatusBadInvalidArgument}, // Part 4 §5.12.2.4
 	} {
 		res, err := c.CallMethod(ctx, node(DemoFolder), node(DemoAdd), tc.args...)
 		if err != nil {
@@ -330,6 +330,12 @@ func TestUsersAndTrust(t *testing.T) {
 			Policies: []string{policy}, Modes: []ua.MessageSecurityMode{ua.MessageSecurityModeSignAndEncrypt}})
 		if err := dial(s2, opcua.AuthUsername("op", "pw")); err == nil {
 			t.Error("an untrusted client was accepted")
+		}
+		s3 := start(t, Config{Users: []User{{"op", "pw"}}, Identities: ids, Policies: []string{policy}, Modes: []ua.MessageSecurityMode{ua.MessageSecurityModeSignAndEncrypt},
+			ClientTrustList:       &ua.TrustListDataType{SpecifiedLists: uint32(ua.TrustListMasksAll), TrustedCertificates: [][]byte{clientIDs[0].Cert}},
+			ClientTrustValidation: ua.TrustListValidationOptionsSuppressRevocationStatusUnknown})
+		if err := dial(s3, opcua.AuthUsername("op", "pw")); err != nil {
+			t.Errorf("client of the trust list: %v", err)
 		}
 	})
 }
@@ -652,7 +658,7 @@ func TestDiscoveryOptions(t *testing.T) {
 		ApplicationURI: "urn:otfabric:opcuactl:test:lds", Registrations: slog.New(slog.NewTextHandler(&ldsLog, nil))})
 	ldsURL := endpointURL(t, lds, "opc.tcp")
 	start(t, Config{Anonymous: true, ApplicationURI: testURI, RegisterWith: []string{ldsURL, "opc.tcp://127.0.0.1:1"},
-		RegisterInterval: time.Minute, RegisterInsecure: true, Registrations: slog.New(slog.NewTextHandler(&regLog, nil))})
+		RegisterInterval: time.Minute, RegisterInsecure: true, RegisterObsoletePolicies: []string{"Basic256"}, Registrations: slog.New(slog.NewTextHandler(&regLog, nil))})
 
 	deadline := time.Now().Add(20 * time.Second)
 	for !strings.Contains(ldsLog.String(), testURI) || !strings.Contains(regLog.String(), "registration failed") ||

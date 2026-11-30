@@ -31,9 +31,11 @@ func newMonitorCmd() *cobra.Command {
 
 Examples:
   opcuactl monitor value --endpoint opc.tcp://localhost:4840 --node i=2258
-  opcuactl monitor event --endpoint opc.tcp://localhost:4840 --node i=2253`,
+  opcuactl monitor event --endpoint opc.tcp://localhost:4840 --node i=2253
+  opcuactl monitor watch --endpoint opc.tcp://localhost:4840 --node i=2258
+  opcuactl monitor server --endpoint opc.tcp://localhost:4840`,
 	}
-	cmd.AddCommand(newMonitorValueCmd(), newMonitorEventCmd(), newMonitorAlarmCmd())
+	cmd.AddCommand(newMonitorValueCmd(), newMonitorEventCmd(), newMonitorAlarmCmd(), newMonitorWatchCmd(), newMonitorServerCmd())
 	return cmd
 }
 
@@ -52,6 +54,8 @@ func newMonitorValueCmd() *cobra.Command {
 		deadbandType  string
 		deadband      float64
 		indexRange    string
+		aggregate     string
+		processing    time.Duration
 	)
 
 	cmd := &cobra.Command{
@@ -75,6 +79,9 @@ A DataChangeFilter reduces what the server reports:
                     percentage (0-100) of the variable's EURange
   --deadband        the deadband value
 Deadbands need a numeric variable; the server rejects the item otherwise.
+--aggregate has the server report an aggregate of the value instead, such as
+average, min or max, once per --processing-interval (AggregateFilter, Part 4
+§7.22.4; the names are those of history value).
 --index-range monitors a part of an array: changes outside it do not notify.
 
 Items the server rejects are reported on stderr; the command fails when none
@@ -87,6 +94,7 @@ Examples:
   opcuactl monitor value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --deadband-type absolute --deadband 0.5
   opcuactl monitor value -e opc.tcp://localhost:4840 -n "ns=2;s=Level" --deadband-type percent --deadband 2
   opcuactl monitor value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --trigger status-value-timestamp
+  opcuactl monitor value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --aggregate average --processing-interval 10s
   opcuactl monitor value -e opc.tcp://localhost:4840 -n "ns=2;s=Array" --index-range "0:3"
   opcuactl monitor value -e opc.tcp://localhost:4840 -n i=2258 --jsonl --duration 30s
   opcuactl monitor value -e opc.tcp://localhost:4840 -n i=2258 --count 10 --format json`,
@@ -127,6 +135,23 @@ Examples:
 					return exitCodef(exitUsage, "--deadband is a percentage (0-100) with --deadband-type percent")
 				}
 				filter = opcua.NewDataChangeFilter(trig, dbType, deadband)
+			}
+
+			if aggregate != "" {
+				switch {
+				case filter != nil:
+					return exitCodef(exitUsage, "--aggregate does not go with --trigger, --deadband-type and --deadband")
+				case processing <= 0:
+					return exitCodef(exitUsage, "--aggregate needs --processing-interval")
+				}
+				aggID, err := aggregateNodeID(aggregate)
+				if err != nil {
+					return exitCode(exitUsage, err)
+				}
+				filter = ua.NewExtensionObject(&ua.AggregateFilter{
+					StartTime: time.Now().UTC(), AggregateType: aggID, ProcessingInterval: float64(processing.Milliseconds()),
+					AggregateConfiguration: &ua.AggregateConfiguration{UseServerCapabilitiesDefaults: true},
+				})
 			}
 
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -226,6 +251,9 @@ Examples:
 	cmd.Flags().StringVar(&deadbandType, "deadband-type", "none", "DataChangeFilter deadband type (none|absolute|percent)")
 	cmd.Flags().Float64Var(&deadband, "deadband", 0, "DataChangeFilter deadband value (absolute change, or percent of EURange)")
 	cmd.Flags().StringVar(&indexRange, "index-range", "", "IndexRange to monitor for array values (e.g. \"0:3\")")
+	cmd.Flags().StringVar(&aggregate, "aggregate", "", "Report this aggregate of the value (average|min|max|count|... or a NodeId)")
+	cmd.Flags().DurationVar(&processing, "processing-interval", 0, "Interval of an --aggregate")
+	_ = cmd.RegisterFlagCompletionFunc("aggregate", fixedCompletion(aggregateValues))
 	_ = cmd.RegisterFlagCompletionFunc("timestamps", fixedCompletion(timestampValues))
 	_ = cmd.RegisterFlagCompletionFunc("trigger", fixedCompletion(triggerValues))
 	_ = cmd.RegisterFlagCompletionFunc("deadband-type", fixedCompletion(deadbandTypeValues))
@@ -236,14 +264,14 @@ Examples:
 // when its connection is lost. A lost connection ends the stream. Reconnecting
 // would hide it: the client retries forever while the notification channel
 // stays silent, and events of the gap could go unseen.
-func newStreamClient(ctx context.Context) (*opcua.Client, <-chan struct{}, error) {
+func newStreamClient(ctx context.Context, opts ...opcua.Option) (*opcua.Client, <-chan struct{}, error) {
 	lost := make(chan struct{})
 	var once sync.Once
-	c, err := connCfg.NewClient(ctx, opcua.AutoReconnect(false), opcua.WithConnStateHandler(func(s opcua.ConnState) {
+	c, err := connCfg.NewClient(ctx, append(opts, opcua.AutoReconnect(false), opcua.WithConnStateHandler(func(s opcua.ConnState) {
 		if s == opcua.Disconnected {
 			once.Do(func() { close(lost) })
 		}
-	}))
+	}))...)
 	return c, lost, err
 }
 
@@ -356,7 +384,7 @@ func valuePrinter(handleMap map[uint32]string, count int, useJSON bool) func(*op
 			}
 
 			if item.Value.Value != nil {
-				mv.Value = item.Value.Value.Value()
+				mv.Value = format.Value(item.Value.Value.Value())
 				mv.Type = item.Value.Value.Type().String()
 			}
 
@@ -411,7 +439,7 @@ func eventPrinter(node string, fields []string, count int, useJSON bool) func(*o
 					name = fields[i]
 				}
 				if field != nil {
-					me.Fields[name] = field.Value()
+					me.Fields[name] = format.Value(field.Value())
 				}
 			}
 

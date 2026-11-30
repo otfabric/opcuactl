@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/otfabric/go-opcua/pubsub"
 	"github.com/otfabric/go-opcua/server"
+	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
 )
 
@@ -16,7 +18,7 @@ import (
 // with the method-based commands, calls it, and reads the configuration back
 // (export, reserve-ids).
 func TestE2E_PubSubConfigFile(t *testing.T) {
-	s := startServer(t, server.WithPubSub(nil))
+	s := startServer(t, server.WithPubSub(nil, pubsub.WithDefaultPublisherID(7)), withRoles(ua.RoleConfigureAdmin))
 	ep := []string{"-e", s.url}
 	run := func(args ...string) string {
 		t.Helper()

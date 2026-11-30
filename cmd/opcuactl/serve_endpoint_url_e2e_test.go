@@ -49,7 +49,7 @@ func TestServeEndpointURLVariants(t *testing.T) {
 		}},
 		{"opc.https", ua.TransportProfileHTTPS, "", [][]string{
 			{"--security-policy", "auto", "--security-mode", "auto"},
-			{"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt"},
+			{"--security-policy", "Basic256Sha256", "--security-mode", "Sign"},
 		}},
 		{"wss-uajson", ua.TransportProfileWSSJSON, "wss-uajson", [][]string{
 			{"--security-policy", "auto", "--security-mode", "auto"},

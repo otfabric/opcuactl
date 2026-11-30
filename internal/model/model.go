@@ -164,6 +164,8 @@ type TreeNode struct {
 type NamespaceEntry struct {
 	Index int    `json:"index"`
 	URI   string `json:"uri"`
+	// Metadata is set with --metadata, for a namespace that has it.
+	Metadata *NamespaceMetadata `json:"metadata,omitempty"`
 }
 
 // WriteResult represents the result of a write operation.
@@ -243,6 +245,10 @@ type HistoryValue struct {
 	StatusCode      uint32      `json:"statusCode"`
 	SourceTimestamp string      `json:"sourceTimestamp"`
 	ServerTimestamp string      `json:"serverTimestamp,omitempty"`
+	// How the value was modified (--mode modified).
+	ModificationTime string `json:"modificationTime,omitempty"`
+	UpdateType       string `json:"updateType,omitempty"`
+	UserName         string `json:"userName,omitempty"`
 }
 
 // BrowsePathResult represents a resolved browse path.
@@ -446,6 +452,24 @@ type PubSubFieldMeta struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	ValueRank int32  `json:"valueRank,omitempty"`
+}
+
+// SecurityGroup is a SecurityGroup of a Security Key Service (OPC 10000-14
+// §8.4) or a folder of them (§8.5).
+type SecurityGroup struct {
+	// Kind is group or folder.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Path is the names of the folders it is in and its own, with slashes.
+	Path   string `json:"path"`
+	NodeID string `json:"nodeId"`
+	// Folder is the node of the folder it is in.
+	Folder            string `json:"folder"`
+	SecurityGroupID   string `json:"securityGroupId,omitempty"`
+	KeyLifetime       string `json:"keyLifetime,omitempty"`
+	SecurityPolicyURI string `json:"securityPolicyUri,omitempty"`
+	MaxFutureKeyCount uint32 `json:"maxFutureKeyCount"`
+	MaxPastKeyCount   uint32 `json:"maxPastKeyCount"`
 }
 
 // SecurityKeys is the result of GetSecurityKeys. Key material is only

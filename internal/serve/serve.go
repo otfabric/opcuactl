@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -65,8 +66,12 @@ type Config struct {
 	// TrustedClients, when not nil, are the certificates (CAs or
 	// self-signed application certificates) client application
 	// certificates are verified against. nil accepts any client
-	// certificate.
-	TrustedClients [][]byte
+	// certificate. ClientTrustList adds the certificates, issuers and CRLs
+	// of a trust list. The clients of a CA need its current CRL, unless
+	// ClientTrustValidation suppresses that.
+	TrustedClients        [][]byte
+	ClientTrustList       *ua.TrustListDataType
+	ClientTrustValidation ua.TrustListValidationOptions
 
 	// Anonymous allows anonymous sessions; Users are the accepted user
 	// names and passwords.
@@ -114,6 +119,9 @@ type Config struct {
 	RegisterWith     []string
 	RegisterInterval time.Duration
 	RegisterInsecure bool
+	// RegisterObsoletePolicies are the obsolete security policies a
+	// registration may use.
+	RegisterObsoletePolicies []string
 	// Registrations, when not nil, receives a line for each registration
 	// with a discovery server, and each failed one.
 	Registrations *slog.Logger
@@ -237,8 +245,16 @@ func (cfg *Config) options() ([]server.Option, error) {
 			opts = append(opts, server.EnableSecurity(p, m))
 		}
 	}
-	if cfg.TrustedClients != nil {
-		opts = append(opts, server.WithClientCertificateTrustList(cfg.TrustedClients...))
+	if cfg.TrustedClients != nil || cfg.ClientTrustList != nil {
+		tl := ua.TrustListDataType{}
+		if cfg.ClientTrustList != nil {
+			tl = *cfg.ClientTrustList
+		}
+		tl.TrustedCertificates = slices.Concat(cfg.TrustedClients, tl.TrustedCertificates)
+		opts = append(opts, server.WithClientTrustList(&tl))
+	}
+	if cfg.ClientTrustValidation != 0 {
+		opts = append(opts, server.WithTrustListValidation(cfg.ClientTrustValidation))
 	}
 	if cfg.MaxSessions > 0 {
 		opts = append(opts, server.WithMaxSessions(cfg.MaxSessions))
@@ -282,6 +298,9 @@ func (cfg *Config) options() ([]server.Option, error) {
 		}
 		if cfg.RegisterInsecure {
 			reg = append(reg, server.RegisterInsecure())
+		}
+		if len(cfg.RegisterObsoletePolicies) > 0 {
+			reg = append(reg, server.RegisterObsoleteSecurityPolicies(cfg.RegisterObsoletePolicies...))
 		}
 		if cfg.Registrations != nil {
 			reg = append(reg, server.RegisterEventHandler(registrationLog(cfg.Registrations)))

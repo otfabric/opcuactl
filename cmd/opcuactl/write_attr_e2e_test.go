@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/otfabric/go-opcua/server"
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/otfabric/opcuactl/internal/serve"
@@ -69,7 +70,8 @@ func TestWriteAttrFlags(t *testing.T) {
 		{"bad node", []string{"-n", "!", "--attr", "DisplayName", "--value", "x"}, "node"},
 		{"bad attr", []string{"-n", "i=1", "--attr", "Colour", "--value", "x"}, "unknown attribute"},
 		{"value attr", []string{"-n", "i=1", "--attr", "Value", "--value", "x"}, "write value"},
-		{"structure", []string{"-n", "i=1", "--attr", "RolePermissions", "--value", "x"}, "ua-json"},
+		{"structure", []string{"-n", "i=1", "--attr", "DataTypeDefinition", "--value", "x"}, "ua-json"},
+		{"role permissions", []string{"-n", "i=1", "--attr", "RolePermissions", "--value", "x"}, "JSON array"},
 		{"bad bool", []string{"-n", "i=1", "--attr", "Historizing", "--value", "maybe"}, "Historizing"},
 		{"bad type", []string{"-n", "i=1", "--attr", "DisplayName", "--value", "x", "--type", "colour"}, "unknown --type"},
 		{"bad ua-json", []string{"-n", "i=1", "--attr", "DisplayName", "--value", "{", "--type", "ua-json"}, "DisplayName"},
@@ -88,7 +90,7 @@ func TestAttributeValue(t *testing.T) {
 	for a := ua.AttributeIDNodeID; a <= ua.AttributeIDAccessLevelEx; a++ {
 		typ := attributeType(a)
 		switch a {
-		case ua.AttributeIDValue, ua.AttributeIDDataTypeDefinition, ua.AttributeIDRolePermissions, ua.AttributeIDUserRolePermissions:
+		case ua.AttributeIDValue, ua.AttributeIDDataTypeDefinition, ua.AttributeIDUserRolePermissions:
 			if typ != "" {
 				t.Errorf("%v: type %q, want none", a, typ)
 			}
@@ -145,4 +147,62 @@ func TestAttributeValue(t *testing.T) {
 func format2(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// TestE2E_WriteRolePermissions writes the RolePermissions of a node from what
+// get permissions prints.
+func TestE2E_WriteRolePermissions(t *testing.T) {
+	s, admin := adminServer(t)
+	node := s.srv.Node(ua.NewStringNodeID(s.ns.ID(), "Int32"))
+	set := func(attr ua.AttributeID, v any) {
+		t.Helper()
+		if err := node.SetAttribute(attr, server.DataValueFromValue(v)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(ua.AttributeIDWriteMask, uint32(ua.AttributeWriteMaskRolePermissions))
+	set(ua.AttributeIDRolePermissions, []*ua.ExtensionObject{
+		ua.NewExtensionObject(&ua.RolePermissionType{RoleID: ua.RoleSecurityAdmin.NodeID(), Permissions: 0x1ffff}),
+		ua.NewExtensionObject(&ua.RolePermissionType{RoleID: ua.RoleOperator.NodeID(), Permissions: ua.PermissionTypeRead}),
+	})
+	perms := func() map[string]string {
+		t.Helper()
+		m := map[string]string{}
+		for _, n := range runJSON[[]model.NodePermissions](t, append([]string{"get", "permissions", "-n", s.node("Int32")}, admin...)...) {
+			for _, p := range n.RolePermissions {
+				m[p.Role] = strings.Join(p.Permissions, " ")
+			}
+		}
+		return m
+	}
+	if got := perms()["Operator"]; got != "Read" {
+		t.Fatalf("before: %q", got)
+	}
+	write := func(value string, args ...string) string {
+		t.Helper()
+		return mustRun(t, append(append([]string{"write", "attr", "-n", s.node("Int32"), "--attr", "RolePermissions", "--value", value}, args...), admin...)...)
+	}
+	const value = `[{"role":"SecurityAdmin","permissions":131071},{"role":"Operator","permissions":["Browse","Read","Call"]}]`
+	dry := write(value, "--dry-run", "--format", "json")
+	wantContains(t, dry, `"role":"Operator"`, `"Call"`)
+	if got := perms()["Operator"]; got != "Read" {
+		t.Errorf("after the dry run: %q", got)
+	}
+	wantContains(t, write(value, "--yes"), "RolePermissions", "Good")
+	if got := perms()["Operator"]; got != "Browse Read Call" {
+		t.Errorf("after: %q", got)
+	}
+}
+
+func TestAttributeView(t *testing.T) {
+	list := []*ua.ExtensionObject{ua.NewExtensionObject(&ua.Range{}), nil}
+	if got, ok := attributeView(list).([]*ua.ExtensionObject); !ok || len(got) != 2 {
+		t.Errorf("other structures: %v", got)
+	}
+	if got := attributeView(int32(1)); got != int32(1) {
+		t.Errorf("a number: %v", got)
+	}
+	if got := wellKnownRole(ua.NewStringNodeID(2, "x")); got != "" {
+		t.Errorf("role %q", got)
+	}
 }

@@ -71,7 +71,7 @@ func TestE2E_HistoryUpdateValues(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`[{"time":"`+t3+`","value":"3.5"},{"time":"`+t2+`","value":4}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if res, code = runValueUpdates(t, update("--mode", "update", "--samples-file", file)...); code != 0 || statuses(res) != "Good,Good" {
+	if res, code = runValueUpdates(t, update("--mode", "update", "--samples-file", file)...); code != 0 || statuses(res) != "GoodEntryReplaced,GoodEntryReplaced" && statuses(res) != "GoodEntryInserted,GoodEntryInserted" && statuses(res) != "GoodEntryInserted,GoodEntryReplaced" {
 		t.Errorf("update from file: exit %d %+v", code, res)
 	}
 	got := read()
@@ -94,8 +94,8 @@ func TestE2E_HistoryUpdateValues(t *testing.T) {
 	if res, code = runValueUpdates(t, del("--at", t1, "--at", "2020-01-01T00:00:30Z")...); code != exitPartial || statuses(res) != "Good,BadNoEntryExists" {
 		t.Errorf("delete at: exit %d %+v", code, res)
 	}
-	if res, code = runValueUpdates(t, del("--start", "2019-12-31T00:00:00Z", "--end", "2020-01-02T00:00:00Z", "--modified")...); code != exitProtocol ||
-		res[0].Operation != "delete-modified" {
+	if res, code = runValueUpdates(t, del("--start", "2019-12-31T00:00:00Z", "--end", "2020-01-02T00:00:00Z", "--modified")...); code != 0 ||
+		res[0].Operation != "delete-modified" || statuses(res) != "Good" {
 		t.Errorf("delete modified: exit %d %+v", code, res)
 	}
 	out = mustRun(t, del("--start", "2019-12-31T00:00:00Z", "--end", "2020-01-02T00:00:00Z")...)

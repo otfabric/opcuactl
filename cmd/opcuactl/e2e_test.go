@@ -131,6 +131,16 @@ func (s *testServer) node(name string) string {
 	return fmt.Sprintf("ns=%d;s=%s", s.ns.ID(), name)
 }
 
+// withRoles grants every session the well-known roles: PubSub configuration,
+// audit events and push management need one (OPC 10000-3 §4.9.2).
+func withRoles(roles ...ua.WellKnownRole) server.Option {
+	ids := make([]*ua.NodeID, len(roles))
+	for i, r := range roles {
+		ids[i] = r.NodeID()
+	}
+	return server.WithRoleMapper(func(ua.IdentityToken) []*ua.NodeID { return ids })
+}
+
 func startServer(t *testing.T, opts ...server.Option) *testServer {
 	t.Helper()
 	return startServerWith(t, nil, opts...)

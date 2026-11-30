@@ -3,7 +3,9 @@
 package opcuactl
 
 import (
+	"bufio"
 	"context"
+	"crypto/x509"
 	"fmt"
 	"os"
 	"os/signal"
@@ -24,6 +26,7 @@ var (
 	returnDiagnostics string
 	transportFlag     string
 	jsonContentType   string
+	sessionKeepAlive  string
 	outputFormat      string
 	prettyOutput      bool
 	verbose           bool
@@ -50,11 +53,12 @@ func newWriter() *format.Writer {
 var rootCmd = &cobra.Command{
 	Use:   "opcuactl",
 	Short: "Operator-focused CLI for OPC UA servers",
-	Long: `opcuactl is a production-grade CLI for interacting with OPC UA servers.
+	Long: `opcuactl is a command-line client for OPC UA servers.
 
 It provides discovery, browsing, reading, writing, method invocation,
-monitoring, history retrieval, alarms and conditions, server
-diagnostics and certificate management (GDS push and pull), and works with OPC UA
+monitoring, history, alarms and conditions, server diagnostics, node, role
+and file management and certificate management (GDS push and pull), inspects
+and connects OPC UA FX servers, and works with OPC UA
 PubSub: subscribe to and publish UADP / JSON messages over UDP and MQTT,
 decode captures, get keys from a Security Key Service and configure the
 PubSub of a server. opcuactl serve runs an OPC UA test server to try all of
@@ -77,6 +81,10 @@ WebSocket) and opc.https:// (UA Binary over HTTPS); --tls-ca, --tls-cert and
 --tls-key configure their TLS. --transport wss-uajson or https-uajson uses
 their UA JSON mapping instead of UA Binary.
 
+A secure channel needs a server certificate that is trusted: --trust-list
+(certificates, issuers and the CRL every CA needs), --trusted-cert, or
+--on-untrusted ask. --create-cert makes the client certificate.
+
 Servers that cannot be reached but can connect out (firewall, NAT) are
 supported with reverse connect: --reverse-listen host:port makes opcuactl
 wait for the server instead of dialling it.`,
@@ -93,7 +101,7 @@ wait for the server instead of dialling it.`,
 				return err
 			}
 		}
-		return validateGlobalFlags()
+		return validateGlobalFlags(cmd)
 	},
 }
 
@@ -116,6 +124,19 @@ func init() {
 	pf.StringArrayVar(&connCfg.TrustedCertFiles, "trusted-cert", nil, "Trusted CA or self-signed server cert (repeatable; PEM/DER)")
 	pf.BoolVar(&connCfg.InsecureNoSecurity, "insecure-no-security", false, "Allow no message security (policy and mode None): anyone on the network can read and change the traffic, passwords included")
 	pf.BoolVar(&connCfg.InsecureSkipVerify, "insecure-skip-verify", false, "Skip server certificate verification (INSECURE)")
+	pf.StringSliceVar(&connCfg.AllowObsoletePolicies, "allow-obsolete-policy", nil, "Allow an obsolete security policy, which relies on SHA-1 (Basic128Rsa15|Basic256; repeatable). Other policies are not affected")
+	pf.StringVar(&connCfg.TrustListDir, "trust-list", "", "Trust list: a directory with trusted/certs, trusted/crl, issuer/certs and issuer/crl. Every CA then needs a current CRL")
+	pf.StringArrayVar(&connCfg.IssuerCertFiles, "issuer-cert", nil, "CA certificate, or certificate and CRL, that completes chains without being trusted (repeatable). Every CA then needs a current CRL")
+	pf.StringArrayVar(&connCfg.CRLFiles, "crl", nil, "Certificate revocation list of a CA (repeatable; PEM/DER). Every CA then needs a current CRL")
+	pf.BoolVar(&connCfg.SuppressRevocationUnknown, "suppress-revocation-unknown", false, "Accept a server certificate whose CA has no current CRL in the trust list (a revoked one is refused in any case)")
+	pf.BoolVar(&connCfg.SuppressIssuerRevocationUnknown, "suppress-issuer-revocation-unknown", false, "Accept a CA certificate whose CA has no current CRL in the trust list (a revoked one is refused in any case)")
+	pf.StringVar(&connCfg.OnUntrusted, "on-untrusted", conn.OnUntrustedReject, "A server certificate that is valid but not trusted: reject | ask (on a terminal) | accept-valid (INSECURE)")
+	pf.BoolVar(&connCfg.CreateCert, "create-cert", false, "Create --cert and --key, a self-signed certificate and its RSA key, when neither file exists")
+	pf.StringArrayVar(&connCfg.CertIssuerFiles, "cert-issuer", nil, "CA certificate to send after --cert, for servers that do not have it (repeatable; PEM/DER)")
+	pf.StringSliceVar(&connCfg.Locales, "locale", nil, "Locales for texts the server localizes, in order of preference (de,en)")
+	pf.DurationVar(&connCfg.SessionTimeout, "session-timeout", 0, "Session timeout to ask for (0: the library default)")
+	pf.StringVar(&sessionKeepAlive, "session-keep-alive", "auto", "How long the session may go without a request before a keep-alive: auto (half the session timeout) | off | a duration")
+	pf.BoolVar(&connCfg.DecodeTypes, "decode-types", false, "Decode structures of types opcuactl does not know with the DataTypeDefinition of the server (costs reads per type)")
 	pf.BoolVar(&connCfg.ECCSignLegacyKeyLength, "ecc-sign-legacy-key-length", false, "Security mode Sign with ECC_nistP256/P384 or ECC_brainpoolP256r1/P384r1: derive the keys as open62541 v1.5.9 and earlier (and opcuactl v0.18.1 and earlier) do, not as Part 6 §6.8.1 asks")
 	pf.StringVar(&connCfg.ReverseListen, "reverse-listen", "", "Reverse connect: listen on this address (host:port) and wait for the server to connect")
 	pf.StringVar(&connCfg.ReverseServerURI, "reverse-server-uri", "", "Reverse connect: only accept the server announcing this ApplicationUri")
@@ -137,6 +158,9 @@ func init() {
 	_ = rootCmd.RegisterFlagCompletionFunc("security-policy", fixedCompletion(securityPolicyValues))
 	_ = rootCmd.RegisterFlagCompletionFunc("security-mode", fixedCompletion(securityModeValues))
 	_ = rootCmd.RegisterFlagCompletionFunc("auth", fixedCompletion(authValues))
+	_ = rootCmd.RegisterFlagCompletionFunc("allow-obsolete-policy", fixedCompletion(obsoletePolicyValues))
+	_ = rootCmd.RegisterFlagCompletionFunc("session-keep-alive", fixedCompletion([]string{"auto", "off"}))
+	_ = rootCmd.RegisterFlagCompletionFunc("on-untrusted", fixedCompletion(onUntrustedValues))
 	_ = rootCmd.RegisterFlagCompletionFunc("return-diagnostics", fixedCompletion(returnDiagnosticsValues))
 	_ = rootCmd.RegisterFlagCompletionFunc("transport", fixedCompletion(transportValues))
 	_ = rootCmd.RegisterFlagCompletionFunc("json-content-type", fixedCompletion(jsonContentTypeValues))
@@ -152,8 +176,11 @@ func init() {
 		newHistoryCmd(),
 		newAlarmsCmd(),
 		newDiagnosticsCmd(),
+		newFileCmd(),
+		newNodesCmd(),
 		newFxCmd(),
 		newGDSCmd(),
+		newRolesCmd(),
 		newExportCmd(),
 		newPubSubCmd(),
 		newPingCmd(),
@@ -187,6 +214,7 @@ func applyEnvOverrides(cmd *cobra.Command) error {
 	setString("cert", "OPCUACTL_CERT", &connCfg.CertFile)
 	setString("key", "OPCUACTL_KEY", &connCfg.KeyFile)
 	setString("server-cert", "OPCUACTL_SERVER_CERT", &connCfg.ServerCertFile)
+	setString("trust-list", "OPCUACTL_TRUST_LIST", &connCfg.TrustListDir)
 	setString("reverse-listen", "OPCUACTL_REVERSE_LISTEN", &connCfg.ReverseListen)
 	setString("reverse-server-uri", "OPCUACTL_REVERSE_SERVER_URI", &connCfg.ReverseServerURI)
 	setString("tls-ca", "OPCUACTL_TLS_CA", &connCfg.TLSCAFile)
@@ -204,6 +232,16 @@ func applyEnvOverrides(cmd *cobra.Command) error {
 			connCfg.TrustedCertFiles = splitCSV(v)
 		}
 	}
+
+	setList := func(name, env string, target *[]string) {
+		if v := os.Getenv(env); v != "" && !flags.Changed(name) {
+			*target = splitCSV(v)
+		}
+	}
+	setList("allow-obsolete-policy", "OPCUACTL_ALLOW_OBSOLETE_POLICY", &connCfg.AllowObsoletePolicies)
+	setList("issuer-cert", "OPCUACTL_ISSUER_CERT", &connCfg.IssuerCertFiles)
+	setList("crl", "OPCUACTL_CRL", &connCfg.CRLFiles)
+	setList("locale", "OPCUACTL_LOCALE", &connCfg.Locales)
 
 	if !flags.Changed("insecure-no-security") {
 		if v := os.Getenv("OPCUACTL_INSECURE_NO_SECURITY"); v != "" {
@@ -240,7 +278,7 @@ func applyEnvOverrides(cmd *cobra.Command) error {
 // validateGlobalFlags checks the global flags that every command shares:
 // the --return-diagnostics mask, the transport and the TLS files, so that a
 // typo fails before anything is sent.
-func validateGlobalFlags() error {
+func validateGlobalFlags(cmd *cobra.Command) error {
 	mask, err := parse.ReturnDiagnostics(returnDiagnostics)
 	if err != nil {
 		return exitCodef(exitUsage, "invalid --return-diagnostics: %v", err)
@@ -255,6 +293,19 @@ func validateGlobalFlags() error {
 	if connCfg.JSONContentType, err = conn.ParseJSONContentType(jsonContentType); err != nil {
 		return exitCodef(exitUsage, "invalid --json-content-type: %v", err)
 	}
+	if err := connCfg.ValidateTrust(cmd.Name() == "serve"); err != nil {
+		return exitCode(exitUsage, err)
+	}
+	if connCfg.OnUntrusted == conn.OnUntrustedAsk && !stdinIsTerminal() {
+		return exitCodef(exitUsage, "--on-untrusted ask needs a terminal")
+	}
+	connCfg.AskUntrusted = askUntrusted
+	if connCfg.SessionKeepAlive, err = parseKeepAlive(sessionKeepAlive); err != nil {
+		return exitCode(exitUsage, err)
+	}
+	if connCfg.SessionTimeout < 0 {
+		return exitCodef(exitUsage, "invalid --session-timeout %v", connCfg.SessionTimeout)
+	}
 	if _, err := connCfg.TLSConfig(); err != nil {
 		return exitCode(exitUsage, err)
 	}
@@ -264,7 +315,35 @@ func validateGlobalFlags() error {
 	if connCfg.InsecureSkipVerify {
 		fmt.Fprintln(os.Stderr, "Warning: --insecure-skip-verify: the application certificate of the server is not verified (INSECURE, development only)")
 	}
+	if connCfg.OnUntrusted == conn.OnUntrustedAccept {
+		fmt.Fprintln(os.Stderr, "Warning: --on-untrusted accept-valid: any valid certificate is accepted, the server is not authenticated (INSECURE)")
+	}
 	return nil
+}
+
+// parseKeepAlive parses --session-keep-alive: nil for the library default,
+// 0 for none.
+func parseKeepAlive(s string) (*time.Duration, error) {
+	var d time.Duration
+	switch s {
+	case "auto":
+		return nil, nil
+	case "off":
+		return &d, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return nil, fmt.Errorf("invalid --session-keep-alive %q (auto|off|a duration such as 30s)", s)
+	}
+	return &d, nil
+}
+
+// askUntrusted asks on the terminal whether to connect to a server whose
+// certificate is valid but not trusted.
+func askUntrusted(chain []*x509.Certificate) bool {
+	fmt.Fprintf(os.Stderr, "The certificate of the server is not trusted:\n%s\nCompare the fingerprint with the one the server shows. Connect? [y/N] ", conn.DescribeCertificate(chain[0]))
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y")
 }
 
 func splitCSV(s string) []string {

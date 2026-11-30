@@ -207,7 +207,11 @@ func TestE2E_ReturnDiagnostics(t *testing.T) {
 		if err != nil {
 			t.Fatalf("get value: %v", err)
 		}
-		wantContains(t, errOut, "Diagnostic (read "+missing+"):", "SymbolicId:", "BadNodeIdUnknown", "AdditionalInfo:", "Text:")
+		wantContains(t, errOut, "Diagnostic (read "+missing+"):", "The node id refers to a node that does not exist", "AdditionalInfo:", "Text:")
+		// Standard StatusCodes have no symbolicId (Part 4 §7.12).
+		if strings.Contains(errOut, "SymbolicId:") {
+			t.Errorf("a SymbolicId of a standard StatusCode:\n%s", errOut)
+		}
 		if strings.Contains(errOut, "Diagnostic (read "+s.node("Int32")) {
 			t.Errorf("a diagnostic for the good read:\n%s", errOut)
 		}
@@ -229,7 +233,7 @@ func TestE2E_ReturnDiagnostics(t *testing.T) {
 
 	t.Run("write", func(t *testing.T) {
 		_, errOut, _ := runCLI(t, "write", "value", "-e", s.url, "-n", missing, "--value", "1", "--yes", "--return-diagnostics", "all")
-		wantContains(t, errOut, "Diagnostic (write "+missing+"):", "BadNodeIdUnknown")
+		wantContains(t, errOut, "Diagnostic (write "+missing+"):", "The node id refers to a node that does not exist")
 	})
 
 	t.Run("call", func(t *testing.T) {

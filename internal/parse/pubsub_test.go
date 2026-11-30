@@ -49,7 +49,11 @@ func TestPubSubField(t *testing.T) {
 	if err != nil || f.Name != "Values" || f.Type != ua.TypeIDInt32 || !f.Array {
 		t.Errorf("Values:Int32[] = %+v, %v", f, err)
 	}
-	for _, bad := range []string{"Temp", ":Double", "Temp:Struct", "Temp:"} {
+	f, err = PubSubField("Name:String/64")
+	if err != nil || f.Type != ua.TypeIDString || f.MaxStringLength != 64 {
+		t.Errorf("Name:String/64 = %+v, %v", f, err)
+	}
+	for _, bad := range []string{"Temp", ":Double", "Temp:Struct", "Temp:", "N:String/", "N:String/0", "N:String/x", "N:Double/8", "N:String[]/8"} {
 		if _, err := PubSubField(bad); err == nil {
 			t.Errorf("PubSubField(%q): expected an error", bad)
 		}

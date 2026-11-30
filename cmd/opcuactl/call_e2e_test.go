@@ -154,7 +154,7 @@ func TestE2E_CallMethod(t *testing.T) {
 			args []string
 			want string
 		}{
-			{call("--arg", "2", "--arg", "x", "--types", "int32,string"), "BadTypeMismatch"},
+			{call("--arg", "2", "--arg", "x", "--types", "int32,string"), "BadInvalidArgument"},
 			{call("--arg", "2", "--types", "int32"), "BadArgumentsMissing"},
 			{call("--arg-json", "[2]"), "BadArgumentsMissing"},
 			{call("--arg-json", "[1, 2, 3]"), "BadTooManyArguments"},

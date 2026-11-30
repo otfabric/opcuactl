@@ -25,21 +25,31 @@ Every command, and the captures or recipes that show it. Every flag is in [docs/
 | Command | Captured here | Workflows in RECIPES.md |
 |---|---|---|
 | `ping` | [Ping](#ping) | [7. Troubleshoot a Connection](RECIPES.md#7-troubleshoot-a-connection) |
+| `discover mdns`, `watch-servers`, `watch-endpoints` | | [35. Watch a Plant](RECIPES.md#35-watch-a-plant-servers-endpoints-states) |
 | `discover servers`, `endpoints`, `lds`, `register` | [Discovery](#discovery), [Local Discovery Server and mDNS](#local-discovery-server-and-mdns) | [1. First Contact with an Unknown Server](RECIPES.md#1-first-contact-with-an-unknown-server) |
+| `browse views` | | [README: Browsing](README.md#browsing) |
 | `browse children`, `refs`, `tree`, `path` | [Browsing](#browsing) | [3. Navigate by Browse Path](RECIPES.md#3-navigate-by-browse-path) |
 | `find namespace`, `node`, `type` | [Searching](#searching) | [2. Find and Read a Specific Variable](RECIPES.md#2-find-and-read-a-specific-variable) |
 | `get value`, `node`, `attr`, `vars`, `server` | [Reading Values and Nodes](#reading-values-and-nodes) | [11. Collect All Variables from a Device](RECIPES.md#11-collect-all-variables-from-a-device) |
+| `get permissions` | [A node without permissions](#a-node-without-permissions-the-namespaces) | [32. Who May Do What](RECIPES.md#32-who-may-do-what-permissions-and-roles) |
+| `get log` | | [README: Reading Values and Nodes](README.md#reading-values-and-nodes) |
 | `write value`, `attr` | [Writing](#writing) | [5. Write a Value Safely](RECIPES.md#5-write-a-value-safely), [12. Copy a Value Between Servers](RECIPES.md#12-copy-a-value-between-servers-in-the-opc-ua-json-encoding) |
 | `call method` | | [9. Inspect a Method Before Calling It](RECIPES.md#9-inspect-a-method-before-calling-it) |
 | `monitor value`, `event`, `alarm` | [Monitoring](#monitoring), [Data-change filters](#data-change-filters-deadband) | [4. Monitor Values and Events](RECIPES.md#4-monitor-values-and-events) |
+| `monitor watch` | [Watch values and the server](#watch-values-and-the-server) | [README: Monitoring](README.md#monitoring) |
+| `monitor server` | [Watch values and the server](#watch-values-and-the-server) | [35. Watch a Plant](RECIPES.md#35-watch-a-plant-servers-endpoints-states) |
 | `alarms list`, `ack`, `confirm`, `comment`, `shelve`, `unshelve`, `watch` | | [23. Handle Alarms](RECIPES.md#23-handle-alarms-list-acknowledge-confirm-shelve) |
 | `alarms enable`, `disable`, `suppress`, `unsuppress`, `remove-from-service`, `place-in-service`, `silence`, `reset`, `respond`, `groups`, `metrics`, `audit` | | [27. Alarm Maintenance](RECIPES.md#27-alarm-maintenance-out-of-service-suppression-latched-alarms-dialogs-audit) |
-| `diagnostics summary`, `sessions`, `subscriptions`, `sampling`, `enable`, `disable` | [Diagnostics of a server](#diagnostics-of-a-server) | [24. Who Is Connected? Server Diagnostics](RECIPES.md#24-who-is-connected-server-diagnostics) |
+| `diagnostics summary`, `sessions`, `subscriptions`, `sampling`, `enable`, `disable`, `request-state` | [Diagnostics of a server](#diagnostics-of-a-server) | [24. Who Is Connected? Server Diagnostics](RECIPES.md#24-who-is-connected-server-diagnostics) |
 | `history value`, `event`, `update-values`, `delete-values`, `update-events`, `delete-events` | [Historical Data](#historical-data), [History modes](#history-modes) | [6. Historical Data and Export](RECIPES.md#6-historical-data-and-export) |
+| `history annotations`, `annotate`, `delete-annotations`, `capabilities` | [History capabilities and annotations](#history-capabilities-and-annotations) | [6. Historical Data and Export](RECIPES.md#6-historical-data-and-export) |
+| `nodes add`, `delete`, `add-ref`, `delete-ref` | [Add, use and delete nodes](#add-use-and-delete-nodes) | [34. Build a Folder of Nodes](RECIPES.md#34-build-a-folder-of-nodes) |
+| `roles list`, `show`, `add`, `remove`, `grant`, `revoke`, `set` | | [32. Who May Do What](RECIPES.md#32-who-may-do-what-permissions-and-roles) |
+| `file ls`, `info`, `get`, `put`, `mkdir`, `mv`, `rm` | | [33. Back Up and Restore the Files of a Server](RECIPES.md#33-back-up-and-restore-the-files-of-a-server) |
 | `export nodes`, `values` | [Export](#export) | [6. Historical Data and Export](RECIPES.md#6-historical-data-and-export) |
 | `fx inspect`, `connect`, `close` | [OPC UA FX](#opc-ua-fx-captured-against-a-go-opcua-server) | [30. Commission OPC UA FX](RECIPES.md#30-commission-opc-ua-fx-inspect-a-controller-connect-manage-connection-sets) |
 | `fx cm list`, `process`, `edit`, `export`, `import` | [FX ConnectionManager](#fx-connectionmanager) | [30. Commission OPC UA FX](RECIPES.md#30-commission-opc-ua-fx-inspect-a-controller-connect-manage-connection-sets) |
-| `gds props`, `trustlist`, `groups`, `certs`, `csr`, `update-cert`, `self-signed`, `delete-cert`, `reset`, `transaction`, `rejected`, `apply`, `cancel` | | [26. Manage a Server's Certificates (GDS Push)](RECIPES.md#26-manage-a-servers-certificates-gds-push) |
+| `gds props`, `trustlist`, `groups`, `certs`, `csr`, `update-cert`, `self-signed`, `delete-cert`, `reset`, `transaction`, `rejected`, `apply`, `cancel`, `keycredential` | | [26. Manage a Server's Certificates (GDS Push)](RECIPES.md#26-manage-a-servers-certificates-gds-push) |
 | `gds pull` (`enroll`, `register`, `request`, `finish`, `wait`, `find`, `get`, `query`, `query-servers`, `update`, `unregister`, `trustlist`, `groups`, `certs`, `status`, `revoke`, `check-revocation`) | | [28. Get a Certificate from a GDS (Pull)](RECIPES.md#28-get-a-certificate-from-a-gds-pull) |
 | `pubsub subscribe`, `publish`, `decode` | [Subscribe](#subscribe), [Publish and decode](#publish-and-decode), [MQTT 5.0](#mqtt-50), [AMQP 1.0](#amqp-10-rabbitmq-and-artemis), [Ethernet](#ethernet), [Chunked NetworkMessages](#chunked-networkmessages) | [13](RECIPES.md#13-find-out-what-a-pubsub-publisher-sends), [15](RECIPES.md#15-test-a-pubsub-subscriber), [17](RECIPES.md#17-pubsub-through-an-mqtt-50-or-amqp-10-broker), [18](RECIPES.md#18-pubsub-over-raw-ethernet), [19](RECIPES.md#19-send-and-receive-large-datasets-in-chunks) |
 | `pubsub discover` | [UADP discovery](#uadp-discovery) | [20. Find Publishers with UADP Discovery](RECIPES.md#20-find-publishers-with-uadp-discovery) |
@@ -105,6 +115,11 @@ Every command, and the captures or recipes that show it. Every flag is in [docs/
   - [Find Node (by Regex)](#find-node-by-regex)
   - [Find Type (by Data Type)](#find-type-by-data-type)
   - [Find Type (by Byte)](#find-type-by-byte)
+- [v0.24.0 features (captured against opcuactl serve)](#v0240-features-captured-against-opcuactl-serve)
+  - [Add, use and delete nodes](#add-use-and-delete-nodes)
+  - [History capabilities and annotations](#history-capabilities-and-annotations)
+  - [Watch values and the server](#watch-values-and-the-server)
+  - [A node without permissions, the namespaces](#a-node-without-permissions-the-namespaces)
 - [OPC UA FX (captured against a go-opcua server)](#opc-ua-fx-captured-against-a-go-opcua-server)
   - [FX Inspect](#fx-inspect)
   - [FX Inspect (JSON)](#fx-inspect-json)
@@ -809,6 +824,84 @@ $ opcuactl find type "${CONN[@]}" --data-type Byte --depth 3 --limit 5
 
 NODE ID  CLASS              DISPLAY NAME  DATA TYPE  TYPE DEFINITION
 i=2267   NodeClassVariable  ServiceLevel  Byte       i=68
+```
+
+---
+
+## v0.24.0 features (captured against opcuactl serve)
+
+Captured with the code of `opcuactl` v0.24.0 against `opcuactl serve --insecure-no-security --node-management`. The connection flags are `-e opc.tcp://localhost:4840 --insecure-no-security`, shown as `"${DEMO[@]}"`.
+
+### Add, use and delete nodes
+
+```console
+$ opcuactl nodes add "${DEMO[@]}" --parent i=85 --name 1:Recipes --type-def FolderType --yes -q
+ns=1;i=147
+
+$ opcuactl nodes add "${DEMO[@]}" --parent "ns=1;i=147" --name 1:Speed --node-id "ns=1;s=Recipes.Speed" --class variable --value 0 --type double --writable --yes
+ACTION  TARGET   NEW NODE              STATUS
+add     1:Speed  ns=1;s=Recipes.Speed  Good
+
+$ opcuactl nodes add "${DEMO[@]}" --parent "ns=1;i=147" --name 1:X < /dev/null
+Error: this changes the server: confirm it with --yes (there is no terminal to ask on): Add the object 1:X under ns=1;i=147 of opc.tcp://localhost:4840?
+$ echo $?
+2
+```
+
+### History capabilities and annotations
+
+```console
+$ opcuactl history capabilities "${DEMO[@]}" -n "ns=1;s=Demo.Sine"
+SOURCE      NAME                           VALUE
+server      AccessHistoryDataCapability    true
+server      AccessHistoryEventsCapability  true
+server      InsertDataCapability           true
+...
+aggregates  Interpolative                  i=2341
+aggregates  Average                        i=2342
+...
+
+$ opcuactl history annotate "${DEMO[@]}" -n "ns=1;s=Demo.Sine" --at now --message "sensor replaced" --yes
+ACTION    TARGET                                        NEW NODE  STATUS
+annotate  ns=1;s=Demo.Sine 2026-11-30T22:45:13.985749Z            GoodEntryInserted
+
+$ opcuactl history annotations "${DEMO[@]}" -n "ns=1;s=Demo.Sine" --start 2026-11-30T00:00:00Z --end 2026-12-02T23:59:59Z
+TIME                         MESSAGE          USER  ANNOTATED                    STATUS
+2026-11-30T22:45:13.985749Z  sensor replaced        2026-11-30T22:45:13.985749Z  Good
+```
+
+### Watch values and the server
+
+```console
+$ opcuactl monitor watch "${DEMO[@]}" -n "ns=1;s=Demo.Counter" --count 3
+2026-11-30T23:45:15.137178+01:00  ns=1;s=Demo.Counter  0  [Good]
+2026-11-30T23:45:15.142124+01:00  ns=1;s=Demo.Counter  1  [Good]
+2026-11-30T23:45:17.13655+01:00  ns=1;s=Demo.Counter  2  [Good]
+
+$ opcuactl monitor server "${DEMO[@]}" --count 1
+2026-11-30T23:45:17.156577+01:00  Running
+
+$ opcuactl monitor value "${DEMO[@]}" -n "ns=1;s=Demo.Sine" --aggregate average --processing-interval 2s --count 2
+2026-11-30T22:45:19.173376Z  ns=1;s=Demo.Sine  0.63  [0x401]
+2026-11-30T22:45:21.173376Z  ns=1;s=Demo.Sine  0.775  [0x401]
+```
+
+`0x401` is Good with the info bits the server set.
+
+### A node without permissions, the namespaces
+
+```console
+$ opcuactl get permissions "${DEMO[@]}" -n "ns=1;s=Demo.Level"
+NODE ID            ATTRIBUTE            ROLE  VALUE  STATUS
+ns=1;s=Demo.Level  RolePermissions                   BadAttributeIDInvalid
+ns=1;s=Demo.Level  UserRolePermissions               BadAttributeIDInvalid
+ns=1;s=Demo.Level  AccessRestrictions                BadAttributeIDInvalid
+
+$ opcuactl find namespace "${DEMO[@]}" --metadata
+INDEX  NAMESPACE URI                      VERSION  PUBLISHED             DEFAULT PERMISSIONS  DEFAULT RESTRICTIONS
+0      http://opcfoundation.org/UA/       1.05.07  2026-07-30T00:00:00Z
+1      urn:otfabric:opcuactl:demo
+2      urn:otfabric:go-opcua:diagnostics
 ```
 
 ---

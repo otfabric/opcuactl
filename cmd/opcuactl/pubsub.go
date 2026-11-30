@@ -57,7 +57,7 @@ multicast), raw Ethernet (opc.eth://, UADP), an MQTT 3.1.1 or 5.0 broker
   respond    answer PubSub Action requests (a test Responder)
   discover   send UADP discovery probes and print the announcements
   decode     decode captured UADP or JSON NetworkMessages
-  sks        get the keys of a SecurityGroup from a Security Key Service
+  sks        work with a Security Key Service: its SecurityGroups and keys
   config     show and change the PublishSubscribe configuration of a server,
              and read its diagnostics
 
@@ -146,8 +146,16 @@ func (f *pubsubSecurityFlags) keySource(ctx context.Context) (ks security.KeySou
 	return nil, closeFn, nil
 }
 
-// loadKeysFile reads the JSON output of `pubsub sks get-keys --show-keys`.
-func loadKeysFile(file, group string) (*security.KeyRing, error) {
+// keysFile are keys from a file, with the SecurityGroupId it names.
+type keysFile struct {
+	sks.Result
+	group string
+	// times tells what is wrong with the times of the file.
+	times error
+}
+
+// readKeysFile reads the JSON output of `pubsub sks get-keys --show-keys`.
+func readKeysFile(file string) (*keysFile, error) {
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
@@ -156,32 +164,47 @@ func loadKeysFile(file, group string) (*security.KeyRing, error) {
 	if err := json.Unmarshal(b, &sk); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	policy, err := security.PolicyByURI(sk.SecurityPolicyURI)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
-	}
 	if len(sk.Keys) == 0 {
 		return nil, fmt.Errorf("%s: no keys", file)
 	}
-	keys := make([][]byte, len(sk.Keys))
+	keys := &keysFile{group: sk.SecurityGroupID, Result: sks.Result{
+		SecurityPolicyURI: sk.SecurityPolicyURI, FirstTokenID: sk.FirstTokenID, Keys: make([][]byte, len(sk.Keys)),
+	}}
 	for i, k := range sk.Keys {
 		if k.Key == "" {
 			return nil, fmt.Errorf("%s: key %d has no key material (save it with --show-keys)", file, k.TokenID)
 		}
-		if keys[i], err = base64.StdEncoding.DecodeString(k.Key); err != nil {
+		if keys.Keys[i], err = base64.StdEncoding.DecodeString(k.Key); err != nil {
 			return nil, fmt.Errorf("%s: key %d: %w", file, k.TokenID, err)
 		}
 	}
-	parseDur := func(s string) time.Duration {
-		d, _ := time.ParseDuration(s)
+	duration := func(s string) time.Duration {
+		d, err := time.ParseDuration(s)
+		if err == nil && d < 0 {
+			err = fmt.Errorf("negative time %s", s)
+		}
+		keys.times = errors.Join(keys.times, err)
 		return d
 	}
+	keys.TimeToNextKey, keys.KeyLifetime = duration(sk.TimeToNextKey), duration(sk.KeyLifetime)
+	return keys, nil
+}
+
+// loadKeysFile makes a key ring of a file of readKeysFile.
+func loadKeysFile(file, group string) (*security.KeyRing, error) {
+	keys, err := readKeysFile(file)
+	if err != nil {
+		return nil, err
+	}
+	policy, err := security.PolicyByURI(keys.SecurityPolicyURI)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
 	if group == "" {
-		group = sk.SecurityGroupID
+		group = keys.group
 	}
 	ring := security.NewKeyRing(group, policy)
-	if err := ring.SetKeys(sk.SecurityPolicyURI, sk.FirstTokenID, keys,
-		parseDur(sk.TimeToNextKey), parseDur(sk.KeyLifetime)); err != nil {
+	if err := ring.SetKeys(keys.SecurityPolicyURI, keys.FirstTokenID, keys.Keys, keys.TimeToNextKey, keys.KeyLifetime); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return ring, nil
@@ -814,7 +837,7 @@ func jsonSafeValue(v interface{}) interface{} {
 	case time.Time:
 		return model.FormatTimestamp(x)
 	}
-	return v
+	return format.Value(v)
 }
 
 // receivedModel describes how msg arrived; nil for a decoded file.

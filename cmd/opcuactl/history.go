@@ -18,8 +18,8 @@ func newHistoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history",
 		Short: "Read and update historical data and events",
-		Long: `Read historical values and events from the server, and insert, replace,
-update or delete historical values and events (Part 11).
+		Long: `Read historical values, events and annotations from the server, and insert,
+replace, update or delete them (Part 11).
 
 Examples:
   opcuactl history value -e opc.tcp://localhost:4840 -n i=2258 --start 2026-03-01T00:00:00Z --end 2026-03-11T00:00:00Z
@@ -27,10 +27,13 @@ Examples:
   opcuactl history update-events -e opc.tcp://localhost:4840 -n "ns=1;s=Demo" --event '{"Message":"note","Severity":200}' --yes
   opcuactl history delete-events -e opc.tcp://localhost:4840 -n "ns=1;s=Demo" --event-id +LbyRwxcuik8Tz1iutx3ug== --yes
   opcuactl history update-values -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Sine" --sample 2026-03-01T12:00:00Z=0.5 --yes
-  opcuactl history delete-values -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Sine" --at 2026-03-01T12:00:00Z --yes`,
+  opcuactl history delete-values -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Sine" --at 2026-03-01T12:00:00Z --yes
+  opcuactl history annotate -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Sine" --at 2026-03-01T12:00:00Z --message "sensor replaced" --yes
+  opcuactl history capabilities -e opc.tcp://localhost:4840`,
 	}
 	cmd.AddCommand(newHistoryValueCmd(), newHistoryEventCmd(), newHistoryUpdateEventsCmd(), newHistoryDeleteEventsCmd(),
-		newHistoryUpdateValuesCmd(), newHistoryDeleteValuesCmd())
+		newHistoryUpdateValuesCmd(), newHistoryDeleteValuesCmd(),
+		newHistoryAnnotationsCmd(), newHistoryAnnotateCmd(), newHistoryDeleteAnnotationsCmd(), newHistoryCapabilitiesCmd())
 	return cmd
 }
 
@@ -44,6 +47,7 @@ func newHistoryValueCmd() *cobra.Command {
 		mode         string
 		aggregate    string
 		aggInterval  time.Duration
+		aggFlags     aggregateFlags
 		continuation string
 	)
 
@@ -62,6 +66,10 @@ count, interpolative, timeaverage, total, minimum, maximum, minimumactualtime,
 maximumactualtime, range, annotationcount, numberoftransitions, start, end,
 delta, durationgood, durationbad, percentgood, percentbad, worstquality (Part
 13), or the NodeId of an aggregate function of the server.
+The calculation follows the AggregateConfiguration of the server unless
+--treat-uncertain-as-bad, --percent-data-bad, --percent-data-good or
+--sloped-extrapolation is given (Part 13 §4.2.1.2).
+--mode modified prints when, how and by whom each value was modified.
 Use --continuation to control pagination for raw mode (all = auto-follow, single = one page only).
 
 Examples:
@@ -113,51 +121,21 @@ Examples:
 			defer opCancel()
 
 			var results []model.HistoryValue
+			var details any
 
 			switch mode {
 			case "modified":
-				nodes := []*ua.HistoryReadValueID{{NodeID: nodeID}}
-				details := &ua.ReadRawModifiedDetails{
+				details = &ua.ReadRawModifiedDetails{
 					IsReadModified:   true,
 					StartTime:        startTime,
 					EndTime:          endTime,
 					NumValuesPerNode: maxValues,
 				}
-				resp, err := c.HistoryReadRawModified(opCtx, nodes, details)
-				if err != nil {
-					format.Errf("reading modified history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
-				}
-				results, err = historyResponseToValues(nodeID.String(), resp)
-				if err != nil {
-					format.Errf("reading history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
-				}
 
 			case "processed":
-				if aggInterval == 0 {
-					return exitCodef(exitUsage, "--interval is required for processed mode")
-				}
-				aggID, err := aggregateNodeID(aggregate)
+				details, err = aggFlags.processedDetails(startTime, endTime, aggInterval, aggregate)
 				if err != nil {
-					return exitCode(exitUsage, err)
-				}
-				nodes := []*ua.HistoryReadValueID{{NodeID: nodeID}}
-				details := &ua.ReadProcessedDetails{
-					StartTime:          startTime,
-					EndTime:            endTime,
-					ProcessingInterval: float64(aggInterval / time.Millisecond),
-					AggregateType:      []*ua.NodeID{aggID},
-				}
-				resp, err := c.HistoryReadProcessed(opCtx, nodes, details)
-				if err != nil {
-					format.Errf("reading processed history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
-				}
-				results, err = historyResponseToValues(nodeID.String(), resp)
-				if err != nil {
-					format.Errf("reading history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
+					return err
 				}
 
 			case "attime":
@@ -172,18 +150,7 @@ Examples:
 					}
 					reqTimes = append(reqTimes, t)
 				}
-				nodes := []*ua.HistoryReadValueID{{NodeID: nodeID}}
-				details := &ua.ReadAtTimeDetails{ReqTimes: reqTimes}
-				resp, err := c.HistoryReadAtTime(opCtx, nodes, details)
-				if err != nil {
-					format.Errf("reading at-time history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
-				}
-				results, err = historyResponseToValues(nodeID.String(), resp)
-				if err != nil {
-					format.Errf("reading history for %s: %v", nodeID, err)
-					return exitCode(exitProtocol, err)
-				}
+				details = &ua.ReadAtTimeDetails{ReqTimes: reqTimes}
 
 			default: // "raw" or ""
 				if continuation == "single" || maxValues > 0 {
@@ -204,6 +171,23 @@ Examples:
 				}
 			}
 
+			if details != nil {
+				items, err := readHistory(opCtx, c, nodeID, details, maxValues)
+				if err != nil {
+					format.Errf("reading %s history for %s: %v", strings.Replace(mode, "attime", "at-time", 1), nodeID, err)
+					return exitCode(exitProtocol, err)
+				}
+				for _, it := range items {
+					hv := toHistoryValue(nodeID.String(), it.value)
+					if it.info != nil {
+						hv.ModificationTime = model.FormatTimestamp(it.info.ModificationTime)
+						hv.UpdateType = strings.TrimPrefix(it.info.UpdateType.String(), "HistoryUpdateType")
+						hv.UserName = it.info.UserName
+					}
+					results = append(results, hv)
+				}
+			}
+
 			if verbose {
 				format.Infof("returned %d historical value(s) for %s (mode=%s)", len(results), nodeID, mode)
 			}
@@ -212,9 +196,15 @@ Examples:
 			f := format.ParseFormat(outputFormat)
 			if f == format.Table {
 				headers := []string{"SOURCE TIMESTAMP", "VALUE", "TYPE", "STATUS"}
+				if mode == "modified" {
+					headers = append(headers, "MODIFIED", "UPDATE", "USER")
+				}
 				rows := make([][]string, len(results))
 				for i, r := range results {
 					rows[i] = []string{r.SourceTimestamp, format.FormatValue(r.Value), r.Type, r.Status}
+					if mode == "modified" {
+						rows[i] = append(rows[i], r.ModificationTime, r.UpdateType, r.UserName)
+					}
 				}
 				return w.WriteTable(headers, rows)
 			}
@@ -230,6 +220,7 @@ Examples:
 	cmd.Flags().StringVar(&mode, "mode", "raw", "History read mode (raw|modified|processed|attime)")
 	cmd.Flags().StringVar(&aggregate, "aggregate", "average", "Aggregate for processed mode (average|min|max|count|timeaverage|total|range|delta|... or a NodeId; see the help)")
 	cmd.Flags().DurationVar(&aggInterval, "interval", 0, "Aggregate interval for processed mode (ProcessingInterval)")
+	aggFlags.register(cmd)
 	cmd.Flags().StringVar(&continuation, "continuation", "all", "Paging control (all = auto-follow, single = one page only)")
 	_ = cmd.RegisterFlagCompletionFunc("mode", fixedCompletion(historyModeValues))
 	_ = cmd.RegisterFlagCompletionFunc("aggregate", fixedCompletion(aggregateValues))
@@ -245,47 +236,6 @@ func historyDataValues(nodeID string, dvs []*ua.DataValue) []model.HistoryValue 
 	return results
 }
 
-func historyResponseToValues(nodeID string, resp *ua.HistoryReadResponse) ([]model.HistoryValue, error) {
-	dvs, err := historyDataValuesFromResp(resp)
-	if err != nil {
-		return nil, err
-	}
-	return historyDataValues(nodeID, dvs), nil
-}
-
-// historyDataValuesFromResp returns the DataValues of a HistoryRead
-// response, or the status of a result that is Bad (an unknown node, a node
-// without history, a mode the server does not support). A Good or
-// Uncertain result without data (GoodNoData) is no error.
-func historyDataValuesFromResp(resp *ua.HistoryReadResponse) ([]*ua.DataValue, error) {
-	var out []*ua.DataValue
-	if resp == nil {
-		return out, nil
-	}
-	for _, r := range resp.Results {
-		if r == nil {
-			continue
-		}
-		if isBadStatus(r.StatusCode) {
-			return nil, r.StatusCode
-		}
-		if r.HistoryData == nil || r.HistoryData.Value == nil {
-			continue
-		}
-		switch hd := r.HistoryData.Value.(type) {
-		case *ua.HistoryData:
-			out = append(out, hd.DataValues...)
-		case ua.HistoryData:
-			out = append(out, hd.DataValues...)
-		case *ua.HistoryModifiedData:
-			out = append(out, hd.DataValues...)
-		case ua.HistoryModifiedData:
-			out = append(out, hd.DataValues...)
-		}
-	}
-	return out, nil
-}
-
 func toHistoryValue(nodeID string, dv *ua.DataValue) model.HistoryValue {
 	hv := model.HistoryValue{
 		NodeID:          nodeID,
@@ -295,7 +245,7 @@ func toHistoryValue(nodeID string, dv *ua.DataValue) model.HistoryValue {
 		ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 	}
 	if dv.Value != nil {
-		hv.Value = dv.Value.Value()
+		hv.Value = format.Value(dv.Value.Value())
 		hv.Type = dv.Value.Type().String()
 	}
 	return hv

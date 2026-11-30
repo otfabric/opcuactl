@@ -250,6 +250,7 @@ func newExportValuesCmd() *cobra.Command {
 		mode        string
 		aggregate   string
 		aggInterval time.Duration
+		aggFlags    aggregateFlags
 		output      string
 		wf          walkFlags
 	)
@@ -346,7 +347,7 @@ Examples:
 			if history {
 				err = exportHistoryValues(ctx, c, nodeIDs, exportHistoryOpts{
 					startStr: startStr, endStr: endStr, atTimes: atTimes,
-					mode: mode, aggregate: aggregate, aggInterval: aggInterval,
+					mode: mode, aggregate: aggregate, aggInterval: aggInterval, aggFlags: &aggFlags,
 					output: output,
 				})
 			} else {
@@ -371,6 +372,7 @@ Examples:
 	cmd.Flags().StringVar(&mode, "mode", "raw", "History mode with --history (raw|modified|processed|attime)")
 	cmd.Flags().StringVar(&aggregate, "aggregate", "average", "Aggregate for processed history (average|min|max|count|timeaverage|total|range|delta|... or a NodeId; see history value --help)")
 	cmd.Flags().DurationVar(&aggInterval, "interval", 0, "Aggregate interval for processed history")
+	aggFlags.register(cmd)
 	cmd.Flags().StringVar(&output, "output", "", "Write output to file instead of stdout")
 	_ = cmd.RegisterFlagCompletionFunc("mode", fixedCompletion(historyModeValues))
 	_ = cmd.RegisterFlagCompletionFunc("aggregate", fixedCompletion(aggregateValues))
@@ -382,6 +384,7 @@ type exportHistoryOpts struct {
 	atTimes          []string
 	mode, aggregate  string
 	aggInterval      time.Duration
+	aggFlags         *aggregateFlags
 	output           string
 }
 
@@ -405,7 +408,7 @@ func exportSnapshotValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.No
 			ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 		}
 		if dv.Value != nil {
-			ev.Value = dv.Value.Value()
+			ev.Value = format.Value(dv.Value.Value())
 			ev.Type = dv.Value.Type().String()
 		}
 		results = append(results, ev)
@@ -454,14 +457,16 @@ func exportHistoryValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.Nod
 		}
 	}
 
-	var aggID *ua.NodeID
-	if mode == "processed" {
-		if opts.aggInterval == 0 {
-			return exitCodef(exitUsage, "--interval is required for processed mode")
+	var details any
+	switch mode {
+	case "modified":
+		details = &ua.ReadRawModifiedDetails{IsReadModified: true, StartTime: startTime, EndTime: endTime}
+	case "processed":
+		if details, err = opts.aggFlags.processedDetails(startTime, endTime, opts.aggInterval, opts.aggregate); err != nil {
+			return err
 		}
-		if aggID, err = aggregateNodeID(opts.aggregate); err != nil {
-			return exitCode(exitUsage, err)
-		}
+	case "attime":
+		details = &ua.ReadAtTimeDetails{ReqTimes: reqTimes}
 	}
 
 	opCtx, opCancel := connCfg.TimeoutContext(ctx)
@@ -471,24 +476,14 @@ func exportHistoryValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.Nod
 	failed := 0
 	for _, nid := range nodeIDs {
 		var dvs []*ua.DataValue
-		var resp *ua.HistoryReadResponse
 		var readErr error
-		switch mode {
-		case "modified":
-			resp, readErr = c.HistoryReadRawModified(opCtx, []*ua.HistoryReadValueID{{NodeID: nid}}, &ua.ReadRawModifiedDetails{
-				IsReadModified: true, StartTime: startTime, EndTime: endTime,
-			})
-		case "processed":
-			resp, readErr = c.HistoryReadProcessed(opCtx, []*ua.HistoryReadValueID{{NodeID: nid}}, &ua.ReadProcessedDetails{
-				StartTime: startTime, EndTime: endTime,
-				ProcessingInterval: float64(opts.aggInterval / time.Millisecond),
-				AggregateType:      []*ua.NodeID{aggID},
-			})
-		case "attime":
-			resp, readErr = c.HistoryReadAtTime(opCtx, []*ua.HistoryReadValueID{{NodeID: nid}}, &ua.ReadAtTimeDetails{
-				ReqTimes: reqTimes,
-			})
-		default:
+		if details != nil {
+			var items []historyItem
+			items, readErr = readHistory(opCtx, c, nid, details, 0)
+			for _, it := range items {
+				dvs = append(dvs, it.value)
+			}
+		} else {
 			for dv, err := range c.ReadHistoryAll(ctx, nid, startTime, endTime) {
 				if err != nil {
 					readErr = err
@@ -496,9 +491,6 @@ func exportHistoryValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.Nod
 				}
 				dvs = append(dvs, dv)
 			}
-		}
-		if readErr == nil && resp != nil {
-			dvs, readErr = historyDataValuesFromResp(resp)
 		}
 		if readErr != nil {
 			// The other nodes are still exported; the exit code tells.
@@ -518,7 +510,7 @@ func exportHistoryValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.Nod
 				ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 			}
 			if dv.Value != nil {
-				ev.Value = dv.Value.Value()
+				ev.Value = format.Value(dv.Value.Value())
 				ev.Type = dv.Value.Type().String()
 			}
 			results = append(results, ev)

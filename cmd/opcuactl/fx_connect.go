@@ -245,6 +245,11 @@ func fxCloseExit(status ua.StatusCode, closed, n int) error {
 // fxBuilder reads the NamespaceArray of the server and parses the NodeId of
 // the AutomationComponent with it.
 func fxBuilder(ctx context.Context, c *opcua.Client, ac string) (*fxRequestBuilder, *ua.NodeID, error) {
+	return fxBuilderOf(ctx, c, "--ac", ac)
+}
+
+// fxBuilderOf is fxBuilder for the node that field gives.
+func fxBuilderOf(ctx context.Context, c *opcua.Client, field, node string) (*fxRequestBuilder, *ua.NodeID, error) {
 	nsa, err := c.NamespaceArray(ctx)
 	if err != nil {
 		return nil, nil, exitCode(exitProtocol, fmt.Errorf("reading the NamespaceArray: %w", err))
@@ -260,7 +265,7 @@ func fxBuilder(ctx context.Context, c *opcua.Client, ac string) (*fxRequestBuild
 		return nil, nil, exitCodef(exitProtocol, "the server has no UAFX AC namespace (%s): it is not a UAFX server", fxacid.NamespaceURI)
 	}
 	b.ac = uint16(acNS)
-	id, err := b.nodeID("--ac", ac)
+	id, err := b.nodeID(field, node)
 	if err != nil {
 		return nil, nil, exitCodef(exitUsage, "%s", strings.TrimPrefix(err.Error(), errFxRequest.Error()+": "))
 	}

@@ -1,8 +1,53 @@
 # opcuactl Releases
 
+## v0.24.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.23.0
+
+Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: trust lists with revocation lists, roles, permissions, files, node management, views, annotations, log records, KeyCredentials, aggregates in subscriptions, mDNS and discovery watches, PubSub configurations from a file, SecurityGroups, stored UAFX Variables and structures from plain JSON. Changes that need attention when upgrading: the policies Basic128Rsa15 and Basic256 need `--allow-obsolete-policy`; `gds trustlist add` and `set`, and `serve` for its clients, take a CA with its CRL; `gds self-signed` needs `--replace` where the server has a certificate; RawData String and ByteString fields of `pubsub` need a MaxStringLength.
+
+### Added
+
+- Trust lists. `--trust-list <dir>` (`trusted/certs`, `trusted/crl`, `issuer/certs`, `issuer/crl`, as `gds trustlist get --out` writes them), `--issuer-cert` and `--crl` check the server certificate against a whole trust list: the chain up to the root, and a current CRL of every CA. `--suppress-revocation-unknown` and `--suppress-issuer-revocation-unknown` accept a certificate whose CA has no current CRL; a revoked one is refused in any case. A refusal names the flag that answers it. `serve` checks its clients with the same flags. Environment: `OPCUACTL_TRUST_LIST`, `OPCUACTL_ISSUER_CERT`, `OPCUACTL_CRL`.
+- `--on-untrusted ask` shows a server certificate that is valid but not trusted (subject, issuer, ApplicationUri, validity, thumbprints) and asks; `accept-valid` accepts it (INSECURE). The default, `reject`, is as before.
+- `--create-cert` creates the client certificate and key of `--cert` and `--key` when neither exists; `--cert-issuer` sends the CA certificates of `--cert` with it.
+- `--locale`, `--session-timeout` and `--session-keep-alive` set up the session (`OPCUACTL_LOCALE`); `--token-file` is read again for each session.
+- `--decode-types` decodes structures opcuactl has no type for with the DataTypeDefinition of the server, in every command that prints values.
+- `roles list|show|add|remove|grant|revoke|set` manage the RoleSet of a server (Part 18 §4).
+- `get permissions` reads RolePermissions, UserRolePermissions and AccessRestrictions; `find namespace --metadata` the NamespaceMetadata with the default permissions.
+- `file ls|info|get|put|mkdir|mv|rm` work with the files and directories of a server (Part 20).
+- `nodes add|delete|add-ref|delete-ref` add and delete nodes and references (Part 4 §5.8), references to nodes on other servers too.
+- `browse views` lists the views; `browse children`, `refs` and `tree` browse in one with `--view`.
+- `history annotations`, `annotate` and `delete-annotations` read and change the annotations of a history (Part 11 §6.9.3); `history capabilities` shows the HistoryServerCapabilities, the aggregate functions and the configuration of a node. `history value --mode modified` shows when, how and by whom a value was modified. `--treat-uncertain-as-bad`, `--percent-data-bad`, `--percent-data-good` and `--sloped-extrapolation` configure the aggregates of `history value` and `export values`.
+- `monitor value --aggregate --processing-interval` subscribes to an aggregate; `monitor watch` watches values, by reading them when the server has no subscriptions; `monitor server` follows the server state and ends with exit 4 when the server announces its shutdown.
+- `discover mdns` finds servers without a discovery server; `discover watch-servers` and `watch-endpoints` report new servers and changed endpoints.
+- `get log` reads the records of a LogObject (Part 26), also those of a UAFX AutomationComponent and ConnectionManager.
+- `gds keycredential list|create|update|delete` manage the KeyCredentials of a server (Part 12 §8.6); the secret comes from a file.
+- `pubsub config import` adds, updates or removes the PubSub components of a file, as `pubsub config export` writes it (CloseAndUpdate, Part 14 §9.1.3.7.6). `--validate` checks the file without a server, `--dry-run` compares it with the server; both exit 1 when there is a problem. The server makes all changes or none, unless `--partial`.
+- `pubsub sks groups`, `add-group`, `remove-group`, `add-folder` and `remove-folder` manage the SecurityGroups of a Security Key Service (Part 14 §8.5), `invalidate-keys` and `force-rotation` their keys (§8.4), and `set-keys` pushes keys from a file to a publisher or subscriber (§9.1.3.3).
+- `fx vars list|set|clear` work with the configuration Variables a FunctionalEntity stores (OPC 10000-81 §6.4.6).
+- `write value --type struct` (`--data-type`) and the JSON arguments of `call method` take structures as plain JSON, encoded by the DataTypeDefinition of the server.
+- `write attr --attr RolePermissions` takes the array `get permissions` prints.
+- `diagnostics request-state` calls RequestServerStateChange (Part 5 §9.4).
+- The new commands that change a server ask on a terminal and need `--yes` without one (exit 2).
+- `serve`: `Demo.Sine` keeps annotations.
+
+### Changed
+
+- Built on go-opcua v1.43.0 (go-opcua RELEASE.md, v1.42.0 and v1.43.0). Basic128Rsa15 and Basic256 are obsolete: a connection, a registration and `--security-policy auto` use one only when `--allow-obsolete-policy` names it. `--trusted-cert` alone works as before and checks no revocation.
+- `serve` with `--trusted-cert` or `--trust-dir` refuses the clients of a CA without a current CRL (`--crl`, `--trust-list`), unless `--suppress-revocation-unknown`.
+- `gds trustlist add` adds issuer and CA certificates and CRLs by reading the lists and writing them back in one transaction, since AddCertificate takes application certificates only (Part 12 §7.8.2.6). It takes CRLs, also with `--issuer`.
+- `gds self-signed` gives the certificate the host of `--endpoint` when no `--dns` or `--ip` names one, and `--replace` deletes the certificate the server has first, in the same transaction; the server refuses to make a second one.
+- `history update-events`: `insert` and `update` send the fields an event requires (ReceiveTime, SourceNode, Severity, and a null SourceName or Message); with `replace` the server keeps the fields that are not given (Part 11 §6.9.4.2, §6.9.4.3).
+- `history value` follows the continuation points of modified, processed and at-time reads too, and lets the server use its own aggregate configuration, where it sent one with zero percentages.
+- PubSub: `pubsub publish` numbers its messages from 0; a String or ByteString field with RawData encoding has a MaxStringLength, `--field Name:String/64` (Part 14 §7.2.4.5.11), with `decode` and `subscribe` too.
+- A missing file of the security configuration (`--cert` with `--security-policy auto`, `--trusted-cert`, …) exits 3 in every command; some exited 4.
+
+---
 ## v0.23.0
 
-**Date:** unreleased
+**Date:** 2026-11-27
 **Previous release:** v0.22.0
 
 Moves to go-opcua v1.41.0 (was v1.39.1). `fx inspect` shows the persistence of UAFX AutomationComponents and their ConnectionEndpoints (OPC 10000-81 §6.2.6, §6.6.2), and `fx connect` refuses a persistent endpoint without a negative CleanupTimeout. Changes that need attention when upgrading: a negative CleanupTimeout is now `cleanupTimeoutMs: -1` in the JSON of `fx inspect` (it was 0), and `fx inspect` reports two new kinds of finding, which make `--check` exit 1.

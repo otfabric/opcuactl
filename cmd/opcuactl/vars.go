@@ -194,7 +194,7 @@ Examples:
 					dtRes := readResults[i*2+1]
 
 					if valRes.DataValue != nil && valRes.DataValue.Value != nil {
-						results[i].Value = valRes.DataValue.Value.Value()
+						results[i].Value = format.Value(valRes.DataValue.Value.Value())
 					}
 					results[i].Status = valRes.StatusCode.Symbol()
 

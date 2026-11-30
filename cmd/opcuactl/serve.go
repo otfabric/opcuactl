@@ -118,7 +118,9 @@ and Curve448 need --cert). --cert-out and --key-out write the certificates
 and keys, so clients can trust them and the next run can reuse them. The TLS
 certificate of opc.wss and opc.https is --tls-cert / --tls-key, or else the
 RSA application certificate. Client application certificates are accepted
-unless --trusted-cert or --trust-dir name the trusted ones.
+unless --trusted-cert, --trust-dir or --trust-list name the trusted ones. The
+clients of a trusted CA need its current CRL (--trust-list or --crl), unless
+--suppress-revocation-unknown accepts them without one.
 
 Users: anonymous sessions are allowed unless --allow-anonymous=false;
 --user name:password (repeatable, or ` + serveUsersEnv + `, comma-separated)
@@ -293,13 +295,14 @@ func (f *serveFlags) setup(stderr io.Writer) (*serveSetup, error) {
 		MaxSubscriptionsPerSession: f.maxSubscriptionsPerSession,
 		MaxOperations:              f.maxOperations,
 
-		ECCSignLegacyKeyLength: f.eccSignLegacyKeyLength,
-		NodeManagement:         f.nodeManagement,
-		LDS:                    f.lds,
-		LDSAllowInsecure:       f.ldsAllowInsecure,
-		LDSSkipServerURICheck:  f.ldsSkipURICheck,
-		RegisterInterval:       f.registerInterval,
-		RegisterInsecure:       f.registerInsecure,
+		ECCSignLegacyKeyLength:   f.eccSignLegacyKeyLength,
+		NodeManagement:           f.nodeManagement,
+		LDS:                      f.lds,
+		LDSAllowInsecure:         f.ldsAllowInsecure,
+		LDSSkipServerURICheck:    f.ldsSkipURICheck,
+		RegisterInterval:         f.registerInterval,
+		RegisterInsecure:         f.registerInsecure,
+		RegisterObsoletePolicies: connCfg.AllowObsoletePolicies,
 	}
 	if (f.ldsAllowInsecure || f.ldsSkipURICheck) && !f.lds {
 		return nil, fmt.Errorf("--lds-allow-insecure-registration and --lds-skip-server-uri-check need --lds")
@@ -440,6 +443,13 @@ func (f *serveFlags) setup(stderr io.Writer) (*serveSetup, error) {
 	if setup.trustedFrom, cfg.TrustedClients, err = f.trustList(); err != nil {
 		return nil, err
 	}
+	if connCfg.HasTrustList() {
+		if cfg.ClientTrustList, err = connCfg.TrustList(); err != nil {
+			return nil, err
+		}
+		setup.trustedFrom = len(cfg.TrustedClients) + len(cfg.ClientTrustList.TrustedCertificates)
+	}
+	cfg.ClientTrustValidation = connCfg.TrustListValidation()
 	for _, file := range f.nodesets {
 		b, err := os.ReadFile(file)
 		if err != nil {

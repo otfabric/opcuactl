@@ -117,7 +117,7 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 	})
 
 	t.Run("trust lists of the https and usertoken groups", func(t *testing.T) {
-		out := run(t, "gds", "trustlist", "add", "--group", "usertoken", "--issuer", ca.certFile)
+		out := run(t, "gds", "trustlist", "add", "--group", "usertoken", "--issuer", ca.certFile, ca.crlFile(t))
 		wantContains(t, out, "issuer certificates of the usertoken group", "changes applied")
 		if tl := s.srv.GroupTrustList(gds.DefaultUserTokenGroup); tl == nil || len(tl.IssuerCertificates) != 1 {
 			t.Fatalf("usertoken trust list = %+v", tl)
@@ -154,6 +154,10 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 		keyDER, _ := x509.MarshalPKCS8PrivateKey(key)
 		keyFile := filepath.Join(dir, "server.key")
 		writePEM(t, keyFile, "PRIVATE KEY", keyDER)
+
+		// The server must know the CA and its CRL.
+		fail(t, 6, "gds trustlist add ca.pem ca.crl", "gds", "update-cert", certFile, "--private-key", keyFile, "--key-format", "pfx", "--pfx-password", "pfx-secret", "--issuer", ca.certFile, "--yes")
+		run(t, "gds", "trustlist", "add", ca.certFile, ca.crlFile(t))
 
 		// The wrong password: the server cannot open the PFX.
 		fail(t, 6, "UpdateCertificate", "gds", "update-cert", certFile, "--private-key", keyFile, "--key-format", "pfx", "--pfx-password", "wrong", "--issuer", ca.certFile, "--yes")
@@ -203,7 +207,7 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 
 	t.Run("self-signed", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "self.pem")
-		out := run(t, "gds", "self-signed", "--type", "rsa", "--subject", "CN=Self/O=Plant", "--dns", "localhost", "--days", "30", "--out", file, "--yes")
+		out := run(t, "gds", "self-signed", "--type", "rsa", "--replace", "--subject", "CN=Self/O=Plant", "--dns", "localhost", "--days", "30", "--out", file, "--yes")
 		wantContains(t, out, "Created the self-signed certificate", "CN=Self", "changes applied")
 		b, err := os.ReadFile(file)
 		if err != nil {
@@ -222,7 +226,7 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 		admin = append(admin, "--trusted-cert", self)
 		var res model.GDSResult
 		der := filepath.Join(t.TempDir(), "self.der")
-		if err := json.Unmarshal([]byte(run(t, "gds", "self-signed", "--type", "rsa", "--no-apply", "--out", der, "--yes", "--format", "json")), &res); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "self-signed", "--type", "rsa", "--replace", "--no-apply", "--out", der, "--yes", "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if res.Action != "self-signed" || res.Applied || !res.ApplyChangesRequired {
@@ -232,6 +236,8 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 			t.Error("--out .der is not DER")
 		}
 		fail(t, 2, "invalid --type", "gds", "self-signed", "--type", "dsa", "--yes")
+		fail(t, 2, "--replace needs --type", "gds", "self-signed", "--replace", "--yes")
+		fail(t, 6, "needs --replace", "gds", "self-signed", "--type", "rsa", "--yes")
 		fail(t, 2, "invalid --group", "gds", "self-signed", "--group", "bad group", "--yes")
 	})
 
@@ -242,7 +248,8 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 		// The server refuses to delete the certificate its endpoints use.
 		fail(t, 6, "endpoints still use", "gds", "delete-cert", "--type", "rsa", "--yes")
 		// The HTTPS certificate of a server without opc.https endpoints goes.
-		run(t, "gds", "self-signed", "--group", "https", "--type", "https", "--yes")
+		run(t, "gds", "self-signed", "--group", "https", "--type", "https", "--replace", "--yes")
+		wantContains(t, run(t, "gds", "certs", "--group", "https"), "CN=localhost")
 		wantContains(t, run(t, "gds", "certs", "--group", "https"), "https")
 		wantContains(t, run(t, "gds", "delete-cert", "--group", "https", "--type", "https", "--yes"), "Deleted the https certificate", "changes applied")
 		if out := run(t, "gds", "certs", "--group", "https", "-q"); strings.TrimSpace(out) != "" {

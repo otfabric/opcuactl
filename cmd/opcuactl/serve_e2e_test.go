@@ -415,9 +415,9 @@ func TestE2E_ServeLimits(t *testing.T) {
 			t.Errorf("%s = %q, want %s", node, got, want)
 		}
 	}
-	// A Read of more nodes than the limit is refused as a whole.
-	if _, errOut, err := runCLI(t, "get", "value", "-e", tcp, "-n", "i=24095", "-n", "i=24096", "-n", "i=24098"); err == nil || !strings.Contains(errOut, "TooManyOperations") {
-		t.Errorf("Read of 3 nodes with --max-operations 2: err=%v stderr=%q", err, errOut)
+	// A Read of more nodes than the limit is split by it (Part 5 §6.3.11).
+	if out := mustRun(t, "get", "value", "-e", tcp, "-n", "i=24095", "-n", "i=24096", "-n", "i=24098", "-q"); strings.Join(strings.Fields(out), " ") != "7 9 3" {
+		t.Errorf("Read of 3 nodes with --max-operations 2: %q", out)
 	}
 	if _, _, err := runCLI(t, "serve", "--listen", "127.0.0.1:0", "--max-operations", "-1", "--duration", "10ms", "-q"); err == nil {
 		t.Errorf("serve --max-operations -1 accepted")
