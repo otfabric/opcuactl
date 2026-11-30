@@ -86,11 +86,7 @@ Examples:
 					continue
 				}
 				v := watchedValue(ch)
-				text := fmt.Sprintf("%s  %s  %s  [%s]", v.Timestamp, v.NodeID, format.FormatValue(v.Value), v.Status)
-				if v.Read {
-					text += " [READ]"
-				}
-				if out.print(v, text) {
+				if out.print(v, watchedText(v)) {
 					return nil
 				}
 			}
@@ -112,6 +108,14 @@ func watchedValue(ch opcua.ValueChange) model.WatchedValue {
 		}
 	}
 	return v
+}
+
+func watchedText(v model.WatchedValue) string {
+	text := fmt.Sprintf("%s  %s  %s  [%s]", v.Timestamp, v.NodeID, format.FormatValue(v.Value), v.Status)
+	if v.Read {
+		text += " [READ]"
+	}
+	return text
 }
 
 func newMonitorServerCmd() *cobra.Command {

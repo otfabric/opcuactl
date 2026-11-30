@@ -39,6 +39,9 @@ func (v *browseView) parse() error {
 	return nil
 }
 
+// viewPageSize is how many references of a node one response brings.
+const viewPageSize = 1000
+
 // refs browses the references of n, in the view if there is one
 // (OPC 10000-4 §5.9.2).
 func (v *browseView) refs(ctx context.Context, c *opcua.Client, n *ua.NodeID, refType uint32, dir ua.BrowseDirection, mask ua.NodeClass, subtypes bool) iter.Seq2[*ua.ReferenceDescription, error] {
@@ -47,7 +50,8 @@ func (v *browseView) refs(ctx context.Context, c *opcua.Client, n *ua.NodeID, re
 	}
 	return func(yield func(*ua.ReferenceDescription, error) bool) {
 		resp, err := c.Browse(ctx, &ua.BrowseRequest{
-			View: &ua.ViewDescription{ViewID: v.node},
+			View:                          &ua.ViewDescription{ViewID: v.node},
+			RequestedMaxReferencesPerNode: viewPageSize,
 			NodesToBrowse: []*ua.BrowseDescription{{
 				NodeID: n, BrowseDirection: dir, ReferenceTypeID: ua.NewNumericNodeID(0, refType), IncludeSubtypes: subtypes,
 				NodeClassMask: uint32(mask), ResultMask: uint32(ua.BrowseResultMaskAll),

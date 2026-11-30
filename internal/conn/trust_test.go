@@ -217,3 +217,49 @@ func loadLeaf(t *testing.T) (*x509.Certificate, error) {
 	}
 	return certs[0], nil
 }
+
+func TestCreateCert(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfg := &Config{Endpoint: "opc.tcp://127.0.0.1:1", InsecureNoSecurity: true, CreateCert: true,
+		CertFile: filepath.Join(dir, "client.pem"), KeyFile: filepath.Join(dir, "client.key")}
+	if err := cfg.createCert(); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(cfg.KeyFile); err != nil || fi.Mode().Perm()&0o077 != 0 {
+		t.Errorf("key: %v %v", fi, err)
+	}
+	certs, err := loadCertificatesFile(cfg.CertFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := DescribeCertificate(certs[0]); !strings.Contains(got, certs[0].URIs[0].String()) {
+		t.Errorf("no ApplicationUri in\n%s", got)
+	}
+	// One of the two exists: nothing is written over.
+	if err := os.Remove(cfg.KeyFile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.newClient(context.Background(), true); err == nil || !strings.Contains(err.Error(), "--create-cert") {
+		t.Errorf("a certificate without its key: %v", err)
+	}
+}
+
+// An obsolete policy is refused before anything is sent, with the flag that
+// allows it.
+func TestObsoletePolicy(t *testing.T) {
+	t.Parallel()
+	cert, key := writeTestCertKey(t, t.TempDir())
+	cfg := Config{Endpoint: "opc.tcp://127.0.0.1:1", SecurityPolicy: "Basic256", SecurityMode: "Sign",
+		CertFile: cert, KeyFile: key, ServerCertFile: cert, TrustedCertFiles: []string{cert}, Timeout: time.Second}
+	if _, err := cfg.newClient(context.Background(), true); err == nil || !strings.Contains(err.Error(), "--allow-obsolete-policy") {
+		t.Errorf("refused with %v", err)
+	}
+	cfg.AllowObsoletePolicies = []string{"Basic256"}
+	if _, err := cfg.newClient(context.Background(), true); err == nil || strings.Contains(err.Error(), "--allow-obsolete-policy") {
+		t.Errorf("allowed, fails with %v", err)
+	}
+	if _, err := (&Config{}).SelectEndpoint(nil, ua.SecurityPolicyURIBasic256, ua.MessageSecurityModeSign); err == nil {
+		t.Error("no endpoint, no error")
+	}
+}

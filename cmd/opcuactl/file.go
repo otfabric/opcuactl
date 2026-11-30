@@ -471,10 +471,12 @@ Examples:
 				var done []model.Change
 				for i, n := range nodes {
 					if err := n.parent.Delete(ctx, n.entry.NodeID); err != nil {
-						if len(done) > 0 {
-							_ = printChanges(done)
+						failed := changeFailed("deleting "+args[i], err, fileHints)
+						if len(done) == 0 {
+							return failed
 						}
-						return changeFailed("deleting "+args[i], err, fileHints)
+						_ = printChanges(done)
+						return exitCode(exitPartial, err)
 					}
 					done = append(done, change("delete", args[i]))
 				}
