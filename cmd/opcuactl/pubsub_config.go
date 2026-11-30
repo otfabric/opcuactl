@@ -46,8 +46,9 @@ Examples:
   opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000"
   opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --response R:Int32 --target 1:Run
   opcuactl pubsub config export -e opc.tcp://localhost:4840
+  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --dry-run
 
-export, reserve-ids and add-action use the PubSubConfiguration file of the
+export, import, reserve-ids and add-action use the PubSubConfiguration file of the
 server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later).`,
 	}
 	cmd.AddCommand(
@@ -63,6 +64,7 @@ server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later).`,
 		newPubSubEnableCmd(false),
 		newPubSubConfigDiagnosticsCmd(),
 		newPubSubExportCmd(),
+		newPubSubImportCmd(),
 		newPubSubReserveIDsCmd(),
 		newPubSubAddActionCmd(),
 	)
