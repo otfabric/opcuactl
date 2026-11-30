@@ -2,7 +2,7 @@
 
 End-to-end workflows for typical OPC UA operator tasks using `opcuactl`.
 
-Aligned with **v0.23.0**: OPC UA FX (inspect a controller's UAFX model, verify and connect FunctionalEntities, persistent endpoints, ConnectionManager sets: import, edit, process, export), certificates from a Global Discovery Server (GDS pull), PubSub Actions (request / response), a test server (`serve`), UA JSON over WebSockets and HTTPS (wss-uajson, https-uajson), Alarms & Conditions (list, acknowledge, confirm, shelve, watch), server diagnostics and DiagnosticInfos, certificate management by the GDS push model (trust list, CSR, certificate renewal, rejected certificates), `opc.wss` / `opc.https` endpoints with TLS, OPC UA PubSub (UADP / JSON over UDP and MQTT, message security, Security Key Service, remote configuration), secure authN/Z over RSA and ECC policies, reverse connect, Local Discovery Server queries, IndexRange reads, OPC UA JSON / XML encodings, event WhereClause filters, monitored-item queues/overflow and data-change filters, history `raw|modified|processed|attime`, and historical events (read with filters and paging, insert, replace, update, delete).
+Aligned with **v0.24.0**: trust lists with CRLs and first secure contact, roles and permissions, files, adding nodes, annotations, OPC UA FX (inspect a controller's UAFX model, verify and connect FunctionalEntities, persistent endpoints, ConnectionManager sets: import, edit, process, export), certificates from a Global Discovery Server (GDS pull), PubSub Actions (request / response), a test server (`serve`), UA JSON over WebSockets and HTTPS (wss-uajson, https-uajson), Alarms & Conditions (list, acknowledge, confirm, shelve, watch), server diagnostics and DiagnosticInfos, certificate management by the GDS push model (trust list, CSR, certificate renewal, rejected certificates), `opc.wss` / `opc.https` endpoints with TLS, OPC UA PubSub (UADP / JSON over UDP and MQTT, message security, Security Key Service, remote configuration), secure authN/Z over RSA and ECC policies, reverse connect, Local Discovery Server queries, IndexRange reads, OPC UA JSON / XML encodings, event WhereClause filters, monitored-item queues/overflow and data-change filters, history `raw|modified|processed|attime`, and historical events (read with filters and paging, insert, replace, update, delete).
 
 ## Table of Contents
 
@@ -37,6 +37,12 @@ Aligned with **v0.23.0**: OPC UA FX (inspect a controller's UAFX model, verify a
 - [28. Get a Certificate from a GDS (Pull)](#28-get-a-certificate-from-a-gds-pull)
 - [29. Run a Test Server and Talk to It (incl. UA JSON)](#29-run-a-test-server-and-talk-to-it-incl-ua-json)
 - [30. Commission OPC UA FX: Inspect a Controller, Connect, Manage Connection Sets](#30-commission-opc-ua-fx-inspect-a-controller-connect-manage-connection-sets)
+- [31. First Secure Contact: From Nothing to a Trust List](#31-first-secure-contact-from-nothing-to-a-trust-list)
+- [32. Who May Do What: Permissions and Roles](#32-who-may-do-what-permissions-and-roles)
+- [33. Back Up and Restore the Files of a Server](#33-back-up-and-restore-the-files-of-a-server)
+- [34. Build a Folder of Nodes](#34-build-a-folder-of-nodes)
+- [35. Watch a Plant: Servers, Endpoints, States](#35-watch-a-plant-servers-endpoints-states)
+
 ## Connection presets
 
 Most examples reuse a shell array for connection flags:
@@ -108,6 +114,10 @@ Useful when you do not want secrets on the command line:
 | `OPCUACTL_CERT` / `OPCUACTL_KEY` | `--cert` / `--key` |
 | `OPCUACTL_SERVER_CERT` | `--server-cert` |
 | `OPCUACTL_TRUSTED_CERT` | `--trusted-cert` (comma-separated paths) |
+| `OPCUACTL_TRUST_LIST` | `--trust-list` |
+| `OPCUACTL_ISSUER_CERT` / `OPCUACTL_CRL` | `--issuer-cert` / `--crl` (comma-separated paths) |
+| `OPCUACTL_ALLOW_OBSOLETE_POLICY` | `--allow-obsolete-policy` (comma-separated) |
+| `OPCUACTL_LOCALE` | `--locale` (comma-separated) |
 | `OPCUACTL_SECURITY_POLICY` / `OPCUACTL_SECURITY_MODE` | `--security-policy` / `--security-mode` |
 | `OPCUACTL_INSECURE_NO_SECURITY` | `--insecure-no-security` (`true` / `false`) |
 | `OPCUACTL_TLS_CA` | `--tls-ca` (`opc.wss` / `opc.https`) |
@@ -354,7 +364,7 @@ opcuactl history event "${CONN[@]}" -n i=2253 --end "$(date -u +%Y-%m-%dT%H:%M:%
   --of-type AlarmConditionType --severity-min 700 \
   --select EventId --select Time --select SourceName --select ConditionId --select ActiveState/Id --select AckedState/Id
 
-# Annotate the history, fix a typo, remove a wrong entry (HistoryWrite needed)
+# Add an entry, fix a typo (the other fields stay), remove a wrong entry (HistoryWrite needed)
 opcuactl history update-events "${CONN[@]}" -n i=2253 --yes \
   --event '{"Time":"2026-03-10T06:00:00Z","SourceName":"Line 2","Message":"planned stop","Severity":100}'
 opcuactl history update-events "${CONN[@]}" -n i=2253 --mode replace --yes \
@@ -366,7 +376,23 @@ opcuactl history update-events "${CONN[@]}" -n i=2253 --events-file shift-log.js
 opcuactl history update-events "${CONN[@]}" -n i=2253 --events-file shift-log.json --yes || echo "exit $? (7: some events failed)"
 ```
 
-`--aggregate` accepts `average` (default), `min`, `max`, `count`.
+`--aggregate` accepts every standard aggregate (default `average`) or the NodeId of one of the server; `history capabilities` lists those it has.
+
+What the history holds besides values: who changed it, and what operators noted. `serve` has annotations on `Demo.Sine`.
+
+```sh
+# Does the node keep annotations, modified data, how far back, and which aggregates does the server have?
+opcuactl history capabilities "${CONN[@]}" -n "ns=1;s=Demo.Sine"
+
+# Who changed what, when (modificationTime, updateType, userName)
+opcuactl history value "${CONN[@]}" -n "ns=1;s=Demo.Sine" --mode modified --format json \
+  --start 2026-03-10T00:00:00Z --end 2026-03-11T00:00:00Z
+
+# Note something in the history, read the notes
+opcuactl history annotate "${CONN[@]}" -n "ns=1;s=Demo.Sine" --at now --message "sensor replaced" --yes
+opcuactl history annotations "${CONN[@]}" -n "ns=1;s=Demo.Sine" \
+  --start "$(date -u +%Y-%m-%dT00:00:00Z)" --end "$(date -u +%Y-%m-%dT23:59:59Z)"
+```
 
 ---
 
@@ -393,12 +419,19 @@ opcuactl get server -e opc.tcp://your-server:4840 \
   --cert client.pem --key client.key \
   --trusted-cert ./pki/server-ca.pem
 
+# An unknown certificate: look at it and decide, for this run
+opcuactl get server -e opc.tcp://your-server:4840 \
+  --security-policy auto --security-mode auto \
+  --cert client.pem --key client.key --on-untrusted ask
+
 # Last resort for lab only — never in production
 opcuactl get server -e opc.tcp://your-server:4840 \
   --security-policy auto --security-mode auto \
   --cert client.pem --key client.key \
   --insecure-skip-verify
 ```
+
+A server that offers only Basic128Rsa15 or Basic256 is refused as obsolete: name the policy with `--security-policy` and `--allow-obsolete-policy`, and plan its update. "no current CRL" means a CA of the trust list without a revocation list: get the CRL (`--crl`) before you reach for `--suppress-revocation-unknown`.
 
 A `BadSecurityPolicyRejected` or "no endpoint" error with an ECC policy usually means the key type of `--cert` does not fit: the `ECC_nistP256*` policies need an ECDSA P-256 certificate, `ECC_nistP384` P-384 (or P-256), `ECC_curve25519` Ed25519, `ECC_brainpoolP256r1` / `ECC_brainpoolP384r1` an ECDSA key on that Brainpool curve, `ECC_curve448` Ed448, and the RSA policies an RSA certificate. `discover endpoints --best --cert … --key …` shows the best endpoint your certificate can use.
 
@@ -916,6 +949,13 @@ opcuactl diagnostics enable "${CONN[@]}" "${ADMIN[@]}"
 opcuactl diagnostics disable "${CONN[@]}" "${ADMIN[@]}"
 ```
 
+A server may let an administrator restart it; it tells its clients first, and `monitor server` shows that:
+
+```sh
+opcuactl diagnostics request-state shutdown "${CONN[@]}" "${ADMIN[@]}" --in 60 --reason "Maintenance"
+opcuactl monitor server "${CONN[@]}" --interval 1s    # exit 4 after the line with the announcement
+```
+
 ---
 
 ## 25. Connect over HTTPS or a WebSocket
@@ -978,11 +1018,12 @@ opcuactl gds rejected "${SEC[@]}" --out ./rejected      # <thumbprint>.der files
 opcuactl gds trustlist add "${SEC[@]}" ./rejected/<thumbprint>.der
 ```
 
-**Trust a CA instead of single certificates**: CA certificates in the *trusted* list make everything they issued trusted; in the *issuer* list (`--issuer`) they only complete chains of certificates trusted otherwise. CRLs come with `trustlist set`:
+**Trust a CA instead of single certificates**: CA certificates in the *trusted* list make everything they issued trusted; in the *issuer* list (`--issuer`) they only complete chains of certificates trusted otherwise. A CA needs its CRL next to it: a server may refuse every certificate of a CA whose CRL it does not have.
 
 ```sh
-opcuactl gds trustlist add "${SEC[@]}" ca.pem                       # trust everything the CA issued
-opcuactl gds trustlist add "${SEC[@]}" --issuer intermediate.pem    # chain validation only
+opcuactl gds trustlist add "${SEC[@]}" ca.pem ca.crl                # trust everything the CA issued
+opcuactl gds trustlist add "${SEC[@]}" --issuer intermediate.pem intermediate.crl   # chain validation only
+opcuactl gds trustlist add "${SEC[@]}" ca-new.crl                   # a newer CRL replaces the one of its CA
 opcuactl gds trustlist remove "${SEC[@]}" 3F2A9C...C01B             # or: remove old-client.der
 ```
 
@@ -995,7 +1036,7 @@ cp new-ca.der ./plc-pki/trusted/certs/ && cp new-ca.crl ./plc-pki/trusted/crl/
 opcuactl gds trustlist set "${SEC[@]}" ./plc-pki --yes
 
 # Or from single files: trusted certificates and CRLs as arguments, issuers with --issuer
-opcuactl gds trustlist set "${SEC[@]}" opcuactl.der scada.der ca.pem ca.crl --issuer intermediate.pem --yes
+opcuactl gds trustlist set "${SEC[@]}" opcuactl.der scada.der ca.pem ca.crl --issuer intermediate.pem --issuer intermediate.crl --yes
 
 # Only the issuer lists, the trusted ones stay
 opcuactl gds trustlist set "${SEC[@]}" --masks issuers,issuer-crls --issuer intermediate.pem --issuer intermediate.crl
@@ -1030,7 +1071,7 @@ opcuactl gds groups "${SEC[@]}"                                    # groups, tru
 opcuactl gds certs "${SEC[@]}" --group https --out ./plc-https     # what the server uses now
 opcuactl gds csr "${SEC[@]}" --group https --type https --regenerate --out plc-https.csr
 opcuactl gds update-cert "${SEC[@]}" --group https plc-https.pem --issuer ca.pem --yes
-opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem   # trust X.509 users of a CA
+opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem idp-ca.crl   # trust X.509 users of a CA
 ```
 
 **A key as PKCS #12, a self-signed certificate, starting over:**
@@ -1038,7 +1079,7 @@ opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem   # trust X.
 ```sh
 opcuactl gds update-cert "${SEC[@]}" plc.pem --private-key plc.pfx --pfx-password-file plc-pfx.txt --yes   # sent as PFX
 opcuactl gds update-cert "${SEC[@]}" plc.pem --private-key plc.key --key-format pfx --yes        # PEM key, sent as PFX
-opcuactl gds self-signed "${SEC[@]}" --type ecc-p256 --subject "CN=plc/O=Plant" --dns plc --days 365 --out plc.pem --yes
+opcuactl gds self-signed "${SEC[@]}" --type ecc-p256 --replace --subject "CN=plc/O=Plant" --dns plc --days 365 --out plc.pem --yes
 opcuactl gds delete-cert "${SEC[@]}" --type ecc-p256 --yes     # refused while an endpoint uses it
 opcuactl gds reset "${SEC[@]}" --yes                           # trust lists and certificates back to the defaults
 opcuactl gds transaction "${SEC[@]}"                           # what the last ApplyChanges did, and what failed
@@ -1376,3 +1417,118 @@ Plant/Line2  ElementReplace  Good    ns=4;s=cm.set:Plant/Line2
 ```
 
 The ConnectionManager Methods usually need the Role ConfigureAdmin: a refusal exits 9. Every flag is in [docs/commands.md](docs/commands.md#opcuactl-fx), the JSON fields in [docs/json-output.md](docs/json-output.md).
+
+---
+
+## 31. First Secure Contact: From Nothing to a Trust List
+
+A secure channel needs a certificate on each side that the other side trusts. From an empty directory:
+
+```sh
+EP=opc.tcp://plc:4840
+SECURE=(-e $EP --security-policy auto --security-mode auto --cert pki/client.pem --key pki/client.key)
+
+# 1. Make the client certificate, look at the server's, and accept it once. A server that does not know
+#    the client refuses the connection: an administrator trusts pki/client.pem there
+opcuactl get server "${SECURE[@]}" --create-cert --on-untrusted ask
+
+# 2. Compare the thumbprint it shows with the one the operator of the server gives you. Then keep
+#    the server certificate, from the operator, in the layout every OPC UA application uses
+mkdir -p pki/trusted/certs pki/trusted/crl pki/issuer/certs pki/issuer/crl
+cp server.der pki/trusted/certs/
+
+# 3. From now on no question and no exception
+export OPCUACTL_TRUST_LIST=pki
+opcuactl get server "${SECURE[@]}"
+```
+
+With a CA put the CA in `trusted/certs` and its CRL in `trusted/crl`, the CAs above it and their CRLs in `issuer/`. The CRL is not optional: opcuactl refuses a certificate it cannot check for revocation, and says which list is missing. `--suppress-revocation-unknown` (the CA of the server) and `--suppress-issuer-revocation-unknown` (the CAs above) are exceptions you make on purpose.
+
+---
+
+## 32. Who May Do What: Permissions and Roles
+
+"The user cannot write this setpoint." Start at the node, then at the role:
+
+```sh
+# What each role may do with the node, what this session may, and what the channel needs
+opcuactl get permissions "${CONN[@]}" -n "ns=2;s=Setpoint"
+opcuactl get permissions "${CONN[@]}" -n "ns=2;s=Setpoint" --format json | jq '.[0].userRolePermissions'
+
+# A node without its own follows its namespace
+opcuactl find namespace "${CONN[@]}" --metadata
+
+# Which identities have the role (SecurityAdmin, SignAndEncrypt: SEC of recipe 26)
+opcuactl roles show Operator "${SEC[@]}"
+
+# Grant it to the user, or to all certificates of a trusted client application
+opcuactl roles grant Operator "${SEC[@]}" --identity user:joe
+opcuactl roles grant Operator "${SEC[@]}" --identity trusted-application
+
+# An audit of all roles, for the files
+opcuactl roles list "${SEC[@]}" --format json > "roles-$(date +%F).json"
+```
+
+Without a terminal the changes need `--yes`; without it they exit 2 and change nothing. A refusal (`Bad_UserAccessDenied`) exits 9.
+
+---
+
+## 33. Back Up and Restore the Files of a Server
+
+```sh
+opcuactl file ls "${CONN[@]}" --recursive
+
+# Every file of the FileSystem object, with its directories
+opcuactl file ls "${CONN[@]}" --recursive --format json | jq -r '.[] | select(.directory | not) | .path' |
+while read -r f; do
+  mkdir -p "backup/$(dirname "$f")"
+  opcuactl file get "${CONN[@]}" "$f" --out "backup/$f" < /dev/null
+done
+
+# One back
+opcuactl file put "${CONN[@]}" backup/recipes/recipe.json recipes/recipe.json --yes
+```
+
+Names come from the server: run a loop like this only against a server you trust. `--root` starts at another directory, and a NodeId names a file outside any file system, such as a firmware or configuration file. `--timeout` bounds one transfer: raise it for large files.
+
+---
+
+## 34. Build a Folder of Nodes
+
+On a server with NodeManagement, such as `opcuactl serve --node-management`:
+
+```sh
+opcuactl serve --insecure-no-security --node-management &
+CONN=(-e opc.tcp://localhost:4840 --insecure-no-security)
+
+FOLDER=$(opcuactl nodes add "${CONN[@]}" --parent i=85 --name 1:Recipes --type-def FolderType --yes -q)
+for n in Speed Pressure Temperature; do
+  opcuactl nodes add "${CONN[@]}" --parent "$FOLDER" --name "1:$n" --node-id "ns=1;s=Recipes.$n" \
+    --class variable --value 0 --type double --writable --yes
+done
+opcuactl browse tree "${CONN[@]}" -n "$FOLDER"
+opcuactl write value "${CONN[@]}" -n "ns=1;s=Recipes.Speed" --value 12.5 --type double --yes
+
+opcuactl nodes delete "${CONN[@]}" "$FOLDER" "ns=1;s=Recipes.Speed" "ns=1;s=Recipes.Pressure" "ns=1;s=Recipes.Temperature" --yes
+```
+
+A server may keep the nodes below a deleted one: name them all.
+
+---
+
+## 35. Watch a Plant: Servers, Endpoints, States
+
+```sh
+# New servers on the network, at a discovery server, or announced with mDNS
+opcuactl discover watch-servers -e opc.tcp://lds:4840 --interval 1m --jsonl >> servers.jsonl
+opcuactl discover mdns --duration 10s --format json
+
+# A renewed certificate, a new or removed endpoint (a policy someone switched off): removed and added
+opcuactl discover watch-endpoints -e opc.tcp://plc:4840 --interval 1h --jsonl |
+  jq -r 'select(.change != "initial") | [.timestamp, .change, .endpoint.securityPolicy, .endpoint.certThumbprint] | @tsv'
+
+# Is it up; was it told to stop?
+opcuactl monitor server "${CONN[@]}" --jsonl | jq -r '[.timestamp, .state, .shutdownReason // ""] | @tsv'
+```
+
+The discovery services answer without security: a line here is a reason to look, not a fact to act on.

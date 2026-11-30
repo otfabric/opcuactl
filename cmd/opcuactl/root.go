@@ -53,11 +53,12 @@ func newWriter() *format.Writer {
 var rootCmd = &cobra.Command{
 	Use:   "opcuactl",
 	Short: "Operator-focused CLI for OPC UA servers",
-	Long: `opcuactl is a production-grade CLI for interacting with OPC UA servers.
+	Long: `opcuactl is a command-line client for OPC UA servers.
 
 It provides discovery, browsing, reading, writing, method invocation,
-monitoring, history retrieval, alarms and conditions, server
-diagnostics and certificate management (GDS push and pull), and works with OPC UA
+monitoring, history, alarms and conditions, server diagnostics, node, role
+and file management and certificate management (GDS push and pull), inspects
+and connects OPC UA FX servers, and works with OPC UA
 PubSub: subscribe to and publish UADP / JSON messages over UDP and MQTT,
 decode captures, get keys from a Security Key Service and configure the
 PubSub of a server. opcuactl serve runs an OPC UA test server to try all of
@@ -79,6 +80,10 @@ Besides opc.tcp, endpoints can be opc.wss:// (OPC UA over a TLS
 WebSocket) and opc.https:// (UA Binary over HTTPS); --tls-ca, --tls-cert and
 --tls-key configure their TLS. --transport wss-uajson or https-uajson uses
 their UA JSON mapping instead of UA Binary.
+
+A secure channel needs a server certificate that is trusted: --trust-list
+(certificates, issuers and the CRL every CA needs), --trusted-cert, or
+--on-untrusted ask. --create-cert makes the client certificate.
 
 Servers that cannot be reached but can connect out (firewall, NAT) are
 supported with reverse connect: --reverse-listen host:port makes opcuactl

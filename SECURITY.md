@@ -31,7 +31,10 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 - **Always use encrypted connections** (`--security-mode SignAndEncrypt`) when communicating over untrusted networks
 - **Use certificate-based authentication** (`--auth certificate`) instead of username/password where possible
 - **`--insecure-no-security`** is the only way to run without message security over `opc.tcp`, as a client and with `serve`. Use it only on an isolated, trusted network
-- **List the servers you trust** with `--trusted-cert`: the system CA pool is not used, and a secure channel needs this list
+- **List the servers you trust** with `--trust-list` or `--trusted-cert`: the system CA pool is not used, and a secure channel needs this list
+- **Give every CA its revocation list**: with a trust list (`--trust-list`, `--issuer-cert`, `--crl`) a certificate whose CA has no current CRL is refused, as is the certificate of a client of `serve`. `--suppress-revocation-unknown` and `--suppress-issuer-revocation-unknown` accept it; a revoked certificate is refused in any case. `--trusted-cert` alone checks no revocation
+- **`--on-untrusted ask`** shows a valid certificate that is not trusted and asks; compare its thumbprint with the one the operator of the server gives you. `accept-valid` accepts any, which anyone can make: do not use it in production
+- **Obsolete policies** (Basic128Rsa15, Basic256) rely on SHA-1 and are refused unless `--allow-obsolete-policy` names the policy; `auto` does not choose one
 - **`--security-policy auto` and `--security-mode auto` select from the GetEndpoints answer**, which the server sends without security, as an explicit `--security-policy` without `--server-cert` does. Over the secured channel opcuactl compares that answer with the endpoints of CreateSession and refuses a server whose lists differ before it activates a session (exit 4, `BadSecurityChecksFailed`). `--security-policy`, `--security-mode` and `--server-cert` together do not use GetEndpoints
 - **Do not use `--insecure-skip-verify`** in production — it disables server certificate validation
 - **Size the limits of `serve`** to the clients you expect with `--max-sessions`, `--max-subscriptions` and `--max-subscriptions-per-session`: a client can open sessions before it logs in, so the limits bound what an unauthenticated client can tie up
@@ -41,6 +44,15 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 - Read secrets from a file or the environment: `--password-file`, `--token-file`, `--pfx-password-file` and `--key-password-file` (`-` reads stdin), or `OPCUACTL_PASSWORD`, `OPCUACTL_TOKEN`, `OPCUACTL_PFX_PASSWORD`, `OPCUACTL_KEY_PASSWORD` and `OPCUACTL_BROKER_PASSWORD` (`OPCUACTL_PASSWORD_FILE`, `OPCUACTL_PFX_PASSWORD_FILE` and `OPCUACTL_KEY_PASSWORD_FILE` name a file). `--password`, `--token`, `--pfx-password`, `--key-password` and `--broker-password` take the secret itself, which the process list and the shell history show to other users of the machine
 - `opcuactl` does not print a secret: a message about one names the flag, variable or file it came from, and an invalid `serve --user` entry is named by its position
 - Certificate private keys (`--key`) should have restrictive file permissions (`chmod 600`)
+
+- `gds keycredential update` reads the secret from `--secret-file` (`-` for stdin) and never prints it
+- The key that `--create-cert` writes has mode 0600 and no password: protect the directory
+
+### Changes to a Server
+
+- `roles`, `nodes`, `file`, `gds keycredential`, `history annotate`, `delete-annotations` and `diagnostics request-state` ask on a terminal before they change a server, and need `--yes` without one
+- `roles grant --identity anonymous` gives a role to everyone who can connect, `trusted-application` and `authenticated` to every such client or user
+- File names and paths of `file ls` come from the server: check them before a script creates local files with them. `file get` writes to `--out` (or stdout) only
 
 ### PubSub Keys
 

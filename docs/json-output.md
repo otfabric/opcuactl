@@ -133,7 +133,7 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 
 `endpointUrl`, `securityMode`?, `securityPolicy`?, `transportProfile`?
 
-**File** — a file or directory of OPC UA file transfer (Part 20), of `file list`. `size` is set for a file only.
+**File** — a file or directory of OPC UA file transfer (Part 20), of `file ls` and `file info`. `size` is set for a file only.
 
 `path`, `nodeId`, `directory`, `size`?, `writable`?, `userWritable`?, `openCount`?, `mimeType`?, `modified`?
 
