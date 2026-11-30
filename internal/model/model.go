@@ -454,6 +454,24 @@ type PubSubFieldMeta struct {
 	ValueRank int32  `json:"valueRank,omitempty"`
 }
 
+// SecurityGroup is a SecurityGroup of a Security Key Service (OPC 10000-14
+// §8.4) or a folder of them (§8.5).
+type SecurityGroup struct {
+	// Kind is group or folder.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Path is the names of the folders it is in and its own, with slashes.
+	Path   string `json:"path"`
+	NodeID string `json:"nodeId"`
+	// Folder is the node of the folder it is in.
+	Folder            string `json:"folder"`
+	SecurityGroupID   string `json:"securityGroupId,omitempty"`
+	KeyLifetime       string `json:"keyLifetime,omitempty"`
+	SecurityPolicyURI string `json:"securityPolicyUri,omitempty"`
+	MaxFutureKeyCount uint32 `json:"maxFutureKeyCount"`
+	MaxPastKeyCount   uint32 `json:"maxPastKeyCount"`
+}
+
 // SecurityKeys is the result of GetSecurityKeys. Key material is only
 // included when asked for.
 type SecurityKeys struct {

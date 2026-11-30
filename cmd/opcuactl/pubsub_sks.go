@@ -21,14 +21,20 @@ func newPubSubSKSCmd() *cobra.Command {
 
 An SKS hands out the keys that sign and encrypt the PubSub messages of a
 SecurityGroup, only over a SignAndEncrypt session and usually not to
-anonymous users.
+anonymous users. groups, add-group, remove-group, add-folder and
+remove-folder manage the SecurityGroups, invalidate-keys and force-rotation
+their keys, and set-keys pushes keys to a publisher or subscriber. Those that
+change something ask on a terminal, and need --yes without one.
 
 Examples:
   opcuactl pubsub sks get-keys -e opc.tcp://sks:4840 --security-group sg1 \
       --security-policy Basic256Sha256 --security-mode SignAndEncrypt --trusted-cert sks.der \
       --cert client.pem --key client.key --auth username --username pub --password-file pub.txt`,
 	}
-	cmd.AddCommand(newPubSubSKSGetKeysCmd())
+	cmd.AddCommand(newPubSubSKSGetKeysCmd(), newPubSubSKSGroupsCmd(), newPubSubSKSAddGroupCmd(), newPubSubSKSAddFolderCmd(), newPubSubSKSSetKeysCmd())
+	for _, a := range sksActions {
+		cmd.AddCommand(newPubSubSKSActionCmd(a))
+	}
 	return cmd
 }
 
