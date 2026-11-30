@@ -299,6 +299,4 @@ func TestE2E_MissingFiles(t *testing.T) {
 		refused(t, exitInvalidInput, append([]string{"get", "value", "-n", s.node("Int32"), "-e", s.url}, c...), "no such file")
 		refused(t, exitInvalidInput, append([]string{"alarms", "list", "-e", s.url}, c...), "no such file")
 	}
-	refused(t, exitInvalidInput, []string{"alarms", "list", "-e", s.url, "--security-policy", "auto", "--create-cert",
-		"--cert", filepath.Join(cli.certFile, "c"), "--key", filepath.Join(cli.certFile, "k"), "--trusted-cert", srvID.certFile}, "--create-cert")
 }

@@ -221,7 +221,7 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 	}
 
 	if err := cfg.createCert(); err != nil {
-		return nil, fileError(err)
+		return nil, err
 	}
 	opts, err := cfg.buildOptions(ctx)
 	if err != nil {

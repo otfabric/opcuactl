@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -328,5 +329,26 @@ func TestObsoletePolicy(t *testing.T) {
 	}
 	if _, err := (&Config{}).SelectEndpoint(nil, ua.SecurityPolicyURIBasic256, ua.MessageSecurityModeSign); err == nil {
 		t.Error("no endpoint, no error")
+	}
+}
+
+// TestFileError: a file of the configuration that cannot be opened is told
+// apart from a failure of the connection.
+func TestFileError(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	for name, cfg := range map[string]*Config{
+		"trusted": {Endpoint: "opc.tcp://127.0.0.1:1", InsecureNoSecurity: true, TrustedCertFiles: []string{missing}},
+		"cert":    {Endpoint: "opc.tcp://127.0.0.1:1", InsecureNoSecurity: true, CertFile: missing, KeyFile: missing},
+	} {
+		_, err := cfg.NewClient(context.Background())
+		var fe *FileError
+		if !errors.As(err, &fe) || !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "missing") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	cfg := &Config{Endpoint: "opc.tcp://127.0.0.1:1", InsecureNoSecurity: true, Auth: "none"}
+	var fe *FileError
+	if _, err := cfg.NewClient(context.Background()); err == nil || errors.As(err, &fe) {
+		t.Errorf("a flag: %v", err)
 	}
 }
