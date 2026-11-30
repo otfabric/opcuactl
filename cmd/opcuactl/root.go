@@ -171,6 +171,7 @@ func init() {
 		newHistoryCmd(),
 		newAlarmsCmd(),
 		newDiagnosticsCmd(),
+		newFileCmd(),
 		newFxCmd(),
 		newGDSCmd(),
 		newRolesCmd(),

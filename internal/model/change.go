@@ -39,3 +39,17 @@ type RoleEndpoint struct {
 	SecurityPolicy   string `json:"securityPolicy,omitempty"`
 	TransportProfile string `json:"transportProfile,omitempty"`
 }
+
+// File is a file or directory of OPC UA file transfer (Part 20). Size is set
+// for a file only.
+type File struct {
+	Path         string  `json:"path"`
+	NodeID       string  `json:"nodeId"`
+	Directory    bool    `json:"directory"`
+	Size         *uint64 `json:"size,omitempty"`
+	Writable     bool    `json:"writable,omitempty"`
+	UserWritable bool    `json:"userWritable,omitempty"`
+	OpenCount    uint16  `json:"openCount,omitempty"`
+	MimeType     string  `json:"mimeType,omitempty"`
+	Modified     string  `json:"modified,omitempty"`
+}
