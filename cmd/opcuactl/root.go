@@ -172,6 +172,7 @@ func init() {
 		newAlarmsCmd(),
 		newDiagnosticsCmd(),
 		newFileCmd(),
+		newNodesCmd(),
 		newFxCmd(),
 		newGDSCmd(),
 		newRolesCmd(),

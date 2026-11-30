@@ -47,7 +47,7 @@ func changeFailed(what string, err error, hints map[ua.StatusCode]string) error 
 func writeChanges(results []model.Change) error {
 	failed := 0
 	for _, r := range results {
-		if ua.StatusCode(r.StatusCode) != ua.StatusOK && ua.StatusCode(r.StatusCode).Uint32()&0x80000000 != 0 {
+		if isBadStatus(ua.StatusCode(r.StatusCode)) {
 			failed++
 		}
 	}
