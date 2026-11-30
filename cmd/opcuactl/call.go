@@ -4,6 +4,7 @@ package opcuactl
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -59,9 +60,12 @@ Float and Double numbers (or "NaN", "Infinity", "-Infinity"), DateTime an
 RFC 3339 string, ByteString base64, NodeId/ExpandedNodeId their text form,
 QualifiedName "ns:Name", LocalizedText a string or {"Locale":..,"Text":..}.
 A value that does not fit its argument (2.5 or 3000000000 for an Int32) is a
-usage error (exit 1). Without InputArguments, or for an argument of a
-structure or BaseDataType, JSON numbers are sent as Double, strings as
-String and true/false as Boolean.
+usage error (exit 2). An object, or an array of them, for an argument of a
+structure is sent as the structure: its members are the fields, which opcuactl
+reads from the DataTypeDefinition of the server for types it
+does not know; a member "UaTypeId" names another DataType, for an abstract
+one. Without InputArguments, or for an argument of BaseDataType, JSON numbers
+are sent as Double, strings as String and true/false as Boolean.
 
 Examples:
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492"
@@ -69,6 +73,7 @@ Examples:
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg hello --arg 42 --types string,int32
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-json '[5, "hello"]'
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-file args.json
+  opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;s=Pumps" --method "ns=2;s=Configure" --arg-json '[{"Name":"P-101","Speed":{"Low":10,"High":1450}}]'
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --introspect`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if objectStr == "" {
@@ -210,6 +215,10 @@ Examples:
 				if err != nil {
 					return exitCodef(exitUsage, "invalid %s: %v", jsonFlag, err)
 				}
+				if err := structureArguments(opCtx, c, jsonArgs, inputs, callArgs); err != nil {
+					format.Errf("%s: %v", jsonFlag, err)
+					return err
+				}
 			} else {
 				var types []string
 				if typesStr != "" {
@@ -283,6 +292,28 @@ Examples:
 	cmd.Flags().StringVar(&argFile, "arg-file", "", "Read arguments from a JSON file containing an array")
 	cmd.Flags().BoolVar(&introspect, "introspect", false, "Show method argument signatures without calling")
 	return cmd
+}
+
+// structureArguments replaces the arguments of args that are JSON objects, for
+// an input argument of a structure, with the structures.
+func structureArguments(ctx context.Context, c *opcua.Client, data []byte, inputs []*ua.Argument, args []any) error {
+	var raw []json.RawMessage
+	_ = json.Unmarshal(data, &raw) // args were made of it
+	for i := range min(len(raw), len(inputs), len(args)) {
+		if inputs[i] == nil || inputs[i].DataType == nil {
+			continue
+		}
+		list, array, ok := jsonStructures(raw[i])
+		if _, builtIn := parse.ArgumentType(inputs[i].DataType); !ok || builtIn || array && len(list) == 0 && !isStructure(ctx, c, inputs[i].DataType) {
+			continue
+		}
+		v, err := structureValue(ctx, c, inputs[i].DataType, list, array)
+		if err != nil {
+			return exitCodef(ExitCode(err), "argument %d (%s): %w", i, inputs[i].Name, err)
+		}
+		args[i] = v
+	}
+	return nil
 }
 
 // callMethod calls one method and prints the DiagnosticInfos the server

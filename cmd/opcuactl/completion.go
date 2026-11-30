@@ -18,7 +18,7 @@ var (
 	authValues           = []string{"anonymous", "username", "certificate", "issued"}
 	nodeClassValues      = []string{"all", "object", "variable", "method", "objecttype", "variabletype", "referencetype", "datatype", "view"}
 	directionValues      = []string{"forward", "inverse", "both"}
-	writeTypeValues      = []string{"bool", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float", "double", "string", "bytes", "datetime", "guid", "nodeid", "json", "ua-json", "ua-xml"}
+	writeTypeValues      = []string{"bool", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float", "double", "string", "bytes", "datetime", "guid", "nodeid", "json", structType, "ua-json", "ua-xml"}
 	historyModeValues    = []string{"raw", "modified", "processed", "attime"}
 	continuationValues   = []string{"all", "single"}
 	timestampValues      = []string{"source", "server", "both", "neither"}

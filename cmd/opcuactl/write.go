@@ -36,6 +36,7 @@ func newWriteValueCmd() *cobra.Command {
 		nodeStr    string
 		value      string
 		typeName   string
+		dataType   string
 		indexRange string
 		dryRun     bool
 		yes        bool
@@ -47,12 +48,19 @@ func newWriteValueCmd() *cobra.Command {
 		Long: `Write a value to a node's Value attribute using WriteNodeValue.
 
 The --type flag controls type coercion (bool, int16, uint16, int32, uint32, int64, uint64,
-float, double, string, bytes, datetime, guid, nodeid, json). If omitted, the value is sent as a string.
+float, double, string, bytes, datetime, guid, nodeid, json, struct). If omitted, the value is sent as a string.
 
 --type ua-json and --type ua-xml take a Variant in the OPC UA JSON or XML
 DataEncoding (Part 6), which reaches every data type: arrays, LocalizedText,
 structures. It is the format "get value --ua-encoding json|xml" prints inside
 "Value"; for JSON: {"UaType":<built-in type id>,"Value":<value>}.
+
+--type struct takes a structure as a plain JSON object with its fields, or an
+array of them. Its DataType is the one of the node, or --data-type where the
+node has an abstract one; opcuactl reads the fields from the
+DataTypeDefinition of the server for types it does not know.
+Fields that are left out have their default values, optional ones are absent;
+a field the structure does not have is an error.
 
 Use --dry-run to validate parsing without sending the write to the server.
 Use --index-range for writing to specific array elements (e.g. "0:2").
@@ -64,7 +72,8 @@ Examples:
   opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --value 42.5 --type double --dry-run
   opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value 42 --type int32 --index-range 0
   opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value '{"UaType":6,"Value":[1,2,3]}' --type ua-json
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Label" --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json`,
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Label" --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Pump1" --value '{"Name":"P-101","Speed":{"Low":10,"High":1450}}' --type struct`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if nodeStr == "" {
 				return exitCodef(exitUsage, "--node is required")
@@ -79,7 +88,15 @@ Examples:
 			}
 
 			var goVal interface{}
-			if parse.IsUAEncodedType(typeName) {
+			var structure *structInput
+			if typeName == structType {
+				if structure, err = newStructInput(value, dataType); err != nil {
+					return err
+				}
+				goVal = value
+			} else if dataType != "" {
+				return exitCodef(exitUsage, "--data-type goes with --type struct")
+			} else if parse.IsUAEncodedType(typeName) {
 				variant, vErr := parse.UAVariant(value, typeName)
 				if vErr != nil {
 					return exitCodef(exitUsage, "decoding %s value: %v", typeName, vErr)
@@ -118,6 +135,13 @@ Examples:
 					defer func() { _ = c.Close(ctx) }()
 					opCtx, opCancel := connCfg.TimeoutContext(ctx)
 					defer opCancel()
+					if structure != nil {
+						v, vErr := structure.value(opCtx, c, nodeID)
+						if vErr != nil {
+							return vErr
+						}
+						result.NewValue = format.Value(v)
+					}
 					n := c.Node(nodeID)
 					if summary, sErr := n.Summary(opCtx); sErr == nil {
 						if summary.DisplayName != nil {
@@ -133,6 +157,9 @@ Examples:
 					if dv, rErr := c.ReadValue(opCtx, nodeID); rErr == nil && dv.Value != nil {
 						result.CurrentValue = format.Value(dv.Value.Value())
 					}
+				} else if structure != nil {
+					format.Errf("%v", cErr)
+					return exitCode(exitTransport, cErr)
 				}
 
 				w := newWriter()
@@ -162,6 +189,11 @@ Examples:
 			opCtx, opCancel := connCfg.TimeoutContext(ctx)
 			defer opCancel()
 
+			if structure != nil {
+				if goVal, err = structure.value(opCtx, c, nodeID); err != nil {
+					return err
+				}
+			}
 			v, vErr := ua.NewVariant(goVal)
 			if vErr != nil {
 				return exitCodef(exitUsage, "creating variant: %v", vErr)
@@ -216,7 +248,8 @@ Examples:
 
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Target node ID (required)")
 	cmd.Flags().StringVar(&value, "value", "", "Value to write (required)")
-	cmd.Flags().StringVar(&typeName, "type", "string", "Value type (bool|int16|uint16|int32|uint32|int64|uint64|float|double|string|bytes|datetime|guid|nodeid|json|ua-json|ua-xml)")
+	cmd.Flags().StringVar(&typeName, "type", "string", "Value type (bool|int16|uint16|int32|uint32|int64|uint64|float|double|string|bytes|datetime|guid|nodeid|json|struct|ua-json|ua-xml)")
+	cmd.Flags().StringVar(&dataType, "data-type", "", "DataType of --type struct: a NodeId or a standard name (default: the DataType of the node)")
 	cmd.Flags().StringVar(&indexRange, "index-range", "", "OPC UA index range for array writes (e.g. \"0:2\")")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate and parse only, do not send to server")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip write confirmation prompt")
