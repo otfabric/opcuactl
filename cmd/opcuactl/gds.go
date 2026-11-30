@@ -4,6 +4,7 @@ package opcuactl
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rsa"
@@ -14,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -115,16 +117,20 @@ func gdsHint(err error) string {
 		return "the certificate must carry the ApplicationUri of the server"
 	case errors.Is(err, ua.StatusBadCertificateTimeInvalid):
 		return "the certificate is not valid now"
+	case errors.Is(err, ua.StatusBadCertificateUntrusted), errors.Is(err, ua.StatusBadCertificateChainIncomplete):
+		return "the CA of the certificate must be in the trust list of the server first: gds trustlist add ca.pem ca.crl"
+	case errors.Is(err, ua.StatusBadCertificateRevocationUnknown), errors.Is(err, ua.StatusBadCertificateIssuerRevocationUnknown):
+		return "the trust list of the server has no current CRL of the CA: gds trustlist add ca.crl"
 	case errors.Is(err, ua.StatusBadSecurityChecksFailed):
 		return "the server did not accept the certificate: the private key does not match it or it is not issued by the given issuers"
 	case errors.Is(err, ua.StatusBadCertificateInvalid):
-		return "the server cannot use the certificate (not a certificate of the requested type)"
+		return "the server cannot use the certificate (not one of the requested type, or a CA certificate that its CRL or chain must come with)"
 	case errors.Is(err, ua.StatusBadNotSupported):
 		return "the server does not support this request (key type, PFX key or certificate type)"
 	case errors.Is(err, ua.StatusBadEncodingLimitsExceeded):
 		return "the trust list exceeds MaxTrustListSize of the server"
 	case errors.Is(err, ua.StatusBadInvalidState):
-		return "the server refuses this in its current state (no certificate of the type, or one its endpoints still use)"
+		return "the server refuses this in its current state (no certificate of the type, or one its endpoints still use; a new self-signed certificate needs --replace when there is one)"
 	}
 	return ""
 }
@@ -559,47 +565,132 @@ func newGDSTrustListAddCmd() *cobra.Command {
 		group           string
 	)
 	cmd := &cobra.Command{
-		Use:   "add <cert>...",
-		Short: "Add certificates to the trusted (or issuer) certificates",
-		Long: `Add certificates (PEM or DER files; a PEM file may hold several) to the
-trusted certificates of the trust list, or with --issuer to the issuer
-certificates (CA certificates that validate chains without being trusted
-themselves). opcuactl then calls ApplyChanges unless --no-apply.
+		Use:   "add <crl|cert>...",
+		Short: "Add certificates and CRLs to the trusted (or issuer) lists",
+		Long: `Add certificates and CRLs (PEM or DER files; a PEM file may hold several)
+to the trusted certificates and CRLs of the trust list, or with --issuer to
+the issuer certificates and CRLs (CA certificates that validate chains
+without being trusted themselves). opcuactl then calls ApplyChanges unless
+--no-apply.
 
-AddCertificate cannot add CRLs: use gds trustlist set for them.
+Application certificates go with AddCertificate. That Method refuses issuer
+and CA certificates, and takes no CRLs (Part 12 §7.8.2.6): for them opcuactl
+reads the lists, adds the entries that are not there (a CRL replaces the
+older one of its CA) and writes the lists back in one transaction.
+
+Add a CA together with its CRL: a server checks certificates against the
+CRL of their CA, and may refuse them while it has none.
 
 Examples:
   opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC client.der
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer ca.pem
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem --issuer`,
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ca.pem ca.crl
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer root.pem root.crl
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem user-ca.crl`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var certs [][]byte
+			var certs, crls [][]byte
+			write := issuer
 			for _, f := range args {
-				cs, err := readCerts(f)
+				cs, ls, err := readCertsAndCRLs(f)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
-				certs = append(certs, cs...)
+				certs, crls = append(certs, cs...), append(crls, ls...)
+			}
+			if len(crls) > 0 || slices.ContainsFunc(certs, isCACertificate) {
+				write = true
 			}
 			list := listName(issuer)
 			return withGDSGroup(group, func(ctx context.Context, g *gds.Client, grp *ua.NodeID) error {
 				list += groupSuffix(grp)
 				res := model.GDSResult{Action: "add", ApplyChangesRequired: true}
-				for _, der := range certs {
-					if err := g.AddCertificate(ctx, der, !issuer); err != nil {
-						return gdsFailed("adding "+gds.Thumbprint(der), err)
-					}
+				for _, der := range append(slices.Clone(certs), crls...) {
 					res.Thumbprints = append(res.Thumbprints, gds.Thumbprint(der))
 				}
-				return finishChange(ctx, g, res, noApply, fmt.Sprintf("Added %d certificate(s) to the %s: %s", len(certs), list, strings.Join(res.Thumbprints, ", ")))
+				what := fmt.Sprintf("%d certificate(s)", len(certs))
+				if len(crls) > 0 {
+					what += fmt.Sprintf(" and %d CRL(s)", len(crls))
+				}
+				if write {
+					required, err := addToLists(ctx, g, issuer, certs, crls)
+					if err != nil {
+						return err
+					}
+					res.ApplyChangesRequired = required
+				} else {
+					for i, der := range certs {
+						if err := g.AddCertificate(ctx, der, true); err != nil {
+							return gdsFailed("adding "+res.Thumbprints[i], err)
+						}
+					}
+				}
+				return finishChange(ctx, g, res, noApply, fmt.Sprintf("Added %s to the %s: %s", what, list, strings.Join(res.Thumbprints, ", ")))
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&issuer, "issuer", false, "Add to the issuer certificates instead of the trusted certificates")
+	cmd.Flags().BoolVar(&issuer, "issuer", false, "Add to the issuer certificates and CRLs instead of the trusted ones")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
 	groupFlag(cmd, &group, "whose trust list to change")
 	return cmd
+}
+
+// isCACertificate reports whether a certificate is one of a CA, which
+// AddCertificate refuses (Part 12 §7.8.2.6). Self-signed application
+// certificates may have the cA flag too; they carry an ApplicationUri.
+func isCACertificate(der []byte) bool {
+	c, err := uapolicy.ParseCertificate(der)
+	return err == nil && c.BasicConstraintsValid && c.IsCA && (len(c.URIs) == 0 || !uapolicy.IsSelfSigned(c))
+}
+
+// addToLists adds certificates and CRLs to the trusted or issuer lists of
+// the trust list by writing both lists, and reports whether ApplyChanges is
+// required.
+func addToLists(ctx context.Context, g *gds.Client, issuer bool, certs, crls [][]byte) (applyChangesRequired bool, err error) {
+	masks := ua.TrustListMasksTrustedCertificates | ua.TrustListMasksTrustedCrls
+	if issuer {
+		masks = ua.TrustListMasksIssuerCertificates | ua.TrustListMasksIssuerCrls
+	}
+	tl, err := g.ReadTrustList(ctx, masks)
+	if err != nil {
+		return false, gdsFailed("reading the trust list", err)
+	}
+	if issuer {
+		tl.IssuerCertificates, tl.IssuerCrls = addEntries(tl.IssuerCertificates, certs), addCRLs(tl.IssuerCrls, crls)
+	} else {
+		tl.TrustedCertificates, tl.TrustedCrls = addEntries(tl.TrustedCertificates, certs), addCRLs(tl.TrustedCrls, crls)
+	}
+	tl.SpecifiedLists = uint32(masks)
+	required, err := g.WriteTrustList(ctx, tl)
+	if err != nil {
+		return false, gdsFailed("writing the trust list", err)
+	}
+	return required, nil
+}
+
+// addEntries appends the entries that are not in list.
+func addEntries(list, entries [][]byte) [][]byte {
+	for _, der := range entries {
+		if !slices.ContainsFunc(list, func(b []byte) bool { return bytes.Equal(b, der) }) {
+			list = append(list, der)
+		}
+	}
+	return list
+}
+
+// addCRLs appends the CRLs, each in place of those its CA issued before.
+func addCRLs(list, crls [][]byte) [][]byte {
+	for _, der := range crls {
+		crl, err := x509.ParseRevocationList(der)
+		if err == nil {
+			list = slices.DeleteFunc(list, func(b []byte) bool {
+				old, err := x509.ParseRevocationList(b)
+				return err == nil && bytes.Equal(old.RawIssuer, crl.RawIssuer) && bytes.Equal(old.AuthorityKeyId, crl.AuthorityKeyId) &&
+					!old.ThisUpdate.After(crl.ThisUpdate)
+			})
+		}
+		list = addEntries(list, [][]byte{der})
+	}
+	return list
 }
 
 func listName(issuer bool) string {
@@ -1049,7 +1140,8 @@ new certificate; channels already open keep the old one.
 <cert> is a PEM or DER file. A PEM file may carry the issuer chain after
 the certificate; --issuer adds CA certificates (repeatable). The
 certificate must carry the ApplicationUri of the server and, with issuers,
-be issued by one of them.
+be issued by one of them. Servers check it against their trust list: add its
+CA and the CRL of the CA first (gds trustlist add).
 
 For a certificate issued for a request of gds csr the server has the key.
 For one made elsewhere, --private-key gives its private key (PEM, DER, or a
@@ -1072,7 +1164,8 @@ it).
 
 Examples:
   opcuactl gds csr -e opc.tcp://plc:4840 $SEC --regenerate --out plc.csr
-  # ... the CA issues plc.pem for plc.csr ...
+  # ... the CA issues plc.pem for plc.csr; the server must know the CA ...
+  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC ca.pem ca.crl
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.key --yes
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.p12 --pfx-password-file plc-p12.txt

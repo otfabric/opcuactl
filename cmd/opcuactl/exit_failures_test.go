@@ -3,15 +3,17 @@
 package opcuactl
 
 import (
+	"bytes"
 	"encoding/binary"
 	"io"
-	"math"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/otfabric/go-opcua/id"
 )
 
 // deadEndpoint and deadBroker are ports nothing listens on.
@@ -91,17 +93,29 @@ func TestExitCodesWithoutServer(t *testing.T) {
 // after the session is up. It returns the endpoint to use.
 func cutProxy(t *testing.T, target string, frames int) string {
 	t.Helper()
-	return proxy(t, target, frames, 0)
+	return proxy(t, target, func(i int, _ []byte) bool { return i >= frames }, 0)
 }
 
 // timedCutProxy forwards every message and closes after d: it stands for a
 // server lost while a stream sits idle, when no message count would be reached.
 func timedCutProxy(t *testing.T, target string, d time.Duration) string {
 	t.Helper()
-	return proxy(t, target, math.MaxInt, d)
+	return proxy(t, target, func(int, []byte) bool { return false }, d)
 }
 
-func proxy(t *testing.T, target string, frames int, after time.Duration) string {
+// requestCutProxy drops the first request of a type and closes: unlike a count
+// of messages it does not depend on how many Publish requests are on the way.
+func requestCutProxy(t *testing.T, target string, request uint16) string {
+	t.Helper()
+	// The type of the request follows the headers of the chunk of 24 bytes
+	// (Part 6 §6.7.2) as a four byte NodeId.
+	typ := []byte{1, 0, byte(request), byte(request >> 8)}
+	return proxy(t, target, func(_ int, msg []byte) bool {
+		return len(msg) >= 28 && bytes.Equal(msg[24:28], typ)
+	}, 0)
+}
+
+func proxy(t *testing.T, target string, cut func(i int, msg []byte) bool, after time.Duration) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -125,7 +139,7 @@ func proxy(t *testing.T, target string, frames int, after time.Duration) string 
 				if after > 0 {
 					defer time.AfterFunc(after, func() { _ = c.Close() }).Stop()
 				}
-				for i := 0; i < frames; i++ {
+				for i := 0; ; i++ {
 					hdr := make([]byte, 8) // type, final, size
 					if _, err := io.ReadFull(c, hdr); err != nil {
 						return
@@ -135,6 +149,9 @@ func proxy(t *testing.T, target string, frames int, after time.Duration) string 
 						return
 					}
 					msg := append(hdr, body...)
+					if cut(i, msg) {
+						return
+					}
 					if i == 0 {
 						msg = helloTo(msg, target)
 					}
@@ -142,9 +159,6 @@ func proxy(t *testing.T, target string, frames int, after time.Duration) string 
 						return
 					}
 				}
-				// Wait for the next frame and drop it: closing right after the
-				// last forwarded one would race its response against the close.
-				_, _ = io.ReadFull(c, make([]byte, 8))
 			}()
 		}
 	}()
@@ -206,7 +220,7 @@ func TestExitCodesServerLost(t *testing.T) {
 		{[]string{"get", "vars", "-n", "i=2253"}, "batch reading", later},
 		{[]string{"find", "node", "--name", "x"}, "walk", later},
 		{[]string{"find", "type", "--data-type", "double"}, "walk", later},
-		{[]string{"alarms", "list"}, "ConditionRefresh", cutProxy(t, s.url, 8)},
+		{[]string{"alarms", "list"}, "ConditionRefresh", requestCutProxy(t, s.url, id.CallRequestEncodingDefaultBinary)},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			_, stderr, err := runCLI(t, append(c.args, "-e", c.ep, "--timeout", "1s")...)
@@ -228,7 +242,7 @@ func TestExitCodesServerLost(t *testing.T) {
 // without reconnecting: the proxy would take a new connection.
 func TestAlarmsWatchConnectionLost(t *testing.T) {
 	s := startServer(t)
-	stdout, stderr, err := runCLI(t, "alarms", "watch", "-e", cutProxy(t, s.url, 9), "--timeout", "1s")
+	stdout, stderr, err := runCLI(t, "alarms", "watch", "-e", timedCutProxy(t, s.url, time.Second), "--timeout", "1s")
 	if got := ExitCode(err); got != exitTransport {
 		t.Errorf("exit %d, want %d (%v)", got, exitTransport, err)
 	}

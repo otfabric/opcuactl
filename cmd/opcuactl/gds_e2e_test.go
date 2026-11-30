@@ -98,6 +98,14 @@ func (ca *testCA) crl(t *testing.T) []byte {
 	return der
 }
 
+// crlFile writes an empty CRL of the CA to a PEM file.
+func (ca *testCA) crlFile(t *testing.T) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "ca.crl")
+	writePEM(t, file, "X509 CRL", ca.crl(t))
+	return file
+}
+
 const (
 	gdsAdmin    = "secadmin"
 	gdsAdminPwd = "secret"
@@ -279,13 +287,21 @@ func TestE2E_GDS(t *testing.T) {
 	})
 
 	t.Run("issuer add and remove", func(t *testing.T) {
-		out := run(t, "gds", "trustlist", "add", "--issuer", ca.certFile)
-		wantContains(t, out, "issuer certificates")
-		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 1 || !bytes.Equal(tl.IssuerCertificates[0], ca.der) {
-			t.Fatalf("issuers = %d", len(tl.IssuerCertificates))
+		crlFile := ca.crlFile(t)
+		out := run(t, "gds", "trustlist", "add", "--issuer", ca.certFile, crlFile)
+		wantContains(t, out, "1 certificate(s) and 1 CRL(s) to the issuer certificates", "changes applied")
+		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 1 || !bytes.Equal(tl.IssuerCertificates[0], ca.der) || len(tl.IssuerCrls) != 1 {
+			t.Fatalf("issuers = %d, CRLs = %d", len(tl.IssuerCertificates), len(tl.IssuerCrls))
+		}
+		// A newer CRL takes the place of the one before.
+		newer := ca.crl(t)
+		writePEM(t, crlFile, "X509 CRL", newer)
+		run(t, "gds", "trustlist", "add", "--issuer", crlFile, ca.certFile)
+		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 1 || len(tl.IssuerCrls) != 1 || !bytes.Equal(tl.IssuerCrls[0], newer) {
+			t.Fatalf("issuers = %d, CRLs = %d", len(tl.IssuerCertificates), len(tl.IssuerCrls))
 		}
 		run(t, "gds", "trustlist", "remove", "--issuer", ca.certFile)
-		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 0 {
+		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 0 || len(tl.IssuerCrls) != 0 {
 			t.Fatalf("issuers = %d", len(tl.IssuerCertificates))
 		}
 		fail(t, 3, "no such file", append([]string{"gds", "trustlist", "add", filepath.Join(t.TempDir(), "missing.der")}, admin...)...)
@@ -376,6 +392,10 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatal("--regenerate kept the key")
 		}
 
+		// The server must know the CA and its CRL.
+		out = run(t, "gds", "trustlist", "add", ca.certFile, ca.crlFile(t))
+		wantContains(t, out, "1 certificate(s) and 1 CRL(s) to the trusted certificates", "changes applied")
+
 		// The CA issues the certificate; its PEM carries the chain.
 		issued := ca.issue(t, csr.PublicKey, &x509.Certificate{Subject: csr.Subject, DNSNames: csr.DNSNames, IPAddresses: csr.IPAddresses, URIs: csr.URIs})
 		chain := filepath.Join(dir, "server.pem")
@@ -461,8 +481,8 @@ func TestE2E_GDS(t *testing.T) {
 	})
 
 	t.Run("apply and cancel", func(t *testing.T) {
-		wantContains(t, run(t, "gds", "apply"), "ApplyChanges: done")
-		wantContains(t, run(t, "gds", "cancel", "--format", "json"), `"method":"CancelChanges"`, `"status":"done"`)
+		wantContains(t, run(t, "gds", "apply"), "ApplyChanges: nothing to do")
+		wantContains(t, run(t, "gds", "cancel", "--format", "json"), `"method":"CancelChanges"`, `"status":"nothing to do"`)
 		if out := run(t, "gds", "cancel", "-q"); out != "" {
 			t.Errorf("quiet cancel printed %q", out)
 		}
@@ -472,6 +492,11 @@ func TestE2E_GDS(t *testing.T) {
 // TestE2E_GDSWithoutPushManagement names the missing ServerConfiguration.
 func TestE2E_GDSWithoutPushManagement(t *testing.T) {
 	s := startServer(t)
+	// A session without the SecurityAdmin role may not call it (exit 9).
+	if _, errOut, err := runCLI(t, "gds", "rejected", "-e", s.url); ExitCode(err) != exitPermission {
+		t.Fatalf("without a role: err = %v (exit %d)\n%s", err, ExitCode(err), errOut)
+	}
+	s = startServer(t, withRoles(ua.RoleSecurityAdmin))
 	_, errOut, err := runCLI(t, "gds", "rejected", "-e", s.url)
 	if err == nil || ExitCode(err) != 6 {
 		t.Fatalf("err = %v (exit %d)", err, ExitCode(err))

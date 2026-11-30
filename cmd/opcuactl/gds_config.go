@@ -6,8 +6,11 @@ import (
 	"context"
 	"encoding/pem"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/otfabric/go-opcua"
@@ -110,28 +113,33 @@ func newGDSSelfSignedCmd() *cobra.Command {
 		group, certType, subject, out string
 		dns, ips                      []string
 		days, keySize                 uint16
-		noApply, yes                  bool
+		noApply, yes, replace         bool
 	)
 	cmd := &cobra.Command{
 		Use:     "self-signed",
 		Aliases: []string{"create-self-signed"},
 		Short:   "Have the server create a new key and a self-signed certificate",
 		Long: `Have the server create a new private key and a self-signed certificate
-for it (CreateSelfSignedCertificate, Part 12 1.05 §7.10.5), which replaces
-its certificate of --type in --group when the change is applied
-(ApplyChanges, unless --no-apply). The certificate carries the
-ApplicationUri of the server.
+for it (CreateSelfSignedCertificate, Part 12 §7.10.6), which becomes its
+certificate of --type in --group when the change is applied (ApplyChanges,
+unless --no-apply). The certificate carries the ApplicationUri of the
+server.
 
---subject sets the subject ("CN=App/O=Company"; default the current one),
---dns and --ip the host names (default those of the current certificate),
---days the validity and --key-size the RSA key size (default: the server
-chooses). --out writes the new certificate (PEM; DER for .der).
+The server refuses to create one where it has a certificate already.
+--replace deletes that one first, in the same transaction.
+
+--subject sets the subject ("CN=App/O=Company"; default one the server
+makes from its application description). --dns and --ip give the host names,
+of which there must be one: by default the host of --endpoint. An https
+certificate has one of them as its common name; without --subject it is the
+first. --days sets the validity, --key-size the RSA key size (default: the
+server chooses). --out writes the new certificate (PEM; DER for .der).
 
 Clients that pinned the old certificate must trust the new one. Asks for
 confirmation on a terminal (--yes skips it).
 
 Examples:
-  opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --type rsa --days 365 --out plc.pem
+  opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --type rsa --replace --days 365 --out plc.pem
   opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --group https --type https --dns plc.local --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -143,10 +151,23 @@ Examples:
 			if req.CertificateType, err = parse.CertificateType(certType); err != nil {
 				return exitCodef(exitUsage, "invalid --type: %v", err)
 			}
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Replace the %s certificate%s of %s with a new self-signed one?", typeOrDefault(req.CertificateType), groupSuffix(req.CertificateGroup), connCfg.Endpoint)) {
+			if replace && req.CertificateType == nil {
+				return exitCodef(exitUsage, "--replace needs --type")
+			}
+			question := "Have %[3]s create a self-signed %[1]s certificate%[2]s?"
+			if replace {
+				question = "Replace the %[1]s certificate%[2]s of %[3]s with a new self-signed one?"
+			}
+			if !confirmed(yes, os.Stdin, fmt.Sprintf(question, typeOrDefault(req.CertificateType), groupSuffix(req.CertificateGroup), connCfg.Endpoint)) {
 				return nil
 			}
+			selfSignedHosts(req, connCfg.Endpoint)
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
+				if replace {
+					if err := g.DeleteCertificate(ctx, req.CertificateGroup, req.CertificateType); err != nil {
+						return gdsFailed("DeleteCertificate", err)
+					}
+				}
 				der, err := g.CreateSelfSignedCertificate(ctx, req)
 				if err != nil {
 					return gdsFailed("CreateSelfSignedCertificate", err)
@@ -168,16 +189,36 @@ Examples:
 	}
 	groupFlag(cmd, &group, "of the certificate")
 	cmd.Flags().StringVar(&certType, "type", "", "Certificate type (rsa|rsa-min|ecc-p256|...|https or a NodeId)")
-	cmd.Flags().StringVar(&subject, "subject", "", "Subject (CN=App/O=Company); default the current subject")
-	cmd.Flags().StringArrayVar(&dns, "dns", nil, "DNS name of the certificate (repeatable)")
+	cmd.Flags().StringVar(&subject, "subject", "", "Subject (CN=App/O=Company); default one the server makes")
+	cmd.Flags().StringArrayVar(&dns, "dns", nil, "DNS name of the certificate (repeatable; default the host of --endpoint)")
 	cmd.Flags().StringArrayVar(&ips, "ip", nil, "IP address of the certificate (repeatable)")
-	cmd.Flags().Uint16Var(&days, "days", 0, "Validity in days (0: the server's default)")
+	cmd.Flags().Uint16Var(&days, "days", 365, "Validity in days")
+	cmd.Flags().BoolVar(&replace, "replace", false, "Delete the certificate of the type first (needs --type)")
 	cmd.Flags().Uint16Var(&keySize, "key-size", 0, "Key size in bits (0: the server's default)")
 	cmd.Flags().StringVar(&out, "out", "", "Write the new certificate to this file (PEM; DER for .der)")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(certificateTypeValues()))
 	return cmd
+}
+
+// selfSignedHosts fills the host names a self-signed certificate needs from
+// the endpoint, and the subject an https certificate needs from its host
+// names (Part 12 §7.10.6).
+func selfSignedHosts(req *gds.SelfSignedCertificate, endpoint string) {
+	if len(req.DNSNames) == 0 && len(req.IPAddresses) == 0 {
+		if u, err := url.Parse(endpoint); err == nil && u.Hostname() != "" {
+			if net.ParseIP(u.Hostname()) != nil {
+				req.IPAddresses = []string{u.Hostname()}
+			} else {
+				req.DNSNames = []string{u.Hostname()}
+			}
+		}
+	}
+	if hosts := append(slices.Clone(req.DNSNames), req.IPAddresses...); req.SubjectName == "" && len(hosts) > 0 &&
+		req.CertificateType.Equal(gds.HTTPSCertificateType) {
+		req.SubjectName = "CN=" + hosts[0]
+	}
 }
 
 func typeOrDefault(t *ua.NodeID) string {

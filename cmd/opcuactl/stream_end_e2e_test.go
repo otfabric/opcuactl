@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +82,11 @@ func TestStreamNotificationsStatusChange(t *testing.T) {
 
 // transferServer is a test server that reports the subscription id of every
 // CreateMonitoredItems it answered.
-func transferServer(t *testing.T) (*testServer, <-chan uint32) {
+//
+// Anonymous sessions transfer a subscription only over signed channels of the
+// same ApplicationUri (Part 4 §5.14.7.1): the server has a Sign endpoint, and
+// trusts cli.
+func transferServer(t *testing.T, srvID, cli *identity) (*testServer, <-chan uint32) {
 	t.Helper()
 	monitored := make(chan uint32, 16)
 	s := startServerWith(t, func(srv *server.Server) {
@@ -92,7 +97,11 @@ func transferServer(t *testing.T) (*testServer, <-chan uint32) {
 			}
 			return resp, err
 		})
-	})
+	},
+		server.ApplicationIdentity(srvID.der, srvID.key),
+		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSign),
+		server.WithClientCertificateTrustList(cli.der),
+	)
 	return s, monitored
 }
 
@@ -101,7 +110,10 @@ func transferServer(t *testing.T) (*testServer, <-chan uint32) {
 // Good_SubscriptionTransferred and nothing more: the stream ends with exit 4,
 // as for a lost connection, instead of waiting in silence.
 func TestStreamSubscriptionTransferred(t *testing.T) {
-	s, monitored := transferServer(t)
+	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
+	s, monitored := transferServer(t, srvID, cli)
+	secure := []string{"--security-policy", "Basic256Sha256", "--security-mode", "Sign",
+		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile}
 	for _, c := range []struct {
 		args []string
 		want string
@@ -118,7 +130,7 @@ func TestStreamSubscriptionTransferred(t *testing.T) {
 			}
 			done := make(chan result, 1)
 			go func() {
-				_, stderr, err := runCLI(t, append(c.args, "-e", s.url, "--duration", "60s")...)
+				_, stderr, err := runCLI(t, slices.Concat(c.args, []string{"-e", s.url, "--duration", "60s"}, secure)...)
 				done <- result{stderr, err}
 			}()
 			var subID uint32
@@ -129,7 +141,7 @@ func TestStreamSubscriptionTransferred(t *testing.T) {
 			case <-time.After(15 * time.Second):
 				t.Fatal("no monitored item was created")
 			}
-			transferSubscription(t, s.url, subID)
+			transferSubscription(t, s.url, subID, srvID, cli)
 			select {
 			case r := <-done:
 				if got := ExitCode(r.err); got != exitTransport {
@@ -146,11 +158,15 @@ func TestStreamSubscriptionTransferred(t *testing.T) {
 }
 
 // transferSubscription moves subscription subID to a new session.
-func transferSubscription(t *testing.T, url string, subID uint32) {
+func transferSubscription(t *testing.T, url string, subID uint32, srvID, cli *identity) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c, err := opcua.NewClient(url, opcua.InsecureNoSecurity(), opcua.AutoReconnect(false))
+	c, err := opcua.NewClient(url, opcua.AutoReconnect(false),
+		opcua.SecurityPolicy("Basic256Sha256"), opcua.SecurityMode(ua.MessageSecurityModeSign),
+		opcua.Certificate(cli.der), opcua.PrivateKeySigner(cli.key),
+		opcua.RemoteCertificate(srvID.der), opcua.TrustedCertificates(mustParse(t, srvID.der)),
+		opcua.ApplicationURI(clientURI))
 	if err != nil {
 		t.Fatal(err)
 	}

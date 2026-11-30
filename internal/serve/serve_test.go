@@ -190,7 +190,7 @@ func TestDemo(t *testing.T) {
 		{[]any{int32(2), int32(3)}, ua.StatusOK},
 		{[]any{int32(2)}, ua.StatusBadArgumentsMissing},
 		{[]any{int32(1), int32(2), int32(3)}, ua.StatusBadTooManyArguments},
-		{[]any{"x", int32(1)}, ua.StatusBadTypeMismatch},
+		{[]any{"x", int32(1)}, ua.StatusBadInvalidArgument}, // Part 4 §5.12.2.4
 	} {
 		res, err := c.CallMethod(ctx, node(DemoFolder), node(DemoAdd), tc.args...)
 		if err != nil {

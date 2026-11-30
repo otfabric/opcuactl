@@ -31,6 +31,8 @@ func startTLSServer(t *testing.T, opts ...server.Option) *tlsServer {
 		server.ApplicationIdentity(cert.der, cert.key),
 		server.WebSocketEndPoint("localhost", 0),
 		server.HTTPSEndPoint("localhost", 0),
+		// opc.https offers a policy that has Sign (Part 6 §7.4.1).
+		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSign),
 		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt),
 	}, opts...)...)
 	port := func(a net.Addr) int {

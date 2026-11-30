@@ -70,6 +70,7 @@ func startFxConnServerWith(t *testing.T, opts fxserver.ConnectionOptions) *fxCon
 		server.EnableAuthMode(ua.UserTokenTypeAnonymous),
 		server.ApplicationURI(fxAppURI),
 		server.WithPubSub(nil),
+		withRoles(ua.RoleConfigureAdmin),
 	)
 	if err != nil {
 		t.Fatal(err)

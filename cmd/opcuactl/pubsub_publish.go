@@ -48,8 +48,9 @@ type pubsubPublisher struct {
 	// maxSize is the largest NetworkMessage: larger UADP messages are sent
 	// as chunks (0: no limit).
 	maxSize int
-	// groupSeq is the GroupHeader SequenceNumber of the last NetworkMessage,
-	// annSeq the SequenceNumber of the last discovery announcement.
+	// groupSeq is the GroupHeader SequenceNumber of the next NetworkMessage,
+	// annSeq the SequenceNumber of the next discovery announcement: both
+	// start at 0 (Part 14 §7.2.3, §7.2.4.6.3).
 	groupSeq uint16
 	annSeq   uint16
 	limiter  discoveryLimiter
@@ -78,7 +79,28 @@ func isSecurityError(err error) bool {
 		errors.Is(err, security.ErrNoKeys) || errors.Is(err, security.ErrSignature)
 }
 
-// dataMessage encodes the DataSet as message number seq: one NetworkMessage,
+// rawStringLengths gives the String and ByteString fields without a
+// MaxStringLength the length of their value: RawData fields need one (Part
+// 14 §7.2.4.5.11), and the value of a field does not change during a run.
+func rawStringLengths(fields []parse.PubSubFieldValue, md []pubsub.Field) {
+	for i, f := range fields {
+		var n int
+		switch v := f.Value.(type) {
+		case string:
+			n = len(v)
+		case []byte:
+			n = len(v)
+		default:
+			continue
+		}
+		if f.MaxStringLength == 0 {
+			fields[i].MaxStringLength = uint32(max(n, 1))
+			md[i].MaxStringLength = fields[i].MaxStringLength
+		}
+	}
+}
+
+// dataMessage encodes the DataSet as DataSetMessage seq: one NetworkMessage,
 // or its chunks.
 func (p *pubsubPublisher) dataMessage(seq uint32, now time.Time) ([][]byte, error) {
 	fields := make([]*message.Field, len(p.fields))
@@ -116,7 +138,7 @@ func (p *pubsubPublisher) dataMessage(seq uint32, now time.Time) ([][]byte, erro
 		UADPMask:        pubsub.DefaultUADPNetworkMessageContentMask,
 		JSONMask:        pubsub.DefaultJSONNetworkMessageContentMask,
 		PublisherID:     p.publisher,
-		GroupHeader:     message.GroupHeader{WriterGroupID: p.groupID, SequenceNumber: p.groupSeq + 1, NetworkMessageNumber: 1},
+		GroupHeader:     message.GroupHeader{WriterGroupID: p.groupID, SequenceNumber: p.groupSeq, NetworkMessageNumber: 1},
 		Timestamp:       now,
 		WriterGroupName: p.groupName,
 		Messages:        []*message.DataSetMessage{ds},
@@ -196,8 +218,8 @@ func (p *pubsubPublisher) metaDataAnnouncement() *message.Discovery {
 
 // announcement encodes a discovery announcement in a layout.
 func (p *pubsubPublisher) announcement(d *message.Discovery, layout message.DiscoveryLayout, secure bool) ([][]byte, error) {
-	p.annSeq++
 	d.SequenceNumber = p.annSeq
+	p.annSeq++
 	d.Layout = layout
 	return p.encodeUADP(&message.NetworkMessage{
 		Type:        message.NetworkMessageDiscoveryResponse,
@@ -419,6 +441,9 @@ Examples:
 			if err != nil {
 				return exitCode(exitUsage, err)
 			}
+			if enc == parse.EncodingUADP && fieldMask&ua.DataSetFieldContentMaskRawData != 0 {
+				rawStringLengths(fields, mdFields)
+			}
 			pid, err := parse.PublisherID(publisherID)
 			if err != nil {
 				return exitCode(exitUsage, err)
@@ -612,7 +637,7 @@ Examples:
 			}
 
 			sendData := func(seq uint32) error {
-				parts, err := p.dataMessage(seq, time.Now())
+				parts, err := p.dataMessage(seq-1, time.Now())
 				if err != nil {
 					encodeFailed(err)
 					return exitCodef(exitProtocol, "encoding message %d: %v", seq, err)

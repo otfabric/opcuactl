@@ -421,8 +421,9 @@ func newHistoryUpdateEventsCmd() *cobra.Command {
 the HistoryWrite bit of its EventNotifier.
 
 --mode insert adds new events (Bad_EntryExists for a known EventId), replace
-replaces events matched by EventId (Bad_NoEntryExists for an unknown one; the
-fields not given are dropped), update does either.
+replaces fields of events matched by EventId (Bad_NoEntryExists for an unknown
+one; Part 11 §6.9.4.3 keeps the fields that are not given), update inserts an
+event or deletes the one with its EventId first (§6.9.4.4).
 
 Each event is a JSON object of fields (--event, repeatable, or --events-file
 with an object or an array of them; - reads stdin), named as history event
@@ -430,12 +431,16 @@ with an object or an array of them; - reads stdin), named as history event
   EventId     base64 or 0x hex; insert and update make one when missing
   EventType   NodeId or name (default BaseEventType for insert and update)
   Time        RFC 3339 (default now for insert and update)
-  SourceNode  NodeId          SourceName  string
+  ReceiveTime RFC 3339 (default the Time for insert and update)
+  SourceNode  NodeId (default --node for insert and update)
+  SourceName  string
   Message     string or {"Locale":"en","Text":"..."}
-  Severity    number 1..1000
+  Severity    number 1..1000 (default 1 for insert and update)
   other fields: a string, boolean or number (Double), or any Variant in the
   OPC UA JSON encoding: {"UaType":<built-in type id>,"Value":...}
-Events with the same fields go into one UpdateEventDetails.
+Insert and update send a SourceName or Message that is missing as null, for
+which the server chooses the value (Part 11 §6.9.4.2). Events with the same
+fields go into one UpdateEventDetails.
 
 Use --dry-run to print the events without sending them, --yes to skip the
 confirmation on a terminal.
@@ -512,6 +517,22 @@ Examples:
 				}
 				if v := ev.Field("Time"); v == nil || v.Value() == nil {
 					ev = ev.Set("Time", ua.MustVariant(now))
+				}
+				if v := ev.Field("ReceiveTime"); v == nil || v.Value() == nil {
+					ev = ev.Set("ReceiveTime", ev.Field("Time"))
+				}
+				if v := ev.Field("Severity"); v == nil || v.Value() == nil {
+					ev = ev.Set("Severity", ua.MustVariant(uint16(1)))
+				}
+				if v := ev.Field("SourceNode"); v == nil || v.Value() == nil {
+					ev = ev.Set("SourceNode", ua.MustVariant(nodeID))
+				}
+				// The other mandatory fields of BaseEventType are null: the
+				// server chooses their values (Part 11 §6.9.4.2).
+				for _, name := range []string{"SourceName", "Message"} {
+					if ev.Field(name) == nil {
+						ev = ev.Set(name, ua.MustVariant(nil))
+					}
 				}
 				events[i] = ev
 			}

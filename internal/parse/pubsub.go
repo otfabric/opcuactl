@@ -72,18 +72,29 @@ func BuiltinTypeName(t ua.TypeID) string {
 
 // PubSubField parses a DataSet field description "Name:Type" or
 // "Name:Type[]" (an array) as used for DataSetMetaData on the command line.
+// "Name:String/64" gives a String or ByteString its MaxStringLength, which
+// RawData fields need (Part 14 §7.2.4.5.11).
 func PubSubField(s string) (pubsub.Field, error) {
 	name, typ, ok := strings.Cut(s, ":")
 	name = strings.TrimSpace(name)
 	if !ok || name == "" {
 		return pubsub.Field{}, fmt.Errorf("invalid field %q: want Name:Type", s)
 	}
+	typ, length, sized := strings.Cut(typ, "/")
 	array := strings.HasSuffix(typ, "[]")
 	t, err := BuiltinType(strings.TrimSuffix(typ, "[]"))
 	if err != nil {
 		return pubsub.Field{}, fmt.Errorf("invalid field %q: %w", s, err)
 	}
-	return pubsub.Field{Name: name, Type: t, Array: array}, nil
+	field := pubsub.Field{Name: name, Type: t, Array: array}
+	if sized {
+		n, err := strconv.ParseUint(length, 10, 32)
+		if err != nil || n == 0 || array || t != ua.TypeIDString && t != ua.TypeIDByteString {
+			return pubsub.Field{}, fmt.Errorf("invalid field %q: want Name:String/<MaxStringLength> or Name:ByteString/<MaxStringLength>", s)
+		}
+		field.MaxStringLength = uint32(n)
+	}
+	return field, nil
 }
 
 // PubSubFieldValue is a field to publish: its description and value.

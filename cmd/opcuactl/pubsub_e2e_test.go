@@ -92,6 +92,7 @@ func startPublisher(t *testing.T, conn *ua.PubSubConnectionDataType, group *ua.W
 	pds := pubsub.PublishedDataItems("Measurements",
 		pubsub.Var("Counter", counter, ua.TypeIDUint32),
 		pubsub.Var("Name", name, ua.TypeIDString))
+	pds.DataSetMetaData.Fields[1].MaxStringLength = 64 // for RawData (Part 14 §7.2.4.5.11)
 	_ = values.Set(counter, uint32(42))
 	_ = values.Set(name, "pump")
 	cfg := pubsub.NewConfiguration([]*ua.PublishedDataSetDataType{pds}, pubsub.AttachWriterGroups(conn, group))
@@ -201,20 +202,25 @@ func TestE2E_PubSubUDP(t *testing.T) {
 	t.Run("publish", func(t *testing.T) {
 		url := freeUDPURL(t)
 		rcv := newReceiver()
-		md := pubsub.MetaData("DS", pubsub.Field{Name: "Counter", Type: ua.TypeIDUint32}, pubsub.Field{Name: "T", Type: ua.TypeIDDouble})
+		meta := func(maxStringLength uint32) *ua.DataSetMetaDataType {
+			return pubsub.MetaData("DS", pubsub.Field{Name: "Counter", Type: ua.TypeIDUint32}, pubsub.Field{Name: "T", Type: ua.TypeIDDouble},
+				pubsub.Field{Name: "Name", Type: ua.TypeIDString, MaxStringLength: maxStringLength})
+		}
+		// publish gives a RawData String the length of its value.
+		md, rawMD := meta(0), meta(uint32(len("pump")))
 		startRuntime(t, pubsub.NewConfiguration(nil, pubsub.AttachReaderGroups(
 			pubsub.UDPConnection("sub", url, nil),
-			// One reader per run: every run starts its sequence numbers at 1.
+			// One reader per run: every run starts its sequence numbers at 0.
 			pubsub.ReaderGroup("R",
 				pubsub.DataSetReader("r4", uint16(5), 3, 4, md),
 				pubsub.DataSetReader("r5", uint16(5), 3, 5, md),
-				pubsub.DataSetReader("r6", uint16(5), 3, 6, md)))),
+				pubsub.DataSetReader("r6", uint16(5), 3, 6, rawMD)))),
 			pubsub.WithDataSetHandler(rcv.handle))
 
 		for i, enc := range []string{"variant", "datavalue", "rawdata"} {
 			out := ctl.mustRun(t, "pubsub", "publish", "--url", url, "--publisher-id", "5", "--writer-group-id", "3",
 				"--writer-id", fmt.Sprint(4+i), "--field", "Counter:UInt32=7", "--field", "T:Double=2.5",
-				"--field-encoding", enc, "--count", "2", "--interval", "20ms")
+				"--field", "Name:String=pump", "--field-encoding", enc, "--count", "2", "--interval", "20ms")
 			wantContains(t, out, "published 2 message(s)", url)
 			ds := rcv.wait(t)
 			if v := ds.Field("Counter"); v == nil || v.Value.Value() != uint32(7) {
@@ -222,6 +228,9 @@ func TestE2E_PubSubUDP(t *testing.T) {
 			}
 			if v := ds.Field("T"); v == nil || v.Value.Value() != 2.5 {
 				t.Errorf("%s: T = %v", enc, v)
+			}
+			if v := ds.Field("Name"); v == nil || v.Value.Value() != "pump" {
+				t.Errorf("%s: Name = %v", enc, v)
 			}
 			rcv.drain()
 		}
@@ -798,7 +807,7 @@ func TestE2E_PubSubSKS(t *testing.T) {
 func TestE2E_PubSubConfig(t *testing.T) {
 	t.Parallel()
 	ctl := startCLIWorker(t)
-	s := startServer(t, server.WithPubSub(nil))
+	s := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleConfigureAdmin))
 	src := s.ns.AddNewVariableStringNode("Src", int32(7))
 	dst := s.ns.AddNewVariableStringNode("Dst", int32(0))
 	ep := []string{"-e", s.url}
@@ -827,10 +836,16 @@ func TestE2E_PubSubConfig(t *testing.T) {
 	out = run("add-writer-group", "--connection", mq, "--name", "wg2", "--writer-group-id", "2", "--encoding", "json",
 		"--queue", "q", "--keep-alive", "1s")
 	wantContains(t, out, `added writer-group "wg2"`)
-	wg3 := run("add-writer-group", "--connection", mq, "--name", "wg3", "--writer-group-id", "3", "--queue", "q3", "-q")
+	// A UADP group needs a connection with a UADP profile (Part 14 §6.2.7.2).
+	if out, errOut, err := ctl.run(t, append([]string{"pubsub", "config", "add-writer-group", "--connection", mq, "--name", "wrong", "--queue", "q"}, ep...)...); err == nil {
+		t.Errorf("a UADP WriterGroup on a JSON connection was added: %s%s", out, errOut)
+	}
+	mqu := run("add-connection", "--name", "mqu", "--url", b.url(), "--publisher-id", "7", "-q")
+	wg3 := run("add-writer-group", "--connection", mqu, "--name", "wg3", "--writer-group-id", "3", "--queue", "q3", "-q")
 	run("add-writer", "--group", wg3, "--name", "w3", "--writer-id", "3", "--dataset", "pds", "--queue", "q",
 		"--metadata-queue", "m", "--key-frame-count", "5", "--field-encoding", "rawdata")
 	run("remove", "connection", "--node", mq)
+	run("remove", "connection", "--node", mqu)
 	mq5 := run("add-connection", "--name", "mq5", "--url", b.url(), "--mqtt-version", "5.0", "--publisher-id", "5",
 		"--transport-property", "connection-Session Expiry Interval=60", "-q")
 	run("remove", "connection", "--node", mq5)
