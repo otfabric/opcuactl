@@ -174,7 +174,7 @@ Examples:
 			if details != nil {
 				items, err := readHistory(opCtx, c, nodeID, details, maxValues)
 				if err != nil {
-					format.Errf("reading %s history for %s: %v", mode, nodeID, err)
+					format.Errf("reading %s history for %s: %v", strings.Replace(mode, "attime", "at-time", 1), nodeID, err)
 					return exitCode(exitProtocol, err)
 				}
 				for _, it := range items {

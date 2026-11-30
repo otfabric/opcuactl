@@ -67,15 +67,15 @@ func (r *roleNames) name(ctx context.Context, n *ua.NodeID) string {
 	return name
 }
 
-// permissions returns the role permissions of a value, nil and false when it
-// holds none.
-func (r *roleNames) permissions(ctx context.Context, v *ua.Variant) ([]model.RolePermission, bool) {
+// permissions returns the role permissions of a value, nil when it holds
+// none.
+func (r *roleNames) permissions(ctx context.Context, v *ua.Variant) []model.RolePermission {
 	if v == nil {
-		return nil, false
+		return nil
 	}
 	list, ok := v.Value().([]*ua.ExtensionObject)
 	if !ok {
-		return nil, false
+		return nil
 	}
 	out := []model.RolePermission{}
 	for _, eo := range list {
@@ -86,19 +86,20 @@ func (r *roleNames) permissions(ctx context.Context, v *ua.Variant) ([]model.Rol
 			out = append(out, model.RolePermission{Role: r.name(ctx, p.RoleID), RoleID: p.RoleID.String(), Permissions: permissionNames(p.Permissions)})
 		}
 	}
-	return out, true
+	return out
 }
 
-// restrictions returns the access restrictions of a value.
-func restrictions(v *ua.Variant) ([]string, bool) {
+// restrictions returns the access restrictions of a value, nil when it holds
+// none.
+func restrictions(v *ua.Variant) []string {
 	if v == nil {
-		return nil, false
+		return nil
 	}
 	n, ok := v.Value().(uint16)
 	if !ok {
-		return nil, false
+		return nil
 	}
-	return restrictionNames(ua.AccessRestrictionType(n)), true
+	return restrictionNames(ua.AccessRestrictionType(n))
 }
 
 func newGetPermissionsCmd() *cobra.Command {
@@ -165,9 +166,9 @@ func nodePermissions(ctx context.Context, c *opcua.Client, names *roleNames, nid
 			values[i] = dv.Value
 		}
 	}
-	p.RolePermissions, _ = names.permissions(ctx, values[0])
-	p.UserRolePermissions, _ = names.permissions(ctx, values[1])
-	p.AccessRestrictions, _ = restrictions(values[2])
+	p.RolePermissions = names.permissions(ctx, values[0])
+	p.UserRolePermissions = names.permissions(ctx, values[1])
+	p.AccessRestrictions = restrictions(values[2])
 	p.RolePermissionsStatus, p.UserRolePermissionsStatus, p.AccessRestrictionsStatus = status[0], status[1], status[2]
 	return p, nil
 }
@@ -221,9 +222,9 @@ func namespaceMetadata(ctx context.Context, c *opcua.Client) (map[string]*model.
 		}
 		m.ModelVersion, _ = propertyValue(props, "ModelVersion").(string)
 		m.Subset, _ = propertyValue(props, "IsNamespaceSubset").(bool)
-		m.DefaultRolePermissions, _ = names.permissions(ctx, props["DefaultRolePermissions"])
-		m.DefaultUserRolePermissions, _ = names.permissions(ctx, props["DefaultUserRolePermissions"])
-		m.DefaultAccessRestrictions, _ = restrictions(props["DefaultAccessRestrictions"])
+		m.DefaultRolePermissions = names.permissions(ctx, props["DefaultRolePermissions"])
+		m.DefaultUserRolePermissions = names.permissions(ctx, props["DefaultUserRolePermissions"])
+		m.DefaultAccessRestrictions = restrictions(props["DefaultAccessRestrictions"])
 		out[uri] = m
 	}
 	return out, nil
