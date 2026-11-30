@@ -206,11 +206,7 @@ type networkBrowser interface {
 }
 
 var newNetworkBrowser = func(cfg opcua.NetworkBrowserConfig) (networkBrowser, error) {
-	b, err := opcua.NewNetworkBrowser(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return b, nil
+	return opcua.NewNetworkBrowser(cfg)
 }
 
 func newDiscoverMDNSCmd() *cobra.Command {
@@ -250,12 +246,9 @@ Examples:
 				return exitCode(exitTransport, err)
 			}
 			defer func() { _ = b.Close() }()
-			timer := time.NewTimer(duration)
-			defer timer.Stop()
-			select {
-			case <-ctx.Done():
-			case <-timer.C:
-			}
+			ctx, cancel := context.WithTimeout(ctx, duration)
+			defer cancel()
+			<-ctx.Done()
 			results := []model.ServerOnNetwork{}
 			for _, s := range b.Servers(capabilities...) {
 				results = append(results, serverOnNetwork(s))

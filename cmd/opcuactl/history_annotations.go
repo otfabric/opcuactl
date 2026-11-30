@@ -74,13 +74,8 @@ func rangeAnnotations(ctx context.Context, c *opcua.Client, n *ua.NodeID, start,
 	for _, it := range items {
 		a := opcua.HistoryAnnotation{Time: it.value.SourceTimestamp, Status: it.value.Status}
 		if it.value.Value != nil {
-			switch v := it.value.Value.Value().(type) {
-			case *ua.ExtensionObject:
-				if v != nil {
-					a.Annotation, _ = v.Value.(*ua.Annotation)
-				}
-			case *ua.Annotation:
-				a.Annotation = v
+			if v, _ := it.value.Value.Value().(*ua.ExtensionObject); v != nil {
+				a.Annotation, _ = v.Value.(*ua.Annotation)
 			}
 		}
 		out = append(out, a)
@@ -172,24 +167,17 @@ func writeAnnotations(list []model.Annotation) error {
 }
 
 // updateAnnotations changes annotations and prints one result each.
-func updateAnnotations(action, nodeStr string, perform ua.PerformUpdateType, list []opcua.HistoryAnnotation) error {
+func updateAnnotations(action string, n *ua.NodeID, perform ua.PerformUpdateType, list []opcua.HistoryAnnotation) error {
 	return withClient(func(ctx context.Context, c *opcua.Client) error {
-		n, err := parse.NodeID(nodeStr)
-		if err != nil {
-			return exitCode(exitUsage, err)
-		}
 		codes, err := c.UpdateAnnotations(ctx, n, perform, list...)
 		if err != nil {
 			return changeFailed("changing the annotations of "+n.String(), err, annotationHints)
 		}
-		if len(codes) != len(list) {
-			return changeFailed("changing the annotations of "+n.String(), ua.StatusBadUnknownResponse, nil)
+		targets := make([]string, len(list))
+		for i, a := range list {
+			targets[i] = n.String() + " " + model.FormatTimestamp(a.Time)
 		}
-		results := make([]model.Change, len(list))
-		for i, code := range codes {
-			results[i] = model.Change{Action: action, Target: n.String() + " " + model.FormatTimestamp(list[i].Time), Status: code.Symbol(), StatusCode: code.Uint32()}
-		}
-		return writeChanges(results)
+		return statusChanges(action, targets, codes)
 	})
 }
 
@@ -238,7 +226,7 @@ Examples:
 			if ok, err := confirmChange(yes, fmt.Sprintf("%s %d annotation(s) of %s on %s?", mode, len(list), n, connCfg.Endpoint)); !ok {
 				return err
 			}
-			return updateAnnotations("annotate", nodeStr, perform, list)
+			return updateAnnotations("annotate", n, perform, list)
 		},
 	}
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Node with the history (required)")
@@ -287,7 +275,7 @@ Examples:
 			if ok, err := confirmChange(yes, fmt.Sprintf("Delete %d annotation(s) of %s on %s?", len(list), n, connCfg.Endpoint)); !ok {
 				return err
 			}
-			return updateAnnotations("delete-annotation", nodeStr, ua.PerformUpdateTypeRemove, list)
+			return updateAnnotations("delete-annotation", n, ua.PerformUpdateTypeRemove, list)
 		},
 	}
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Node with the history (required)")

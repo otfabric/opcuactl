@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/otfabric/go-opcua"
@@ -97,10 +98,7 @@ func roleModel(ctx context.Context, r *rolemgmt.Role) (model.Role, error) {
 	}
 	m.Applications = append(m.Applications, cfg.Applications...)
 	m.ApplicationsExclude, m.EndpointsExclude, m.CustomConfiguration = cfg.ApplicationsExclude, cfg.EndpointsExclude, cfg.CustomConfiguration
-	for _, ep := range cfg.Endpoints {
-		if ep == nil {
-			continue
-		}
+	for _, ep := range slices.DeleteFunc(slices.Clone(cfg.Endpoints), func(ep *ua.EndpointType) bool { return ep == nil }) {
 		e := model.RoleEndpoint{EndpointURL: ep.EndpointURL, TransportProfile: ep.TransportProfileURI}
 		if ep.SecurityMode != ua.MessageSecurityModeInvalid {
 			e.SecurityMode = strings.TrimPrefix(ep.SecurityMode.String(), "MessageSecurityMode")

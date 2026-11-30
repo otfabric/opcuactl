@@ -41,26 +41,20 @@ Examples:
 					return changeFailed("reading the history capabilities", err, nil)
 				}
 				functions := ua.NewNumericNodeID(0, id.HistoryServerCapabilitiesAggregateFunctions)
-				for ref, err := range c.Node(functions).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true) {
+				for ref, err := range usable(c.Node(functions).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true)) {
 					if err != nil {
 						break // a server without aggregates
 					}
-					if ref.BrowseName != nil && ref.NodeID != nil && ref.NodeID.NodeID != nil {
-						out = append(out, model.HistoryCapability{Source: "aggregates", Name: ref.BrowseName.Name, Value: ref.NodeID.NodeID.String()})
-					}
+					out = append(out, model.HistoryCapability{Source: "aggregates", Name: ref.BrowseName.Name, Value: ref.NodeID.NodeID.String()})
 				}
 				if node == nil {
 					return writeHistoryCapabilities(out)
 				}
-				configs, err := c.Node(node).References(ctx, id.HasHistoricalConfiguration, ua.BrowseDirectionForward, ua.NodeClassObject, true)
-				if err != nil {
-					return changeFailed("reading the history configuration of "+node.String(), err, nil)
-				}
-				for _, ref := range configs {
-					if ref.NodeID == nil || ref.NodeID.NodeID == nil {
-						continue
+				for ref, err := range usable(c.Node(node).BrowseAll(ctx, id.HasHistoricalConfiguration, ua.BrowseDirectionForward, ua.NodeClassObject, true)) {
+					if err == nil {
+						err = read("node", ref.NodeID.NodeID)
 					}
-					if err := read("node", ref.NodeID.NodeID); err != nil {
+					if err != nil {
 						return changeFailed("reading the history configuration of "+node.String(), err, nil)
 					}
 				}
@@ -79,12 +73,9 @@ func variablesBelow(ctx context.Context, c *opcua.Client, source string, obj *ua
 }
 
 func variablesOf(ctx context.Context, c *opcua.Client, source, prefix string, obj *ua.NodeID, depth int, out *[]model.HistoryCapability) error {
-	for ref, err := range c.Node(obj).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassVariable|ua.NodeClassObject, true) {
+	for ref, err := range usable(c.Node(obj).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassVariable|ua.NodeClassObject, true)) {
 		if err != nil {
 			return err
-		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil || ref.BrowseName == nil {
-			continue
 		}
 		name := prefix + ref.BrowseName.Name
 		if ref.NodeClass == ua.NodeClassObject {

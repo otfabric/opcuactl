@@ -155,9 +155,6 @@ func nodePermissions(ctx context.Context, c *opcua.Client, names *roleNames, nid
 	if err != nil {
 		return p, err
 	}
-	if len(dvs) != 3 {
-		return p, ua.StatusBadUnknownResponse
-	}
 	status := make([]string, 3)
 	values := make([]*ua.Variant, 3)
 	for i, dv := range dvs {
@@ -200,12 +197,9 @@ func namespaceMetadata(ctx context.Context, c *opcua.Client) (map[string]*model.
 	out := map[string]*model.NamespaceMetadata{}
 	names := &roleNames{c: c, names: map[string]string{}}
 	folder := ua.NewNumericNodeID(0, id.ServerNamespaces)
-	for ref, err := range c.Node(folder).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true) {
+	for ref, err := range usable(c.Node(folder).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true)) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", folder, err)
-		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil {
-			continue
 		}
 		props, err := properties(ctx, c, ref.NodeID.NodeID)
 		if err != nil {
@@ -234,12 +228,9 @@ func namespaceMetadata(ctx context.Context, c *opcua.Client) (map[string]*model.
 // read are left out.
 func properties(ctx context.Context, c *opcua.Client, n *ua.NodeID) (map[string]*ua.Variant, error) {
 	out := map[string]*ua.Variant{}
-	for ref, err := range c.Node(n).BrowseAll(ctx, id.HasProperty, ua.BrowseDirectionForward, ua.NodeClassVariable, true) {
+	for ref, err := range usable(c.Node(n).BrowseAll(ctx, id.HasProperty, ua.BrowseDirectionForward, ua.NodeClassVariable, true)) {
 		if err != nil {
 			return nil, err
-		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil || ref.BrowseName == nil {
-			continue
 		}
 		if dv, err := c.ReadValue(ctx, ref.NodeID.NodeID); err == nil && !isBadStatus(dv.Status) && dv.Value != nil {
 			out[ref.BrowseName.Name] = dv.Value

@@ -90,6 +90,20 @@ func (v *browseView) refs(ctx context.Context, c *opcua.Client, n *ua.NodeID, re
 	}
 }
 
+// usable leaves out the references without a target or a BrowseName.
+func usable(refs iter.Seq2[*ua.ReferenceDescription, error]) iter.Seq2[*ua.ReferenceDescription, error] {
+	return func(yield func(*ua.ReferenceDescription, error) bool) {
+		for ref, err := range refs {
+			if err == nil && (ref == nil || ref.NodeID == nil || ref.NodeID.NodeID == nil || ref.BrowseName == nil) {
+				continue
+			}
+			if !yield(ref, err) {
+				return
+			}
+		}
+	}
+}
+
 // children returns the nodes below n, each once.
 func (v *browseView) children(ctx context.Context, c *opcua.Client, n *ua.NodeID, mask ua.NodeClass) ([]*opcua.Node, error) {
 	if v.node == nil {
@@ -97,11 +111,11 @@ func (v *browseView) children(ctx context.Context, c *opcua.Client, n *ua.NodeID
 	}
 	var out []*opcua.Node
 	seen := map[string]bool{}
-	for ref, err := range v.refs(ctx, c, n, id.HierarchicalReferences, ua.BrowseDirectionForward, mask, true) {
+	for ref, err := range usable(v.refs(ctx, c, n, id.HierarchicalReferences, ua.BrowseDirectionForward, mask, true)) {
 		if err != nil {
 			return nil, err
 		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil || seen[ref.NodeID.String()] {
+		if seen[ref.NodeID.String()] {
 			continue
 		}
 		seen[ref.NodeID.String()] = true
@@ -159,15 +173,12 @@ Examples:
 func listViews(ctx context.Context, c *opcua.Client, folder *ua.NodeID, seen map[string]bool, out *[]model.View) error {
 	seen[folder.String()] = true
 	var folders []*ua.NodeID
-	for ref, err := range c.Node(folder).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassView|ua.NodeClassObject, true) {
+	for ref, err := range usable(c.Node(folder).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassView|ua.NodeClassObject, true)) {
 		if err != nil {
 			return fmt.Errorf("%s: %w", folder, err)
 		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil || ref.NodeID.ServerIndex != 0 {
-			continue
-		}
 		nid := ref.NodeID.NodeID
-		if seen[nid.String()] {
+		if ref.NodeID.ServerIndex != 0 || seen[nid.String()] {
 			continue
 		}
 		if ref.NodeClass != ua.NodeClassView {
@@ -175,10 +186,7 @@ func listViews(ctx context.Context, c *opcua.Client, folder *ua.NodeID, seen map
 			continue
 		}
 		seen[nid.String()] = true
-		v := model.View{NodeID: nid.String()}
-		if ref.BrowseName != nil {
-			v.BrowseName = formatBrowseName(ref.BrowseName)
-		}
+		v := model.View{NodeID: nid.String(), BrowseName: formatBrowseName(ref.BrowseName)}
 		if ref.DisplayName != nil {
 			v.DisplayName = ref.DisplayName.Text
 		}

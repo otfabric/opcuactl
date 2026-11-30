@@ -44,29 +44,31 @@ Examples:
 // keyCredentials reads the KeyCredential objects of a server.
 func keyCredentials(ctx context.Context, c *opcua.Client) ([]model.KeyCredential, error) {
 	out := []model.KeyCredential{}
-	for ref, err := range c.Node(gds.KeyCredentialConfiguration).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true) {
+	for ref, err := range usable(c.Node(gds.KeyCredentialConfiguration).BrowseAll(ctx, id.HierarchicalReferences, ua.BrowseDirectionForward, ua.NodeClassObject, true)) {
 		if err != nil {
 			return nil, err
-		}
-		if ref.NodeID == nil || ref.NodeID.NodeID == nil || ref.BrowseName == nil {
-			continue
 		}
 		props, err := properties(ctx, c, ref.NodeID.NodeID)
 		if err != nil {
 			return nil, err
 		}
-		k := model.KeyCredential{NodeID: ref.NodeID.NodeID.String(), Name: ref.BrowseName.Name, EndpointURLs: []string{}}
-		k.ResourceURI, _ = propertyValue(props, "ResourceUri").(string)
-		k.ProfileURI, _ = propertyValue(props, "ProfileUri").(string)
-		if urls, ok := propertyValue(props, "EndpointUrls").([]string); ok {
-			k.EndpointURLs = urls
-		}
-		if st, ok := propertyValue(props, "ServiceStatus").(ua.StatusCode); ok {
-			k.ServiceStatus = st.Symbol()
-		}
-		out = append(out, k)
+		out = append(out, keyCredentialModel(ref.NodeID.NodeID, ref.BrowseName.Name, props))
 	}
 	return out, nil
+}
+
+// keyCredentialModel is a KeyCredential with its properties.
+func keyCredentialModel(n *ua.NodeID, name string, props map[string]*ua.Variant) model.KeyCredential {
+	k := model.KeyCredential{NodeID: n.String(), Name: name, EndpointURLs: []string{}}
+	k.ResourceURI, _ = propertyValue(props, "ResourceUri").(string)
+	k.ProfileURI, _ = propertyValue(props, "ProfileUri").(string)
+	if urls, ok := propertyValue(props, "EndpointUrls").([]string); ok {
+		k.EndpointURLs = urls
+	}
+	if st, ok := propertyValue(props, "ServiceStatus").(ua.StatusCode); ok {
+		k.ServiceStatus = st.Symbol()
+	}
+	return k
 }
 
 // keyCredential returns the node of a KeyCredential by name or NodeId.

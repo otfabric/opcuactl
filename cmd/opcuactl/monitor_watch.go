@@ -68,7 +68,7 @@ Examples:
 			out := &lines{flags: &wf}
 			for ch, err := range c.WatchValues(watchCtx, wf.interval, nodeIDs...) {
 				if ctx.Err() != nil {
-					return nil
+					break
 				}
 				select {
 				case <-lost:
@@ -77,17 +77,8 @@ Examples:
 					return err
 				default:
 				}
-				if err != nil {
-					// The watch goes on, or the loop ends after its last error.
-					format.Errf("watching %s: %v", strings.Join(nodes, ", "), err)
-					if out.n == 0 {
-						return exitCode(exitProtocol, err)
-					}
-					continue
-				}
-				v := watchedValue(ch)
-				if out.print(v, watchedText(v)) {
-					return nil
+				if done, err := printWatched(out, ch, err); done {
+					return err
 				}
 			}
 			return nil
@@ -96,6 +87,18 @@ Examples:
 	cmd.Flags().StringArrayVarP(&nodes, "node", "n", nil, "Node ID to watch (repeatable)")
 	wf.register(cmd, time.Second, "samples")
 	return cmd
+}
+
+// printWatched prints a watched value or takes the error of the watch, and
+// reports whether the command is done: an error before any value ends it, the
+// watch goes on after another, or ends after its last.
+func printWatched(out *lines, ch opcua.ValueChange, err error) (bool, error) {
+	if err != nil {
+		format.Errf("watching values: %v", err)
+		return out.n == 0, exitCode(exitProtocol, err)
+	}
+	v := watchedValue(ch)
+	return out.print(v, watchedText(v)), nil
 }
 
 func watchedValue(ch opcua.ValueChange) model.WatchedValue {
@@ -142,12 +145,7 @@ Examples:
 			ctx, stop := wf.context()
 			defer stop()
 			events := make(chan opcua.ServerStateEvent, 16)
-			c, lost, err := newStreamClient(ctx, opcua.MonitorServerState(wf.interval, func(ev opcua.ServerStateEvent) {
-				select {
-				case events <- ev:
-				case <-ctx.Done():
-				}
-			}))
+			c, lost, err := newStreamClient(ctx, opcua.MonitorServerState(wf.interval, sendTo(ctx, events)))
 			if err != nil {
 				format.Errf("%v", err)
 				return exitCode(exitTransport, err)
@@ -176,24 +174,49 @@ Examples:
 				case <-ctx.Done():
 					return nil
 				case <-lost:
-					for {
-						select {
-						case ev := <-events:
-							if printServerState(out, ev) {
-								return nil
-							}
-						default:
-							err := exitCodef(exitTransport, "watching the server state: connection lost")
-							format.Errf("%v", err)
-							return err
-						}
-					}
+					return serverLost(out, events)
 				}
 			}
 		},
 	}
 	wf.register(cmd, 5*time.Second, "reads")
 	return cmd
+}
+
+// sendTo returns a function that sends to ch until ctx is done.
+func sendTo[T any](ctx context.Context, ch chan<- T) func(T) {
+	return func(v T) {
+		select {
+		case ch <- v:
+		case <-ctx.Done():
+		}
+	}
+}
+
+// serverLost ends the watch of a server whose connection is lost, after the
+// states it told.
+func serverLost(out *lines, events <-chan opcua.ServerStateEvent) error {
+	if printServerStates(out, events) {
+		return nil
+	}
+	err := exitCodef(exitTransport, "watching the server state: connection lost")
+	format.Errf("%v", err)
+	return err
+}
+
+// printServerStates prints the states that are waiting in events, and reports
+// whether --count is reached.
+func printServerStates(out *lines, events <-chan opcua.ServerStateEvent) bool {
+	for {
+		select {
+		case ev := <-events:
+			if printServerState(out, ev) {
+				return true
+			}
+		default:
+			return false
+		}
+	}
 }
 
 // printServerState prints a state of the server, and reports whether --count

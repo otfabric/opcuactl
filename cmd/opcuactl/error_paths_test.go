@@ -14,6 +14,7 @@ import (
 	"github.com/otfabric/go-opcua"
 	"github.com/otfabric/go-opcua/gds"
 	"github.com/otfabric/go-opcua/id"
+	"github.com/otfabric/go-opcua/pubsub"
 	"github.com/otfabric/go-opcua/server"
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
@@ -27,6 +28,7 @@ func TestServerLostAnywhere(t *testing.T) {
 	s, root, _, _ := startFileServer(t)
 	demo, demoURL := startDemo(t)
 	nodes := startServer(t, server.EnableNodeManagement(), server.WithRoleManagement(server.RoleManagement{}), server.WithPubSub(nil))
+	creds := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleSecurityAdmin, ua.RoleConfigureAdmin), server.WithKeyCredentials(server.KeyCredential{Name: "broker", KeyCredential: pubsub.KeyCredential{ResourceURI: "urn:broker", ProfileURI: "http://opcfoundation.org/UA-Profile/Security/UserToken/Server/UserNamePassword", EndpointURLs: []string{"mqtts://broker:8883"}, CredentialID: "plc7", Secret: "test"}}))
 	local := filepath.Join(t.TempDir(), "local")
 	if err := os.WriteFile(local, []byte("recipe"), 0o600); err != nil {
 		t.Fatal(err)
@@ -46,11 +48,12 @@ func TestServerLostAnywhere(t *testing.T) {
 		{nodes.url, []string{"roles", "list"}},
 		{nodes.url, []string{"roles", "show", "Operator"}},
 		{nodes.url, []string{"roles", "add", "Night", "--yes"}},
-		{nodes.url, []string{"gds", "keycredential", "list"}},
+		{creds.url, []string{"gds", "keycredential", "list"}},
 		{nodes.url, []string{"gds", "keycredential", "delete", "broker", "--yes"}},
 		{nodes.url, []string{"nodes", "add", "--parent", "i=85", "--name", "1:X", "--yes"}},
 		{nodes.url, []string{"nodes", "delete", "ns=1;s=nothing", "--yes"}},
 		{nodes.url, []string{"nodes", "add-ref", nodes.node("Int32"), nodes.node("Double"), "--ref", "Organizes", "--yes"}},
+		{nodes.url, []string{"nodes", "delete-ref", nodes.node("Int32"), "s=x", "--ref", "Organizes", "--target-server", "urn:x", "--target-namespace", "urn:x", "--yes"}},
 		{nodes.url, []string{"monitor", "watch", "-n", nodes.node("Int32"), "--count", "1"}},
 		{nodes.url, []string{"monitor", "server", "--count", "1"}},
 		{nodes.url, []string{"get", "log", "-n", "i=85"}},

@@ -132,6 +132,7 @@ func TestE2E_DiscoverWatchEndpoints(t *testing.T) {
 	}
 	wantContains(t, errOut, "getting endpoints")
 	wantContains(t, mustRun(t, "discover", "watch-endpoints", "-e", a.url, "--count", "1"), "initial", "opc.tcp", "None")
+	wantContains(t, mustRun(t, "discover", "watch-endpoints", "-e", a.url, "--duration", "300ms"), "initial")
 }
 
 type fakeBrowser struct{ servers []*ua.ServerOnNetwork }
