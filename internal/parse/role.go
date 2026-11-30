@@ -3,6 +3,8 @@
 package parse
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -79,4 +81,86 @@ func RoleEndpoint(s string) (*ua.EndpointType, error) {
 		ep.TransportProfileURI = f[3]
 	}
 	return ep, nil
+}
+
+// rolePermission is an element of RolePermissions, as get permissions --format
+// json prints it, or as the UA JSON encoding of a RolePermissionType.
+type rolePermission struct {
+	Role        string          `json:"role"`
+	RoleID      string          `json:"roleId"`
+	Permissions json.RawMessage `json:"permissions"`
+}
+
+// RolePermissions parses the value of the RolePermissions Attribute (Part 3
+// §5.2.9): a JSON array of {"roleId": NodeId, "permissions": [names]}, with
+// "role", the name of a well-known role, instead of roleId, and the bits of
+// the PermissionType as a number instead of names.
+func RolePermissions(s string) ([]*ua.ExtensionObject, error) {
+	var list []rolePermission
+	dec := json.NewDecoder(strings.NewReader(s))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&list)
+	if err == nil && (list == nil || dec.More()) {
+		err = errors.New("not one array")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("want a JSON array of {\"role\": ..., \"permissions\": [...]}: %w", err)
+	}
+	out := []*ua.ExtensionObject{}
+	for i, r := range list {
+		role, err := r.role()
+		if err != nil {
+			return nil, fmt.Errorf("element %d: %w", i, err)
+		}
+		bits, err := permissionBits(r.Permissions)
+		if err != nil {
+			return nil, fmt.Errorf("element %d: %w", i, err)
+		}
+		out = append(out, ua.NewExtensionObject(&ua.RolePermissionType{RoleID: role, Permissions: bits}))
+	}
+	return out, nil
+}
+
+func (r rolePermission) role() (*ua.NodeID, error) {
+	if r.RoleID != "" {
+		n, err := ua.ParseNodeID(r.RoleID)
+		if err != nil {
+			return nil, fmt.Errorf("roleId %q: %w", r.RoleID, err)
+		}
+		return n, nil
+	}
+	if n, ok := ua.StandardNodeID("WellKnownRole_" + r.Role); ok {
+		return n, nil
+	}
+	return nil, fmt.Errorf("%q is not a well-known role: give the roleId", r.Role)
+}
+
+// permissionBits parses the permissions of a role: names, or a number.
+func permissionBits(raw json.RawMessage) (ua.PermissionType, error) {
+	var bits uint32
+	if json.Unmarshal(raw, &bits) == nil && string(raw) != "null" {
+		return ua.PermissionType(bits), nil
+	}
+	var names []string
+	if err := json.Unmarshal(raw, &names); err != nil || names == nil {
+		return 0, errors.New("permissions: want an array of names, or a number")
+	}
+	var p ua.PermissionType
+	for _, name := range names {
+		bit, ok := permissionBit(name)
+		if !ok {
+			return 0, fmt.Errorf("permissions: unknown permission %q", name)
+		}
+		p |= bit
+	}
+	return p, nil
+}
+
+func permissionBit(name string) (ua.PermissionType, bool) {
+	for bit := ua.PermissionTypeBrowse; bit <= ua.PermissionTypeAddNode; bit <<= 1 {
+		if strings.EqualFold(strings.TrimPrefix(bit.String(), "PermissionType"), name) {
+			return bit, true
+		}
+	}
+	return 0, false
 }

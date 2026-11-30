@@ -3,6 +3,7 @@
 package parse
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/otfabric/go-opcua/ua"
@@ -47,6 +48,45 @@ func TestRoleEndpoint(t *testing.T) {
 	for _, s := range []string{"", ",Sign", "a,b", "a,Sign,b,c,d"} {
 		if _, err := RoleEndpoint(s); err == nil {
 			t.Errorf("%q was accepted", s)
+		}
+	}
+}
+
+func TestRolePermissions(t *testing.T) {
+	got, err := RolePermissions(`[
+		{"role":"Operator","roleId":"i=15680","permissions":["Browse","read"]},
+		{"role":"Observer","permissions":[]},
+		{"RoleId":"ns=2;s=Mine","Permissions":33}]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []ua.RolePermissionType{
+		{RoleID: ua.NewNumericNodeID(0, 15680), Permissions: ua.PermissionTypeBrowse | ua.PermissionTypeRead},
+		{RoleID: ua.NewNumericNodeID(0, 15668)},
+		{RoleID: ua.NewStringNodeID(2, "Mine"), Permissions: ua.PermissionTypeBrowse | ua.PermissionTypeRead},
+	} {
+		p := got[i].Value.(*ua.RolePermissionType)
+		if !p.RoleID.Equal(want.RoleID) || p.Permissions != want.Permissions {
+			t.Errorf("%d: %v %v, want %v %v", i, p.RoleID, p.Permissions, want.RoleID, want.Permissions)
+		}
+	}
+	if got, err := RolePermissions("[]"); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("[]: %v, %v", got, err)
+	}
+	for in, want := range map[string]string{
+		"":                                      "JSON array",
+		"null":                                  "not one array",
+		"[] 1":                                  "not one array",
+		`[{"role":"Operator","permission":[]}]`: "unknown field",
+		`[{"role":"Operator"}]`:                 "element 0: permissions: want",
+		`[{"role":"Operator","permissions":null}]`:          "permissions: want",
+		`[{"role":"Operator","permissions":["Fly"]}]`:       `unknown permission "Fly"`,
+		`[{"role":"Nobody","permissions":[]}]`:              "not a well-known role",
+		`[{"roleId":"ns=x;i=1","permissions":[]}]`:          `roleId "ns=x;i=1"`,
+		`[{"role":"Operator","permissions":"Browse|Read"}]`: "array of names",
+	} {
+		if _, err := RolePermissions(in); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", in, err, want)
 		}
 	}
 }

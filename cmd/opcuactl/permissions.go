@@ -50,10 +50,8 @@ func (r *roleNames) name(ctx context.Context, n *ua.NodeID) string {
 	if n == nil || n.Namespace() == 0 && n.IntID() == 0 {
 		return ""
 	}
-	if n.Namespace() == 0 {
-		if name, ok := strings.CutPrefix(id.Name(n.IntID()), "WellKnownRole_"); ok {
-			return name
-		}
+	if name := wellKnownRole(n); name != "" {
+		return name
 	}
 	key := n.String()
 	if name, ok := r.names[key]; ok {
@@ -65,6 +63,26 @@ func (r *roleNames) name(ctx context.Context, n *ua.NodeID) string {
 	}
 	r.names[key] = name
 	return name
+}
+
+// wellKnownRole is the name of a well-known role (Part 3 §4.9.2), empty for
+// another one.
+func wellKnownRole(n *ua.NodeID) string {
+	if n.Namespace() == 0 {
+		if name, ok := strings.CutPrefix(id.Name(n.IntID()), "WellKnownRole_"); ok {
+			return name
+		}
+	}
+	return ""
+}
+
+// roleOf returns the RolePermissionType of an ExtensionObject.
+func roleOf(eo *ua.ExtensionObject) (*ua.RolePermissionType, bool) {
+	if eo == nil {
+		return nil, false
+	}
+	p, ok := eo.Value.(*ua.RolePermissionType)
+	return p, ok && p.RoleID != nil
 }
 
 // permissions returns the role permissions of a value, nil when it holds
@@ -79,10 +97,7 @@ func (r *roleNames) permissions(ctx context.Context, v *ua.Variant) []model.Role
 	}
 	out := []model.RolePermission{}
 	for _, eo := range list {
-		if eo == nil {
-			continue
-		}
-		if p, ok := eo.Value.(*ua.RolePermissionType); ok && p.RoleID != nil {
+		if p, ok := roleOf(eo); ok {
 			out = append(out, model.RolePermission{Role: r.name(ctx, p.RoleID), RoleID: p.RoleID.String(), Permissions: permissionNames(p.Permissions)})
 		}
 	}
