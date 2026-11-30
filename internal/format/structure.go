@@ -87,10 +87,7 @@ func (s *Structure) MarshalJSON() ([]byte, error) {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		name, err := json.Marshal(n)
-		if err != nil {
-			return nil, err
-		}
+		name, _ := json.Marshal(n) // a string
 		v, err := json.Marshal(s.Values[i])
 		if err != nil {
 			return nil, err

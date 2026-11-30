@@ -236,13 +236,7 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 	if err := connect(connectCtx); err != nil {
 		// Release what a failed attempt holds, the reverse listener in particular.
 		_ = c.Close(context.WithoutCancel(ctx))
-		if u := cfg.untrusted(err); u != nil {
-			err = u
-		} else if d := endpointsDiffer(err); d != nil {
-			err = d
-		} else if h := certificateHint(err); h != nil {
-			err = h
-		}
+		err = cfg.explain(err)
 		if cfg.Reverse() {
 			return nil, fmt.Errorf("waiting for reverse connection on %s: %w", cfg.ReverseListen, err)
 		}
@@ -250,6 +244,29 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 	}
 
 	return c, nil
+}
+
+// explain returns the error of a connection attempt with what can be done
+// about it.
+func (cfg *Config) explain(err error) error {
+	for _, e := range []error{cfg.untrusted(err), endpointsDiffer(err), certificateHint(err)} {
+		if e != nil {
+			return e
+		}
+	}
+	return err
+}
+
+// explainSelection returns the error of the selection of an endpoint with
+// secMode with what can be done about it.
+func (cfg *Config) explainSelection(err error, secMode ua.MessageSecurityMode) error {
+	if h := certificateHint(err); h != nil {
+		return h
+	}
+	if secMode == ua.MessageSecurityModeSignAndEncrypt && ua.TransportProfileScheme(cfg.Transport()) == "opc.https" {
+		return fmt.Errorf("%w (TLS encrypts opc.https, whose endpoints have the security mode None or Sign, Part 6 §7.4.1)", err)
+	}
+	return err
 }
 
 func (cfg *Config) buildOptions(ctx context.Context) ([]opcua.Option, error) {
@@ -440,12 +457,7 @@ func (cfg *Config) securityOptions(ctx context.Context, authType ua.UserTokenTyp
 
 		ep, err := cfg.SelectEndpoint(endpoints, secPolicy, secMode)
 		if err != nil {
-			if h := certificateHint(err); h != nil {
-				err = h
-			} else if secMode == ua.MessageSecurityModeSignAndEncrypt && ua.TransportProfileScheme(cfg.Transport()) == "opc.https" {
-				err = fmt.Errorf("%w (TLS encrypts opc.https, whose endpoints have the security mode None or Sign, Part 6 §7.4.1)", err)
-			}
-			return nil, fmt.Errorf("selecting endpoint: %w", err)
+			return nil, fmt.Errorf("selecting endpoint: %w", cfg.explainSelection(err, secMode))
 		}
 		if len(ep.ServerCertificate) > 0 {
 			cfg.remoteCert = LeafCertificate(ep.ServerCertificate)

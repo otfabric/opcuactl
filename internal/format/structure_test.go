@@ -5,6 +5,7 @@ package format
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/otfabric/go-opcua/ua"
@@ -78,5 +79,16 @@ func TestStructureNotEncodable(t *testing.T) {
 	}
 	if got := s.String(); got != "T" {
 		t.Errorf("String = %q", got)
+	}
+}
+
+// badYAML has no YAML encoding.
+type badYAML struct{}
+
+func (badYAML) MarshalYAML() (any, error) { return nil, errors.New("no encoding") }
+
+func TestStructureMarshalYAML(t *testing.T) {
+	if _, err := (&Structure{Names: []string{"A"}, Values: []any{badYAML{}}}).MarshalYAML(); err == nil {
+		t.Error("a value without an encoding was encoded")
 	}
 }

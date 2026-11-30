@@ -3,11 +3,17 @@
 package conn
 
 import (
+	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,6 +175,67 @@ func TestCertificateHint(t *testing.T) {
 		if h == nil || !strings.Contains(h.Error(), c.want) || !errors.Is(h, c.err) {
 			t.Errorf("%v: hint %v, want %q", c.err, h, c.want)
 		}
+	}
+}
+
+func TestExplain(t *testing.T) {
+	t.Parallel()
+	untrusted := fmt.Errorf("%w: %w", uaerrors.ErrInvalidCertificate, ua.StatusBadCertificateUntrusted)
+	listed := &Config{TrustListDir: "pki"}
+	for _, c := range []struct {
+		cfg  *Config
+		err  error
+		want string
+	}{
+		{&Config{}, untrusted, "trust"},
+		{listed, untrusted, "--trusted-cert"},
+		{listed, fmt.Errorf("server endpoints of CreateSession: %w", ua.StatusBadSecurityChecksFailed), "CreateSession"},
+		{listed, errors.New("refused"), "refused"},
+	} {
+		if err := c.cfg.explain(c.err); !strings.Contains(err.Error(), c.want) || !errors.Is(err, c.err) {
+			t.Errorf("%v: %v, want %q", c.err, err, c.want)
+		}
+	}
+	if err := (&Config{remoteCert: []byte{1}}).explain(untrusted); !strings.Contains(err.Error(), "SHA-1 thumbprint "+Thumbprint([]byte{1})) {
+		t.Errorf("no thumbprint: %v", err)
+	}
+	https, tcp := &Config{Endpoint: "opc.https://h"}, &Config{Endpoint: "opc.tcp://h"}
+	none := errors.New("no endpoint")
+	for _, c := range []struct {
+		cfg  *Config
+		err  error
+		mode ua.MessageSecurityMode
+		want string
+	}{
+		{https, none, ua.MessageSecurityModeSignAndEncrypt, "TLS encrypts opc.https"},
+		{https, none, ua.MessageSecurityModeSign, "no endpoint"},
+		{tcp, none, ua.MessageSecurityModeSignAndEncrypt, "no endpoint"},
+		{tcp, uaerrors.ErrObsoleteSecurityPolicy, ua.MessageSecurityModeSign, "--allow-obsolete-policy"},
+	} {
+		if err := c.cfg.explainSelection(c.err, c.mode); !strings.Contains(err.Error(), c.want) || !errors.Is(err, c.err) {
+			t.Errorf("%v: %v, want %q", c.err, err, c.want)
+		}
+	}
+}
+
+func TestTrustListCRL(t *testing.T) {
+	t.Parallel()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuer := &x509.Certificate{Subject: pkix.Name{CommonName: "CA"}, SubjectKeyId: []byte{1}, KeyUsage: x509.KeyUsageCRLSign}
+	crl, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{Number: big.NewInt(1), NextUpdate: time.Now().Add(time.Hour)}, issuer, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "ca.crl")
+	if err := os.WriteFile(file, crl, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tl, err := (&Config{CRLFiles: []string{file}}).TrustList()
+	if err != nil || len(tl.TrustedCrls) != 1 || !bytes.Equal(tl.TrustedCrls[0], crl) {
+		t.Errorf("TrustList = %+v, %v", tl, err)
 	}
 }
 
