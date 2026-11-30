@@ -37,15 +37,19 @@ fx cm works with the ConnectionManager of a server (§6.7): it lists,
 processes and edits its ConnectionConfigurationSets and reads and writes
 them as the file of Annex F.
 
+fx vars works with the configuration Variables a FunctionalEntity stores and
+applies again after a power cycle (§6.4.6).
+
 Examples:
   opcuactl fx inspect -e opc.tcp://localhost:4840
   opcuactl fx inspect -e opc.tcp://localhost:4840 --format json
   opcuactl fx inspect -e opc.tcp://localhost:4840 --check
   opcuactl fx connect -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" --request connect.yaml
   opcuactl fx close -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" "ns=2;i=5001" --remove
-  opcuactl fx cm list -e opc.tcp://localhost:4856`,
+  opcuactl fx cm list -e opc.tcp://localhost:4856
+  opcuactl fx vars list -e opc.tcp://localhost:4840 "ns=2;i=1200"`,
 	}
-	cmd.AddCommand(newFxInspectCmd(), newFxConnectCmd(), newFxCloseCmd(), newFxCMCmd())
+	cmd.AddCommand(newFxInspectCmd(), newFxConnectCmd(), newFxCloseCmd(), newFxCMCmd(), newFxVarsCmd())
 	return cmd
 }
 
