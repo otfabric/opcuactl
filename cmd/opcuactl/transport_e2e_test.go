@@ -49,6 +49,14 @@ func startTLSServer(t *testing.T, opts ...server.Option) *tlsServer {
 	}
 }
 
+// TLS encrypts opc.https: its endpoints have the mode Sign.
+func TestE2E_HTTPSSignAndEncrypt(t *testing.T) {
+	s, cli := startTLSServer(t), newIdentity(t, "rsa", clientURI)
+	refused(t, exitTransport, []string{"get", "value", "-n", "i=2258", "-e", s.https, "--tls-ca", s.cert.certFile,
+		"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
+		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", s.cert.certFile}, "None or Sign, Part 6 §7.4.1")
+}
+
 // TestE2E_HTTPSAndWebSocket runs commands over opc.wss and opc.https.
 func TestE2E_HTTPSAndWebSocket(t *testing.T) {
 	s := startTLSServer(t)

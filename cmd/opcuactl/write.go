@@ -131,7 +131,7 @@ Examples:
 						}
 					}
 					if dv, rErr := c.ReadValue(opCtx, nodeID); rErr == nil && dv.Value != nil {
-						result.CurrentValue = dv.Value.Value()
+						result.CurrentValue = format.Value(dv.Value.Value())
 					}
 				}
 

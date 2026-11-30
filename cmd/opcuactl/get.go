@@ -156,7 +156,7 @@ func outputValues(w *format.Writer, nodeIDs []*ua.NodeID, dvs []*ua.DataValue, t
 			StatusCode: dv.Status.Uint32(),
 		}
 		if dv.Value != nil {
-			nv.Value = dv.Value.Value()
+			nv.Value = format.Value(dv.Value.Value())
 			nv.Type = dv.Value.Type().String()
 		}
 		if timestamps {
@@ -278,7 +278,7 @@ Examples:
 					info.TypeDefinition = ua.TypeDefinitionDisplayName(summary.TypeDefinition)
 				}
 				if summary.Value != nil && summary.Value.Value != nil {
-					info.Value = summary.Value.Value.Value()
+					info.Value = format.Value(summary.Value.Value.Value())
 					info.ValueStatus = summary.Value.Status.Symbol()
 				}
 
@@ -486,7 +486,7 @@ func formatAttrValue(v interface{}) interface{} {
 		}
 		return t.NodeID.String()
 	default:
-		return v
+		return format.Value(v)
 	}
 }
 

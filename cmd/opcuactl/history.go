@@ -295,7 +295,7 @@ func toHistoryValue(nodeID string, dv *ua.DataValue) model.HistoryValue {
 		ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 	}
 	if dv.Value != nil {
-		hv.Value = dv.Value.Value()
+		hv.Value = format.Value(dv.Value.Value())
 		hv.Type = dv.Value.Type().String()
 	}
 	return hv

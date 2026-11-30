@@ -814,7 +814,7 @@ func jsonSafeValue(v interface{}) interface{} {
 	case time.Time:
 		return model.FormatTimestamp(x)
 	}
-	return v
+	return format.Value(v)
 }
 
 // receivedModel describes how msg arrived; nil for a decoded file.

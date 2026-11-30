@@ -356,7 +356,7 @@ func valuePrinter(handleMap map[uint32]string, count int, useJSON bool) func(*op
 			}
 
 			if item.Value.Value != nil {
-				mv.Value = item.Value.Value.Value()
+				mv.Value = format.Value(item.Value.Value.Value())
 				mv.Type = item.Value.Value.Type().String()
 			}
 
@@ -411,7 +411,7 @@ func eventPrinter(node string, fields []string, count int, useJSON bool) func(*o
 					name = fields[i]
 				}
 				if field != nil {
-					me.Fields[name] = field.Value()
+					me.Fields[name] = format.Value(field.Value())
 				}
 			}
 

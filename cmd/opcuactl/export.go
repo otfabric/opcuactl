@@ -405,7 +405,7 @@ func exportSnapshotValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.No
 			ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 		}
 		if dv.Value != nil {
-			ev.Value = dv.Value.Value()
+			ev.Value = format.Value(dv.Value.Value())
 			ev.Type = dv.Value.Type().String()
 		}
 		results = append(results, ev)
@@ -518,7 +518,7 @@ func exportHistoryValues(ctx context.Context, c *opcua.Client, nodeIDs []*ua.Nod
 				ServerTimestamp: model.FormatTimestamp(dv.ServerTimestamp),
 			}
 			if dv.Value != nil {
-				ev.Value = dv.Value.Value()
+				ev.Value = format.Value(dv.Value.Value())
 				ev.Type = dv.Value.Type().String()
 			}
 			results = append(results, ev)

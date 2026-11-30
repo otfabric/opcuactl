@@ -25,6 +25,7 @@ import (
 	"github.com/otfabric/opcuactl/internal/format"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/otfabric/opcuactl/internal/parse"
+	"github.com/otfabric/opcuactl/internal/pki"
 	"github.com/spf13/cobra"
 )
 
@@ -1007,11 +1008,11 @@ Examples:
 // into dir in the PKI layout when dir is set.
 func trustListEntries(tl *ua.TrustListDataType, dir string) ([]model.GDSCertificate, error) {
 	entries := []model.GDSCertificate{}
-	for i, l := range trustListLists(tl) {
+	for i, l := range pki.Lists(tl) {
 		for _, der := range *l {
-			e := describe(pkiDirs[i].list, der)
+			e := describe(pki.Dirs[i].List, der)
 			if dir != "" {
-				if err := writeEntry(filepath.Join(dir, pkiDirs[i].dir), &e, der); err != nil {
+				if err := writeEntry(filepath.Join(dir, pki.Dirs[i].Dir), &e, der); err != nil {
 					return nil, err
 				}
 			}

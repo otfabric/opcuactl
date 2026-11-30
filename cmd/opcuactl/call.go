@@ -238,7 +238,7 @@ Examples:
 			var outArgs []interface{}
 			for _, v := range result.OutputArguments {
 				if v != nil {
-					outArgs = append(outArgs, v.Value())
+					outArgs = append(outArgs, format.Value(v.Value()))
 				}
 			}
 

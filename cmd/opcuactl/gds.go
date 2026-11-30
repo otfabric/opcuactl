@@ -27,6 +27,7 @@ import (
 	"github.com/otfabric/opcuactl/internal/format"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/otfabric/opcuactl/internal/parse"
+	"github.com/otfabric/opcuactl/internal/pki"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -217,57 +218,9 @@ func groupSuffix(group *ua.NodeID) string {
 
 // --- files ---
 
-// readCertsAndCRLs reads the certificates and CRLs of a PEM file (any number
-// of CERTIFICATE and X509 CRL blocks) or of a DER file (a certificate, a
-// chain of certificates or a CRL).
-func readCertsAndCRLs(file string) (certs, crls [][]byte, err error) {
-	b, err := os.ReadFile(file)
-	if err != nil {
-		return nil, nil, err
-	}
-	rest := b
-	found := false
-	for {
-		var block *pem.Block
-		block, rest = pem.Decode(rest)
-		if block == nil {
-			break
-		}
-		found = true
-		switch block.Type {
-		case "CERTIFICATE":
-			if _, err := uapolicy.ParseCertificate(block.Bytes); err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", file, err)
-			}
-			certs = append(certs, block.Bytes)
-		case "X509 CRL":
-			if _, err := x509.ParseRevocationList(block.Bytes); err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", file, err)
-			}
-			crls = append(crls, block.Bytes)
-		}
-	}
-	if found {
-		if len(certs)+len(crls) == 0 {
-			return nil, nil, fmt.Errorf("%s: not a certificate or CRL (no CERTIFICATE or X509 CRL PEM block)", file)
-		}
-		return certs, crls, nil
-	}
-	if cs, err := uapolicy.ParseCertificates(b); err == nil && len(cs) > 0 {
-		for _, c := range cs {
-			certs = append(certs, c.Raw)
-		}
-		return certs, nil, nil
-	}
-	if _, err := x509.ParseRevocationList(b); err == nil {
-		return nil, [][]byte{b}, nil
-	}
-	return nil, nil, fmt.Errorf("%s: not a certificate or CRL (PEM or DER)", file)
-}
-
-// readCerts is readCertsAndCRLs for files that must hold certificates.
+// readCerts is pki.ReadFile for files that must hold certificates.
 func readCerts(file string) ([][]byte, error) {
-	certs, crls, err := readCertsAndCRLs(file)
+	certs, crls, err := pki.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -275,26 +228,6 @@ func readCerts(file string) ([][]byte, error) {
 		return nil, fmt.Errorf("%s: not a certificate", file)
 	}
 	return certs, nil
-}
-
-// The directories of a trust list in the PKI layout of OPC UA applications
-// (UA-.NETStandard, open62541): trusted/certs, trusted/crl, issuer/certs,
-// issuer/crl.
-var pkiDirs = []struct {
-	list string
-	dir  string
-	mask ua.TrustListMasks
-}{
-	{"trusted", filepath.Join("trusted", "certs"), ua.TrustListMasksTrustedCertificates},
-	{"trusted-crl", filepath.Join("trusted", "crl"), ua.TrustListMasksTrustedCrls},
-	{"issuer", filepath.Join("issuer", "certs"), ua.TrustListMasksIssuerCertificates},
-	{"issuer-crl", filepath.Join("issuer", "crl"), ua.TrustListMasksIssuerCrls},
-}
-
-// trustListLists returns the four lists of a trust list in the order of
-// pkiDirs.
-func trustListLists(tl *ua.TrustListDataType) [4]*[][]byte {
-	return [4]*[][]byte{&tl.TrustedCertificates, &tl.TrustedCrls, &tl.IssuerCertificates, &tl.IssuerCrls}
 }
 
 // describe returns the summary of a certificate or CRL of a list.
@@ -537,11 +470,11 @@ Examples:
 					return gdsFailed("reading the trust list", err)
 				}
 				var entries []model.GDSCertificate
-				for i, l := range trustListLists(tl) {
+				for i, l := range pki.Lists(tl) {
 					for _, der := range *l {
-						e := describe(pkiDirs[i].list, der)
+						e := describe(pki.Dirs[i].List, der)
 						if out != "" {
-							if err := writeEntry(filepath.Join(out, pkiDirs[i].dir), &e, der); err != nil {
+							if err := writeEntry(filepath.Join(out, pki.Dirs[i].Dir), &e, der); err != nil {
 								return exitCode(exitUsage, err)
 							}
 						}
@@ -591,7 +524,7 @@ Examples:
 			var certs, crls [][]byte
 			write := issuer
 			for _, f := range args {
-				cs, ls, err := readCertsAndCRLs(f)
+				cs, ls, err := pki.ReadFile(f)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
@@ -764,44 +697,6 @@ Examples:
 	return cmd
 }
 
-// readPKIDir reads a directory in the layout of pkiDirs into tl and returns
-// the lists it found.
-func readPKIDir(dir string, tl *ua.TrustListDataType) (ua.TrustListMasks, error) {
-	var found ua.TrustListMasks
-	lists := trustListLists(tl)
-	for i, d := range pkiDirs {
-		files, err := os.ReadDir(filepath.Join(dir, d.dir))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, err
-		}
-		found |= d.mask
-		for _, f := range files {
-			if f.IsDir() || strings.HasPrefix(f.Name(), ".") {
-				continue
-			}
-			certs, crls, err := readCertsAndCRLs(filepath.Join(dir, d.dir, f.Name()))
-			if err != nil {
-				return 0, err
-			}
-			switch crl := strings.HasSuffix(d.list, "-crl"); {
-			case crl && len(certs) > 0:
-				return 0, fmt.Errorf("%s: a certificate in %s", filepath.Join(dir, d.dir, f.Name()), d.dir)
-			case !crl && len(crls) > 0:
-				return 0, fmt.Errorf("%s: a CRL in %s", filepath.Join(dir, d.dir, f.Name()), d.dir)
-			}
-			*lists[i] = append(*lists[i], certs...)
-			*lists[i] = append(*lists[i], crls...)
-		}
-	}
-	if found == 0 {
-		return 0, fmt.Errorf("%s: no trusted/certs, trusted/crl, issuer/certs or issuer/crl directory", dir)
-	}
-	return found, nil
-}
-
 func newGDSTrustListSetCmd() *cobra.Command {
 	var (
 		issuers []string
@@ -845,14 +740,14 @@ Examples:
 			var given ua.TrustListMasks
 			for _, a := range args {
 				if st, err := os.Stat(a); err == nil && st.IsDir() {
-					found, err := readPKIDir(a, tl)
+					found, err := pki.ReadDir(a, tl)
 					if err != nil {
 						return exitCode(exitUsage, err)
 					}
 					given |= found
 					continue
 				}
-				certs, crls, err := readCertsAndCRLs(a)
+				certs, crls, err := pki.ReadFile(a)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
@@ -860,20 +755,20 @@ Examples:
 				tl.TrustedCrls = append(tl.TrustedCrls, crls...)
 			}
 			for _, f := range issuers {
-				certs, crls, err := readCertsAndCRLs(f)
+				certs, crls, err := pki.ReadFile(f)
 				if err != nil {
 					return exitCode(exitUsage, err)
 				}
 				tl.IssuerCertificates = append(tl.IssuerCertificates, certs...)
 				tl.IssuerCrls = append(tl.IssuerCrls, crls...)
 			}
-			for i, l := range trustListLists(tl) {
+			for i, l := range pki.Lists(tl) {
 				if len(*l) > 0 {
-					given |= pkiDirs[i].mask
+					given |= pki.Dirs[i].Mask
 				}
-				if lists&pkiDirs[i].mask == 0 {
+				if lists&pki.Dirs[i].Mask == 0 {
 					if len(*l) > 0 {
-						return exitCodef(exitUsage, "%s entries given, but --masks does not replace that list", pkiDirs[i].list)
+						return exitCodef(exitUsage, "%s entries given, but --masks does not replace that list", pki.Dirs[i].List)
 					}
 					*l = nil
 				}

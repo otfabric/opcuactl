@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -42,7 +43,41 @@ type Config struct {
 	// (--insecure-no-security). Discovery and TLS transports do not need it.
 	InsecureNoSecurity bool
 	InsecureSkipVerify bool
-	Timeout            time.Duration
+	// AllowObsoletePolicies are the obsolete security policies the client may
+	// use (--allow-obsolete-policy); it refuses the others.
+	AllowObsoletePolicies []string
+	// TrustListDir (trusted/certs, trusted/crl, issuer/certs, issuer/crl),
+	// IssuerCertFiles and CRLFiles make a trust list with revocation lists,
+	// which the client then requires of every CA unless
+	// SuppressRevocationUnknown (of the CA of the server certificate) and
+	// SuppressIssuerRevocationUnknown (of the CAs above it) excuse one.
+	TrustListDir                    string
+	IssuerCertFiles                 []string
+	CRLFiles                        []string
+	SuppressRevocationUnknown       bool
+	SuppressIssuerRevocationUnknown bool
+	// OnUntrusted is what to do with a server certificate that is valid but
+	// not trusted: OnUntrustedReject (""), OnUntrustedAsk (AskUntrusted
+	// decides) or OnUntrustedAccept.
+	OnUntrusted  string
+	AskUntrusted func(chain []*x509.Certificate) bool
+	// CreateCert creates CertFile and KeyFile when neither exists, as
+	// opcua.WithDefaultCertificate does. CertIssuerFiles are the CA
+	// certificates sent after the client certificate.
+	CreateCert      bool
+	CertIssuerFiles []string
+
+	// Session settings: the locales, in order of preference, the requested
+	// session timeout (0: the library default), how long the session goes
+	// without a request before a keep-alive (nil: the library default, 0:
+	// none), and whether structures without a Go type are decoded by the
+	// DataTypeDefinition of the server.
+	Locales          []string
+	SessionTimeout   time.Duration
+	SessionKeepAlive *time.Duration
+	DecodeTypes      bool
+
+	Timeout time.Duration
 
 	// ReverseListen makes the client wait on this address ("host:port" or
 	// opc.tcp URL) for the server to connect (OPC UA reverse connect).
@@ -168,12 +203,18 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 		return nil, err
 	}
 
+	if err := cfg.createCert(); err != nil {
+		return nil, err
+	}
 	opts, err := cfg.buildOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	c, err := opcua.NewClient(cfg.Endpoint, append(opts, extra...)...)
+	if h := certificateHint(err); h != nil {
+		return nil, h
+	}
 	if errors.Is(err, uaerrors.ErrInsecureNotAllowed) {
 		return nil, fmt.Errorf("%w: set --security-policy (auto, or a policy) with --trusted-cert, or accept this with --insecure-no-security", err)
 	}
@@ -199,6 +240,8 @@ func (cfg *Config) newClient(ctx context.Context, session bool, extra ...opcua.O
 			err = u
 		} else if d := endpointsDiffer(err); d != nil {
 			err = d
+		} else if h := certificateHint(err); h != nil {
+			err = h
 		}
 		if cfg.Reverse() {
 			return nil, fmt.Errorf("waiting for reverse connection on %s: %w", cfg.ReverseListen, err)
@@ -241,17 +284,15 @@ func (cfg *Config) buildOptions(ctx context.Context) ([]opcua.Option, error) {
 		}
 	}
 
-	if len(cfg.TrustedCertFiles) > 0 {
-		trusted, err := loadTrustedCertificates(cfg.TrustedCertFiles)
-		if err != nil {
-			return nil, err
-		}
-		opts = append(opts, opcua.TrustedCertificates(trusted...))
+	trustOpts, err := cfg.trustOptions()
+	if err != nil {
+		return nil, err
 	}
-
-	if cfg.InsecureSkipVerify {
-		opts = append(opts, opcua.InsecureSkipVerify())
+	opts = append(opts, trustOpts...)
+	if len(cfg.AllowObsoletePolicies) > 0 {
+		opts = append(opts, opcua.AllowObsoleteSecurityPolicies(cfg.AllowObsoletePolicies...))
 	}
+	opts = append(opts, cfg.sessionOptions()...)
 
 	if cfg.ECCSignLegacyKeyLength {
 		opts = append(opts, opcua.ECCSignLegacyKeyLength())
@@ -260,6 +301,24 @@ func (cfg *Config) buildOptions(ctx context.Context) ([]opcua.Option, error) {
 	opts = append(opts, cfg.DiscoveryOptions()...)
 
 	return opts, nil
+}
+
+// sessionOptions returns the options of the session.
+func (cfg *Config) sessionOptions() []opcua.Option {
+	var opts []opcua.Option
+	if len(cfg.Locales) > 0 {
+		opts = append(opts, opcua.Locales(cfg.Locales...))
+	}
+	if cfg.SessionTimeout > 0 {
+		opts = append(opts, opcua.SessionTimeout(cfg.SessionTimeout))
+	}
+	if cfg.SessionKeepAlive != nil {
+		opts = append(opts, opcua.SessionKeepAlive(*cfg.SessionKeepAlive))
+	}
+	if cfg.DecodeTypes {
+		opts = append(opts, opcua.DynamicTypeDecoding(true))
+	}
+	return opts
 }
 
 func (cfg *Config) authOptions() (ua.UserTokenType, []opcua.Option, error) {
@@ -292,6 +351,9 @@ func (cfg *Config) authOptions() (ua.UserTokenType, []opcua.Option, error) {
 		if err != nil {
 			return 0, nil, err
 		}
+		if cfg.TokenFile != "" {
+			return ua.UserTokenTypeIssuedToken, []opcua.Option{opcua.AuthIssuedTokenSource(cfg.tokenSource)}, nil
+		}
 		return ua.UserTokenTypeIssuedToken, []opcua.Option{opcua.AuthIssuedToken(token)}, nil
 
 	default:
@@ -312,6 +374,36 @@ func (cfg *Config) loadIssuedToken() ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("--token or --token-file is required for --auth issued")
 	}
+}
+
+// tokenSource reads --token-file for every activation of the session, so that
+// a long-running command takes the token another program renews there.
+func (cfg *Config) tokenSource(context.Context) ([]byte, time.Time, error) {
+	token, err := cfg.loadIssuedToken()
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	return token, jwtExpiry(token), nil
+}
+
+// jwtExpiry returns the expiration time (exp, RFC 7519 §4.1.4) of a JWT, the
+// zero time for other tokens.
+func jwtExpiry(token []byte) time.Time {
+	parts := strings.Split(string(token), ".")
+	if len(parts) != 3 {
+		return time.Time{}
+	}
+	b, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return time.Time{}
+	}
+	var claims struct {
+		Exp float64 `json:"exp"`
+	}
+	if json.Unmarshal(b, &claims) != nil || claims.Exp <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(int64(claims.Exp), 0)
 }
 
 func (cfg *Config) securityOptions(ctx context.Context, authType ua.UserTokenType) ([]opcua.Option, error) {
@@ -348,6 +440,11 @@ func (cfg *Config) securityOptions(ctx context.Context, authType ua.UserTokenTyp
 
 		ep, err := cfg.SelectEndpoint(endpoints, secPolicy, secMode)
 		if err != nil {
+			if h := certificateHint(err); h != nil {
+				err = h
+			} else if secMode == ua.MessageSecurityModeSignAndEncrypt && ua.TransportProfileScheme(cfg.Transport()) == "opc.https" {
+				err = fmt.Errorf("%w (TLS encrypts opc.https, whose endpoints have the security mode None or Sign, Part 6 §7.4.1)", err)
+			}
 			return nil, fmt.Errorf("selecting endpoint: %w", err)
 		}
 		if len(ep.ServerCertificate) > 0 {
@@ -418,9 +515,9 @@ func (e *UntrustedCertificateError) Unwrap() error { return e.err }
 func (cfg *Config) untrusted(err error) error {
 	var unknown x509.UnknownAuthorityError
 	switch {
-	case errors.Is(err, uaerrors.ErrInvalidCertificate) && len(cfg.TrustedCertFiles) == 0:
+	case errors.Is(err, uaerrors.ErrInvalidCertificate) && len(cfg.TrustedCertFiles) == 0 && !cfg.HasTrustList() && cfg.OnUntrusted != OnUntrustedAsk && cfg.OnUntrusted != OnUntrustedAccept:
 		return &UntrustedCertificateError{Thumbprint: Thumbprint(cfg.remoteCert), NoTrustList: true, err: err}
-	case errors.As(err, &unknown):
+	case errors.As(err, &unknown) && !cfg.HasTrustList():
 		return &UntrustedCertificateError{Thumbprint: Thumbprint(cfg.remoteCert), err: err}
 	}
 	return nil
@@ -482,12 +579,49 @@ func (cfg *Config) channelCertOptions() ([]opcua.Option, error) {
 	if cfg.CertFile == "" || cfg.KeyFile == "" {
 		return nil, fmt.Errorf("--cert and --key must be provided together")
 	}
+	issuers, err := cfg.certIssuers()
+	if err != nil {
+		return nil, err
+	}
 	// CertificateFile/PrivateKeyFile load on ApplyConfig; keep file options so
 	// ApplicationURI is derived from the cert the same way as go-opcua examples.
-	return []opcua.Option{
+	return append([]opcua.Option{
 		opcua.CertificateFile(cfg.CertFile),
 		opcua.PrivateKeyFile(cfg.KeyFile),
-	}, nil
+	}, issuers...), nil
+}
+
+// createCert creates CertFile and KeyFile when neither exists, and checks
+// them when they do (CreateCert). It comes before the options are built: they
+// depend on the type of the key. Nothing is sent.
+func (cfg *Config) createCert() error {
+	if !cfg.CreateCert {
+		return nil
+	}
+	_, err := opcua.NewClient("opc.tcp://localhost:4840", opcua.InsecureNoSecurity(),
+		opcua.ApplicationName("opcuactl"), opcua.WithDefaultCertificate(cfg.CertFile, cfg.KeyFile))
+	if err != nil {
+		return fmt.Errorf("--create-cert: %w", err)
+	}
+	return nil
+}
+
+// certIssuers returns the option for the CA certificates of --cert-issuer.
+func (cfg *Config) certIssuers() ([]opcua.Option, error) {
+	var ders [][]byte
+	for _, f := range cfg.CertIssuerFiles {
+		certs, err := loadCertificatesFile(f)
+		if err != nil {
+			return nil, fmt.Errorf("loading --cert-issuer %s: %w", f, err)
+		}
+		for _, c := range certs {
+			ders = append(ders, c.Raw)
+		}
+	}
+	if len(ders) == 0 {
+		return nil, nil
+	}
+	return []opcua.Option{opcua.IssuerCertificates(ders...)}, nil
 }
 
 // loadCertKey loads a certificate with its RSA, ECDSA (NIST or Brainpool),
