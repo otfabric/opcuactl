@@ -80,3 +80,34 @@ type HistoryCapability struct {
 	Name   string `json:"name"`
 	Value  any    `json:"value"`
 }
+
+// RolePermission is what a role may do with a node.
+type RolePermission struct {
+	Role        string   `json:"role"`
+	RoleID      string   `json:"roleId"`
+	Permissions []string `json:"permissions"`
+}
+
+// NodePermissions is who may do what with a node (Part 3 §5.2.9 to §5.2.11).
+// A status tells why the server did not give an attribute.
+type NodePermissions struct {
+	NodeID                    string           `json:"nodeId"`
+	RolePermissions           []RolePermission `json:"rolePermissions"`
+	RolePermissionsStatus     string           `json:"rolePermissionsStatus"`
+	UserRolePermissions       []RolePermission `json:"userRolePermissions"`
+	UserRolePermissionsStatus string           `json:"userRolePermissionsStatus"`
+	AccessRestrictions        []string         `json:"accessRestrictions"`
+	AccessRestrictionsStatus  string           `json:"accessRestrictionsStatus"`
+}
+
+// NamespaceMetadata is the metadata of a namespace (Part 5 §6.3.13).
+type NamespaceMetadata struct {
+	NodeID                     string           `json:"nodeId"`
+	Version                    string           `json:"version,omitempty"`
+	PublicationDate            string           `json:"publicationDate,omitempty"`
+	ModelVersion               string           `json:"modelVersion,omitempty"`
+	Subset                     bool             `json:"subset"`
+	DefaultRolePermissions     []RolePermission `json:"defaultRolePermissions,omitempty"`
+	DefaultUserRolePermissions []RolePermission `json:"defaultUserRolePermissions,omitempty"`
+	DefaultAccessRestrictions  []string         `json:"defaultAccessRestrictions,omitempty"`
+}

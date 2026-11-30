@@ -164,6 +164,8 @@ type TreeNode struct {
 type NamespaceEntry struct {
 	Index int    `json:"index"`
 	URI   string `json:"uri"`
+	// Metadata is set with --metadata, for a namespace that has it.
+	Metadata *NamespaceMetadata `json:"metadata,omitempty"`
 }
 
 // WriteResult represents the result of a write operation.

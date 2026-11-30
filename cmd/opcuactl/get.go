@@ -23,9 +23,10 @@ func newGetCmd() *cobra.Command {
 Examples:
   opcuactl get value --endpoint opc.tcp://localhost:4840 --node i=2258
   opcuactl get node --endpoint opc.tcp://localhost:4840 --node i=2258
-  opcuactl get server --endpoint opc.tcp://localhost:4840`,
+  opcuactl get server --endpoint opc.tcp://localhost:4840
+  opcuactl get permissions --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temp"`,
 	}
-	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd())
+	cmd.AddCommand(newGetValueCmd(), newGetAttrCmd(), newGetNodeCmd(), newGetServerCmd(), newGetVarsCmd(), newGetPermissionsCmd())
 	return cmd
 }
 

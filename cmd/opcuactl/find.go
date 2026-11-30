@@ -32,7 +32,10 @@ Examples:
 }
 
 func newFindNamespaceCmd() *cobra.Command {
-	var filter string
+	var (
+		filter   string
+		metadata bool
+	)
 
 	cmd := &cobra.Command{
 		Use:   "namespace",
@@ -42,6 +45,7 @@ func newFindNamespaceCmd() *cobra.Command {
 Examples:
   opcuactl find namespace --endpoint opc.tcp://localhost:4840
   opcuactl find namespace --endpoint opc.tcp://localhost:4840 --filter "opcfoundation"
+  opcuactl find namespace -e opc.tcp://localhost:4840 --metadata
   opcuactl find namespace -e opc.tcp://localhost:4840 --format json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithCancel(rootContext())
@@ -63,21 +67,41 @@ Examples:
 				return exitCode(exitProtocol, err)
 			}
 
+			var meta map[string]*model.NamespaceMetadata
+			if metadata {
+				if meta, err = namespaceMetadata(opCtx, c); err != nil {
+					format.Errf("reading the namespace metadata: %v", err)
+					return exitCode(exitProtocol, err)
+				}
+			}
+
 			var entries []model.NamespaceEntry
 			for i, uri := range nss {
 				if filter != "" && !strings.Contains(strings.ToLower(uri), strings.ToLower(filter)) {
 					continue
 				}
-				entries = append(entries, model.NamespaceEntry{Index: i, URI: uri})
+				entries = append(entries, model.NamespaceEntry{Index: i, URI: uri, Metadata: meta[uri]})
 			}
 
 			w := newWriter()
 			f := format.ParseFormat(outputFormat)
 			if f == format.Table {
 				headers := []string{"INDEX", "NAMESPACE URI"}
+				if metadata {
+					headers = append(headers, "VERSION", "PUBLISHED", "DEFAULT PERMISSIONS", "DEFAULT RESTRICTIONS")
+				}
 				rows := make([][]string, len(entries))
 				for i, e := range entries {
 					rows[i] = []string{fmt.Sprintf("%d", e.Index), e.URI}
+					if m := e.Metadata; m != nil {
+						perms := m.DefaultRolePermissions
+						if len(perms) == 0 {
+							perms = m.DefaultUserRolePermissions
+						}
+						rows[i] = append(rows[i], m.Version, m.PublicationDate, permissionsText(perms), strings.Join(m.DefaultAccessRestrictions, " "))
+					} else if metadata {
+						rows[i] = append(rows[i], "", "", "", "")
+					}
 				}
 				return w.WriteTable(headers, rows)
 			}
@@ -86,6 +110,7 @@ Examples:
 	}
 
 	cmd.Flags().StringVar(&filter, "filter", "", "Filter namespaces by URI substring")
+	cmd.Flags().BoolVar(&metadata, "metadata", false, "Also read the NamespaceMetadata of the server")
 	return cmd
 }
 
