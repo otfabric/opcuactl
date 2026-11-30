@@ -173,6 +173,7 @@ func init() {
 		newDiagnosticsCmd(),
 		newFxCmd(),
 		newGDSCmd(),
+		newRolesCmd(),
 		newExportCmd(),
 		newPubSubCmd(),
 		newPingCmd(),
