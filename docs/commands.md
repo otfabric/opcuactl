@@ -10,17 +10,25 @@ Every command accepts these flags of the root command.
 
 | Flag | Value | Meaning |
 |---|---|---|
+| `--allow-obsolete-policy` | `strings` | Allow an obsolete security policy, which relies on SHA-1 (Basic128Rsa15\|Basic256; repeatable). Other policies are not affected |
 | `--auth` | `string` | Authentication mode (anonymous\|username\|certificate\|issued) (default "anonymous") |
 | `--auth-policy-id` | `string` | User token PolicyId (usually set automatically with security auto) |
 | `--cert` | `string` | Client certificate file (PEM/DER; RSA, ECDSA incl. Brainpool, Ed25519 or Ed448) for secure channel and/or certificate auth |
+| `--cert-issuer` | `stringArray` | CA certificate to send after --cert, for servers that do not have it (repeatable; PEM/DER) |
+| `--create-cert` |  | Create --cert and --key, a self-signed certificate and its RSA key, when neither file exists |
+| `--crl` | `stringArray` | Certificate revocation list of a CA (repeatable; PEM/DER). Every CA then needs a current CRL |
+| `--decode-types` |  | Decode structures of types opcuactl does not know with the DataTypeDefinition of the server (costs reads per type) |
 | `--ecc-sign-legacy-key-length` |  | Security mode Sign with ECC_nistP256/P384 or ECC_brainpoolP256r1/P384r1: derive the keys as open62541 v1.5.9 and earlier (and opcuactl v0.18.1 and earlier) do, not as Part 6 §6.8.1 asks |
 | `--endpoint`, `-e` | `string` | OPC UA server endpoint (opc.tcp://host:port, opc.wss://host:port or opc.https://host:port) |
 | `--format`, `-f` | `string` | Output format (table\|json\|yaml\|csv\|jsonl) (default "table") |
 | `--insecure-no-security` |  | Allow no message security (policy and mode None): anyone on the network can read and change the traffic, passwords included |
 | `--insecure-skip-verify` |  | Skip server certificate verification (INSECURE) |
+| `--issuer-cert` | `stringArray` | CA certificate, or certificate and CRL, that completes chains without being trusted (repeatable). Every CA then needs a current CRL |
 | `--json-content-type` | `string` | https-uajson: Content-Type of the requests (standard: application/json \| legacy: application/opcua+uajson, for UA-.NETStandard) |
 | `--key` | `string` | Client private key file (PEM/DER) |
+| `--locale` | `strings` | Locales for texts the server localizes, in order of preference (de,en) |
 | `--namespace` | `string` | Default namespace (index or URI) for node ID shorthand |
+| `--on-untrusted` | `string` | A server certificate that is valid but not trusted: reject \| ask (on a terminal) \| accept-valid (INSECURE) (default "reject") |
 | `--password` | `string` | Password for --auth username (visible in the process list: prefer --password-file or OPCUACTL_PASSWORD) |
 | `--password-file` | `string` | File with the password for --auth username, - for stdin (or OPCUACTL_PASSWORD_FILE) |
 | `--pretty` |  | Pretty-print structured output |
@@ -31,6 +39,10 @@ Every command accepts these flags of the root command.
 | `--security-mode` | `string` | Security mode (None\|Sign\|SignAndEncrypt\|auto) (default "None") |
 | `--security-policy` | `string` | Security policy (None\|Basic256Sha256\|Aes128Sha256RsaOaep\|Aes256Sha256RsaPss\|ECC_nistP256\|ECC_nistP384\|ECC_nistP256_AesGcm\|ECC_nistP256_ChaChaPoly\|ECC_curve25519\|ECC_brainpoolP256r1\|ECC_brainpoolP384r1\|ECC_curve448\|Basic128Rsa15\|Basic256\|auto) (default "None") |
 | `--server-cert` | `string` | Server certificate file (overrides endpoint cert when set) |
+| `--session-keep-alive` | `string` | How long the session may go without a request before a keep-alive: auto (half the session timeout) \| off \| a duration (default "auto") |
+| `--session-timeout` | `duration` | Session timeout to ask for (0: the library default) |
+| `--suppress-issuer-revocation-unknown` |  | Accept a CA certificate whose CA has no current CRL in the trust list (a revoked one is refused in any case) |
+| `--suppress-revocation-unknown` |  | Accept a server certificate whose CA has no current CRL in the trust list (a revoked one is refused in any case) |
 | `--timeout` | `duration` | Connection/operation timeout (default 10s) |
 | `--tls-ca` | `string` | opc.wss/opc.https: PEM file with the roots for the server's TLS certificate (default: system roots) |
 | `--tls-cert` | `string` | opc.wss/opc.https: client TLS certificate (PEM) for mutual TLS |
@@ -39,6 +51,7 @@ Every command accepts these flags of the root command.
 | `--token` | `string` | Issued token (raw or base64) for --auth issued (visible in the process list: prefer --token-file or OPCUACTL_TOKEN) |
 | `--token-file` | `string` | Issued token file for --auth issued |
 | `--transport` | `string` | Transport mapping (tcp\|wss\|https\|wss-uajson\|https-uajson; default: UA Binary over the scheme of --endpoint) |
+| `--trust-list` | `string` | Trust list: a directory with trusted/certs, trusted/crl, issuer/certs and issuer/crl. Every CA then needs a current CRL |
 | `--trusted-cert` | `stringArray` | Trusted CA or self-signed server cert (repeatable; PEM/DER) |
 | `--username` | `string` | Username for --auth username |
 | `--verbose`, `-v` |  | Verbose output |
@@ -226,6 +239,8 @@ opcuactl alarms place-in-service <conditionId> [flags]
 
 ## opcuactl alarms remove-from-service
 
+Take an alarm out of service.
+
 Alias: `out-of-service`.
 
 ```text
@@ -346,7 +361,7 @@ Browse the OPC UA address space.
 opcuactl browse [command]
 ```
 
-Subcommands: [`children`](#opcuactl-browse-children), [`path`](#opcuactl-browse-path), [`refs`](#opcuactl-browse-refs), [`tree`](#opcuactl-browse-tree).
+Subcommands: [`children`](#opcuactl-browse-children), [`path`](#opcuactl-browse-path), [`refs`](#opcuactl-browse-refs), [`tree`](#opcuactl-browse-tree), [`views`](#opcuactl-browse-views).
 
 ## opcuactl browse children
 
@@ -360,6 +375,7 @@ opcuactl browse children [flags]
 |---|---|---|
 | `--node`, `-n` | `string` | Start node ID (default: Objects folder ns=0;i=85) |
 | `--node-class` | `string` | Filter by node class (all\|object\|variable\|method\|objecttype\|variabletype\|referencetype\|datatype\|view) (default "all") |
+| `--view` | `string` | Browse in this view: its nodes and the references between them only |
 
 ## opcuactl browse path
 
@@ -390,6 +406,7 @@ opcuactl browse refs [flags]
 | `--node`, `-n` | `string` | Node ID (default: Objects folder ns=0;i=85) |
 | `--node-class` | `string` | Filter by node class (default "all") |
 | `--refs` | `string` | Reference type ID |
+| `--view` | `string` | Browse in this view: its nodes and the references between them only |
 
 ## opcuactl browse tree
 
@@ -405,7 +422,18 @@ opcuactl browse tree [flags]
 | `--max-nodes` | `int` | Stop the walk after this many nodes, with the output so far and exit 7 (0 = no limit) (default 100000) |
 | `--node`, `-n` | `string` | Start node ID (default: Objects folder ns=0;i=85) |
 | `--node-class` | `string` | Filter by node class (default "all") |
+| `--view` | `string` | Browse in this view: its nodes and the references between them only |
 | `--walk-timeout` | `duration` | Time limit of the whole walk, exit 5 (0 = no limit) (default 10m0s) |
+
+## opcuactl browse views
+
+List the views of the server.
+
+```text
+opcuactl browse views [flags]
+```
+
+No flags of its own; the global flags apply.
 
 ## opcuactl call
 
@@ -447,13 +475,15 @@ No flags of its own; the global flags apply.
 
 ## opcuactl diagnostics
 
+Read the server diagnostics (sessions, subscriptions, counters).
+
 Alias: `diag`.
 
 ```text
 opcuactl diagnostics [command]
 ```
 
-Subcommands: [`disable`](#opcuactl-diagnostics-disable), [`enable`](#opcuactl-diagnostics-enable), [`sampling`](#opcuactl-diagnostics-sampling), [`sessions`](#opcuactl-diagnostics-sessions), [`subscriptions`](#opcuactl-diagnostics-subscriptions), [`summary`](#opcuactl-diagnostics-summary).
+Subcommands: [`disable`](#opcuactl-diagnostics-disable), [`enable`](#opcuactl-diagnostics-enable), [`request-state`](#opcuactl-diagnostics-request-state), [`sampling`](#opcuactl-diagnostics-sampling), [`sessions`](#opcuactl-diagnostics-sessions), [`subscriptions`](#opcuactl-diagnostics-subscriptions), [`summary`](#opcuactl-diagnostics-summary).
 
 ## opcuactl diagnostics disable
 
@@ -474,6 +504,22 @@ opcuactl diagnostics enable [flags]
 ```
 
 No flags of its own; the global flags apply.
+
+## opcuactl diagnostics request-state
+
+Ask the server to change its state (shutdown, restart).
+
+```text
+opcuactl diagnostics request-state <state> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--in` | `uint32` | Seconds until the shutdown |
+| `--reason` | `string` | Reason, shown to the clients |
+| `--restart` |  | Restart the server before the change |
+| `--return-time` | `string` | When the server is expected to run again, RFC 3339 |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl diagnostics sampling
 
@@ -499,6 +545,8 @@ opcuactl diagnostics sessions [flags]
 | `--session` | `string` | SessionId of one session (or self) to show in detail |
 
 ## opcuactl diagnostics subscriptions
+
+List the subscriptions (SubscriptionDiagnosticsArray).
 
 ```text
 opcuactl diagnostics subscriptions [flags]
@@ -526,7 +574,7 @@ Discover OPC UA servers and endpoints.
 opcuactl discover [command]
 ```
 
-Subcommands: [`endpoints`](#opcuactl-discover-endpoints), [`lds`](#opcuactl-discover-lds), [`register`](#opcuactl-discover-register), [`servers`](#opcuactl-discover-servers).
+Subcommands: [`endpoints`](#opcuactl-discover-endpoints), [`lds`](#opcuactl-discover-lds), [`mdns`](#opcuactl-discover-mdns), [`register`](#opcuactl-discover-register), [`servers`](#opcuactl-discover-servers), [`watch-endpoints`](#opcuactl-discover-watch-endpoints), [`watch-servers`](#opcuactl-discover-watch-servers).
 
 ## opcuactl discover endpoints
 
@@ -554,6 +602,21 @@ opcuactl discover lds [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--host` | `string` | Host name, IP address or opc.tcp URL of the discovery server (port 4840 by default) |
+
+## opcuactl discover mdns
+
+Find servers on the local network with mDNS.
+
+```text
+opcuactl discover mdns [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--capability` | `stringArray` | Only servers with this capability (repeatable, e.g. DA, HD, LDS) |
+| `--duration` | `duration` | How long to listen (default 3s) |
+| `--interface` | `stringArray` | Network interface to use (repeatable; default: every one) |
+| `--ipv4-only` |  | Do not use IPv6 |
 
 ## opcuactl discover register
 
@@ -593,6 +656,36 @@ opcuactl discover servers [flags]
 | `--on-network` |  | Use FindServersOnNetwork instead of FindServers |
 | `--server-uri` | `string` | Filter by server URI |
 | `--start-record` | `uint32` | With --on-network: first record id to return |
+
+## opcuactl discover watch-endpoints
+
+Watch a server for changes of its endpoints.
+
+```text
+opcuactl discover watch-endpoints [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--count` | `int` | Stop after this many lines (0 = unlimited) |
+| `--duration` | `duration` | Stop after this duration (0 = run until Ctrl+C) |
+| `--interval` | `duration` | Time between two GetEndpoints calls (default 1m0s) |
+| `--jsonl` |  | Output newline-delimited JSON (JSONL) |
+
+## opcuactl discover watch-servers
+
+Watch a discovery server for new servers.
+
+```text
+opcuactl discover watch-servers [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--count` | `int` | Stop after this many lines (0 = unlimited) |
+| `--duration` | `duration` | Stop after this duration (0 = run until Ctrl+C) |
+| `--interval` | `duration` | Time between two FindServers calls (default 1m0s) |
+| `--jsonl` |  | Output newline-delimited JSON (JSONL) |
 
 ## opcuactl export
 
@@ -643,9 +736,118 @@ opcuactl export values [flags]
 | `--node`, `-n` | `stringArray` | Node ID to export (repeatable) |
 | `--nodes-file` | `string` | Read node IDs from a text file (one per line) |
 | `--output` | `string` | Write output to file instead of stdout |
+| `--percent-data-bad` | `uint8` | Processed mode: percentage of Bad data that makes a result Bad (default 100) |
+| `--percent-data-good` | `uint8` | Processed mode: percentage of Good data that makes a result Good (default 100) |
+| `--sloped-extrapolation` |  | Processed mode: extrapolate with the slope of the last values instead of the last value |
 | `--start` | `string` | Start time in RFC3339 format (required with --history except attime) |
 | `--start-node` | `string` | Start node for subtree discovery (exports all variable children) |
+| `--treat-uncertain-as-bad` |  | Processed mode: Uncertain values count as Bad (default true) |
 | `--walk-timeout` | `duration` | Time limit of the whole walk, exit 5 (0 = no limit) (default 10m0s) |
+
+## opcuactl file
+
+Read and write the files of a server (Part 20 file transfer).
+
+Alias: `files`.
+
+```text
+opcuactl file [command]
+```
+
+Subcommands: [`get`](#opcuactl-file-get), [`info`](#opcuactl-file-info), [`ls`](#opcuactl-file-ls), [`mkdir`](#opcuactl-file-mkdir), [`mv`](#opcuactl-file-mv), [`put`](#opcuactl-file-put), [`rm`](#opcuactl-file-rm).
+
+## opcuactl file get
+
+Read a file.
+
+```text
+opcuactl file get <path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--max-bytes` | `int` | Refuse a larger file (default 67108864) |
+| `--out`, `-o` | `string` | Write the content to this file (default: standard output) |
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+
+## opcuactl file info
+
+Show the properties of a file.
+
+```text
+opcuactl file info <path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+
+## opcuactl file ls
+
+List a directory.
+
+```text
+opcuactl file ls [path] [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--recursive`, `-r` |  | List the directories below too |
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+
+## opcuactl file mkdir
+
+Create a directory.
+
+```text
+opcuactl file mkdir <path> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl file mv
+
+Move, rename or copy a file or directory.
+
+```text
+opcuactl file mv <path> <new-path> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--copy` |  | Copy instead of moving |
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl file put
+
+Write a file.
+
+```text
+opcuactl file put [file|-] <path|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl file rm
+
+Delete files and directories.
+
+```text
+opcuactl file rm <path>... [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--recursive`, `-r` |  | Delete directories with everything below them |
+| `--root` | `string` | Directory that paths start at (default: the FileSystem object) (default "i=16314") |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl find
 
@@ -668,6 +870,7 @@ opcuactl find namespace [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--filter` | `string` | Filter namespaces by URI substring |
+| `--metadata` |  | Also read the NamespaceMetadata of the server |
 
 ## opcuactl find node
 
@@ -710,7 +913,7 @@ opcuactl find type [flags]
 
 ## opcuactl fx
 
-Inspect the OPC UA FX model of a server and establish its connections.
+Inspect the OPC UA FX model of a server, establish its connections and manage ConnectionConfigurationSets.
 
 ```text
 opcuactl fx [command]
@@ -728,7 +931,7 @@ opcuactl fx close <connection endpoint>... [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--ac` | `string` | NodeId of the AutomationComponent (ns=<index>;... or nsu=<uri>;...) |
+| `--ac` | `string` | NodeId of the AutomationComponent (ns=&lt;index&gt;;... or nsu=&lt;uri&gt;;...) |
 | `--remove` |  | Also remove the endpoint and what EstablishConnections created for it |
 
 ## opcuactl fx cm
@@ -751,7 +954,7 @@ opcuactl fx cm edit <set> --write <path>=<value>... [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--write` | `stringArray` | <path>=<value>: a Variable below the set and its new value (repeatable) |
+| `--write` | `stringArray` | &lt;path&gt;=&lt;value&gt;: a Variable below the set and its new value (repeatable) |
 
 ## opcuactl fx cm export
 
@@ -812,7 +1015,7 @@ opcuactl fx connect [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--ac` | `string` | NodeId of the AutomationComponent (ns=<index>;... or nsu=<uri>;...) |
+| `--ac` | `string` | NodeId of the AutomationComponent (ns=&lt;index&gt;;... or nsu=&lt;uri&gt;;...) |
 | `--request` | `string` | The request: a JSON or YAML file |
 
 ## opcuactl fx inspect
@@ -841,7 +1044,7 @@ Alias: `certmgmt`.
 opcuactl gds [command]
 ```
 
-Subcommands: [`apply`](#opcuactl-gds-apply), [`cancel`](#opcuactl-gds-cancel), [`certs`](#opcuactl-gds-certs), [`csr`](#opcuactl-gds-csr), [`delete-cert`](#opcuactl-gds-delete-cert), [`groups`](#opcuactl-gds-groups), [`props`](#opcuactl-gds-props), [`pull`](#opcuactl-gds-pull), [`rejected`](#opcuactl-gds-rejected), [`reset`](#opcuactl-gds-reset), [`self-signed`](#opcuactl-gds-self-signed), [`transaction`](#opcuactl-gds-transaction), [`trustlist`](#opcuactl-gds-trustlist), [`update-cert`](#opcuactl-gds-update-cert).
+Subcommands: [`apply`](#opcuactl-gds-apply), [`cancel`](#opcuactl-gds-cancel), [`certs`](#opcuactl-gds-certs), [`csr`](#opcuactl-gds-csr), [`delete-cert`](#opcuactl-gds-delete-cert), [`groups`](#opcuactl-gds-groups), [`keycredential`](#opcuactl-gds-keycredential), [`props`](#opcuactl-gds-props), [`pull`](#opcuactl-gds-pull), [`rejected`](#opcuactl-gds-rejected), [`reset`](#opcuactl-gds-reset), [`self-signed`](#opcuactl-gds-self-signed), [`transaction`](#opcuactl-gds-transaction), [`trustlist`](#opcuactl-gds-trustlist), [`update-cert`](#opcuactl-gds-update-cert).
 
 ## opcuactl gds apply
 
@@ -896,6 +1099,8 @@ opcuactl gds csr [flags]
 
 ## opcuactl gds delete-cert
 
+Delete a certificate of the server.
+
 Alias: `delete-certificate`.
 
 ```text
@@ -920,6 +1125,75 @@ opcuactl gds groups [flags]
 ```
 
 No flags of its own; the global flags apply.
+
+## opcuactl gds keycredential
+
+Manage the credentials a server uses for brokers and services.
+
+Alias: `keycredentials`.
+
+```text
+opcuactl gds keycredential [command]
+```
+
+Subcommands: [`create`](#opcuactl-gds-keycredential-create), [`delete`](#opcuactl-gds-keycredential-delete), [`list`](#opcuactl-gds-keycredential-list), [`update`](#opcuactl-gds-keycredential-update).
+
+## opcuactl gds keycredential create
+
+Create a KeyCredential (CreateCredential).
+
+```text
+opcuactl gds keycredential create <name> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--profile` | `string` | ProfileUri: the authentication mechanism |
+| `--resource` | `string` | ResourceUri: what accepts the credential (required) |
+| `--url` | `stringArray` | URL of the resource (repeatable) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl gds keycredential delete
+
+Delete a KeyCredential (DeleteCredential).
+
+Alias: `rm`.
+
+```text
+opcuactl gds keycredential delete <name|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl gds keycredential list
+
+List the KeyCredentials of a server.
+
+Alias: `ls`.
+
+```text
+opcuactl gds keycredential list [flags]
+```
+
+No flags of its own; the global flags apply.
+
+## opcuactl gds keycredential update
+
+Set the identifier and secret of a KeyCredential (UpdateCredential).
+
+```text
+opcuactl gds keycredential update <name|node> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--encrypt` |  | Encrypt the secret by itself too, with a key of the server |
+| `--encrypt-policy` | `string` | Security policy that encrypts the secret (default: the server chooses) |
+| `--id` | `string` | CredentialId, such as a user name (required) |
+| `--secret-file` | `string` | File with the secret (required, - for stdin) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds props
 
@@ -959,6 +1233,8 @@ opcuactl gds pull certs <applicationId> [flags]
 | `--out` | `string` | Write the certificates as DER files into this directory |
 
 ## opcuactl gds pull check-revocation
+
+Ask the GDS whether a certificate is valid.
 
 Alias: `check`.
 
@@ -1226,6 +1502,8 @@ opcuactl gds reset [flags]
 
 ## opcuactl gds self-signed
 
+Have the server create a new key and a self-signed certificate.
+
 Alias: `create-self-signed`.
 
 ```text
@@ -1234,18 +1512,21 @@ opcuactl gds self-signed [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--days` | `uint16` | Validity in days (0: the server's default) |
-| `--dns` | `stringArray` | DNS name of the certificate (repeatable) |
+| `--days` | `uint16` | Validity in days (default 365) |
+| `--dns` | `stringArray` | DNS name of the certificate (repeatable; default the host of --endpoint) |
 | `--group` | `string` | Certificate group of the certificate: default\|https\|usertoken or a NodeId (default: the DefaultApplicationGroup) |
 | `--ip` | `stringArray` | IP address of the certificate (repeatable) |
 | `--key-size` | `uint16` | Key size in bits (0: the server's default) |
 | `--no-apply` |  | Do not call ApplyChanges |
 | `--out` | `string` | Write the new certificate to this file (PEM; DER for .der) |
-| `--subject` | `string` | Subject (CN=App/O=Company); default the current subject |
+| `--replace` |  | Delete the certificate of the type first (needs --type) |
+| `--subject` | `string` | Subject (CN=App/O=Company); default one the server makes |
 | `--type` | `string` | Certificate type (rsa\|rsa-min\|ecc-p256\|...\|https or a NodeId) |
 | `--yes` |  | Skip the confirmation prompt |
 
 ## opcuactl gds transaction
+
+Show the diagnostics of the last certificate transaction.
 
 Alias: `transaction-diagnostics`, `tx`.
 
@@ -1269,16 +1550,16 @@ Subcommands: [`add`](#opcuactl-gds-trustlist-add), [`get`](#opcuactl-gds-trustli
 
 ## opcuactl gds trustlist add
 
-Add certificates to the trusted (or issuer) certificates.
+Add certificates and CRLs to the trusted (or issuer) lists.
 
 ```text
-opcuactl gds trustlist add <cert>... [flags]
+opcuactl gds trustlist add <crl|cert>... [flags]
 ```
 
 | Flag | Value | Meaning |
 |---|---|---|
 | `--group` | `string` | Certificate group whose trust list to change: default\|https\|usertoken or a NodeId (default: the DefaultApplicationGroup) |
-| `--issuer` |  | Add to the issuer certificates instead of the trusted certificates |
+| `--issuer` |  | Add to the issuer certificates and CRLs instead of the trusted ones |
 | `--no-apply` |  | Do not call ApplyChanges |
 
 ## opcuactl gds trustlist get
@@ -1327,6 +1608,8 @@ opcuactl gds trustlist set <file|dir>... [flags]
 
 ## opcuactl gds update-cert
 
+Install a new application instance certificate on the server.
+
 ```text
 opcuactl gds update-cert <cert> [flags]
 ```
@@ -1351,7 +1634,7 @@ Read values, attributes, and server information.
 opcuactl get [command]
 ```
 
-Subcommands: [`attr`](#opcuactl-get-attr), [`node`](#opcuactl-get-node), [`server`](#opcuactl-get-server), [`value`](#opcuactl-get-value), [`vars`](#opcuactl-get-vars).
+Subcommands: [`attr`](#opcuactl-get-attr), [`log`](#opcuactl-get-log), [`node`](#opcuactl-get-node), [`permissions`](#opcuactl-get-permissions), [`server`](#opcuactl-get-server), [`value`](#opcuactl-get-value), [`vars`](#opcuactl-get-vars).
 
 ## opcuactl get attr
 
@@ -1367,6 +1650,24 @@ opcuactl get attr [flags]
 | `--attr` | `stringArray` | Attribute name or numeric ID (repeatable) |
 | `--node`, `-n` | `string` | Node ID (required) |
 
+## opcuactl get log
+
+Get the records of a log object.
+
+```text
+opcuactl get log [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--component` | `string` | Node ID of an AutomationComponent: its AutomationComponentLog |
+| `--connection-manager` |  | The ConnectionManagerLog of the server |
+| `--end` | `string` | Time of the last record, RFC 3339 |
+| `--max-records` | `uint32` | Keep the newest records only (0 = all) |
+| `--min-severity` | `uint16` | Lowest severity (1 to 1000) (default 1) |
+| `--node`, `-n` | `string` | Node ID of the LogObject |
+| `--start` | `string` | Time of the first record, RFC 3339 |
+
 ## opcuactl get node
 
 Get node summary.
@@ -1378,6 +1679,18 @@ opcuactl get node [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--full` |  | Fetch additional attributes beyond summary |
+| `--node`, `-n` | `stringArray` | Node ID (repeatable) |
+
+## opcuactl get permissions
+
+Get who may do what with a node.
+
+```text
+opcuactl get permissions [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
 | `--node`, `-n` | `stringArray` | Node ID (repeatable) |
 
 ## opcuactl get server
@@ -1435,9 +1748,70 @@ Read and update historical data and events.
 opcuactl history [command]
 ```
 
-Subcommands: [`delete-events`](#opcuactl-history-delete-events), [`delete-values`](#opcuactl-history-delete-values), [`event`](#opcuactl-history-event), [`update-events`](#opcuactl-history-update-events), [`update-values`](#opcuactl-history-update-values), [`value`](#opcuactl-history-value).
+Subcommands: [`annotate`](#opcuactl-history-annotate), [`annotations`](#opcuactl-history-annotations), [`capabilities`](#opcuactl-history-capabilities), [`delete-annotations`](#opcuactl-history-delete-annotations), [`delete-events`](#opcuactl-history-delete-events), [`delete-values`](#opcuactl-history-delete-values), [`event`](#opcuactl-history-event), [`update-events`](#opcuactl-history-update-events), [`update-values`](#opcuactl-history-update-values), [`value`](#opcuactl-history-value).
+
+## opcuactl history annotate
+
+Insert, replace or update annotations of a history.
+
+```text
+opcuactl history annotate [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--annotation-user` | `string` | User of the annotation (the server may put that of the session) |
+| `--at` | `stringArray` | Time to annotate, RFC 3339 or now (required, repeatable) |
+| `--message` | `string` | Message of the annotation (required) |
+| `--mode` | `string` | PerformUpdateType (insert\|replace\|update) (default "insert") |
+| `--node`, `-n` | `string` | Node with the history (required) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl history annotations
+
+Read the annotations of a history.
+
+```text
+opcuactl history annotations [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--at` | `stringArray` | Time of an annotation, RFC 3339 (repeatable) |
+| `--end` | `string` | End of the time range, RFC 3339 |
+| `--max-values` | `uint32` | Maximum number of annotations of a time range (0 = all) |
+| `--node`, `-n` | `string` | Node with the history (required) |
+| `--start` | `string` | Start of the time range, RFC 3339 |
+
+## opcuactl history capabilities
+
+Show what history the server keeps and how.
+
+```text
+opcuactl history capabilities [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--node`, `-n` | `string` | Node with a history |
+
+## opcuactl history delete-annotations
+
+Delete annotations of a history.
+
+```text
+opcuactl history delete-annotations [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--at` | `stringArray` | Time of the annotation, RFC 3339 (required, repeatable) |
+| `--node`, `-n` | `string` | Node with the history (required) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl history delete-events
+
+Delete historical events by EventId.
 
 ```text
 opcuactl history delete-events [flags]
@@ -1493,6 +1867,8 @@ opcuactl history event [flags]
 
 ## opcuactl history update-events
 
+Insert, replace or update historical events.
+
 ```text
 opcuactl history update-events [flags]
 ```
@@ -1542,7 +1918,11 @@ opcuactl history value [flags]
 | `--max-values` | `uint32` | Maximum values to return (0 = all, uses pagination) |
 | `--mode` | `string` | History read mode (raw\|modified\|processed\|attime) (default "raw") |
 | `--node`, `-n` | `string` | Node ID (required) |
+| `--percent-data-bad` | `uint8` | Processed mode: percentage of Bad data that makes a result Bad (default 100) |
+| `--percent-data-good` | `uint8` | Processed mode: percentage of Good data that makes a result Good (default 100) |
+| `--sloped-extrapolation` |  | Processed mode: extrapolate with the slope of the last values instead of the last value |
 | `--start` | `string` | Start time in RFC3339 format (required except attime) |
+| `--treat-uncertain-as-bad` |  | Processed mode: Uncertain values count as Bad (default true) |
 
 ## opcuactl monitor
 
@@ -1552,7 +1932,7 @@ Subscribe to live data changes and events.
 opcuactl monitor [command]
 ```
 
-Subcommands: [`alarm`](#opcuactl-monitor-alarm), [`event`](#opcuactl-monitor-event), [`value`](#opcuactl-monitor-value).
+Subcommands: [`alarm`](#opcuactl-monitor-alarm), [`event`](#opcuactl-monitor-event), [`server`](#opcuactl-monitor-server), [`value`](#opcuactl-monitor-value), [`watch`](#opcuactl-monitor-watch).
 
 ## opcuactl monitor alarm
 
@@ -1591,6 +1971,21 @@ opcuactl monitor event [flags]
 | `--severity-max` | `uint16` | Maximum Severity (inclusive) |
 | `--severity-min` | `uint16` | Minimum Severity (inclusive) |
 
+## opcuactl monitor server
+
+Watch the state of the server.
+
+```text
+opcuactl monitor server [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--count` | `int` | Stop after this many lines (0 = unlimited) |
+| `--duration` | `duration` | Stop after this duration (0 = run until Ctrl+C) |
+| `--interval` | `duration` | Time between reads (default 5s) |
+| `--jsonl` |  | Output newline-delimited JSON (JSONL) |
+
 ## opcuactl monitor value
 
 Subscribe to live value changes.
@@ -1601,6 +1996,7 @@ opcuactl monitor value [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
+| `--aggregate` | `string` | Report this aggregate of the value (average\|min\|max\|count\|... or a NodeId) |
 | `--count` | `int` | Stop after this many notifications (0 = unlimited) |
 | `--deadband` | `float` | DataChangeFilter deadband value (absolute change, or percent of EURange) |
 | `--deadband-type` | `string` | DataChangeFilter deadband type (none\|absolute\|percent) (default "none") |
@@ -1610,10 +2006,108 @@ opcuactl monitor value [flags]
 | `--interval` | `duration` | Publishing interval (default 100ms) |
 | `--jsonl` |  | Output newline-delimited JSON (JSONL) |
 | `--node`, `-n` | `stringArray` | Node ID to monitor (repeatable) |
+| `--processing-interval` | `duration` | Interval of an --aggregate |
 | `--queue-size` | `uint32` | Monitored item queue size (default 10) |
 | `--sampling` | `duration` | Sampling interval per monitored item (0 = server-decided) |
 | `--timestamps` | `string` | Timestamps to return (source\|server\|both\|neither) (default "both") |
 | `--trigger` | `string` | DataChangeFilter trigger (status\|status-value\|status-value-timestamp) (default "status-value") |
+
+## opcuactl monitor watch
+
+Watch values, on servers without subscriptions too.
+
+```text
+opcuactl monitor watch [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--count` | `int` | Stop after this many lines (0 = unlimited) |
+| `--duration` | `duration` | Stop after this duration (0 = run until Ctrl+C) |
+| `--interval` | `duration` | Time between samples (default 1s) |
+| `--jsonl` |  | Output newline-delimited JSON (JSONL) |
+| `--node`, `-n` | `stringArray` | Node ID to watch (repeatable) |
+
+## opcuactl nodes
+
+Add and delete nodes and references of a server.
+
+```text
+opcuactl nodes [command]
+```
+
+Subcommands: [`add`](#opcuactl-nodes-add), [`add-ref`](#opcuactl-nodes-add-ref), [`delete`](#opcuactl-nodes-delete), [`delete-ref`](#opcuactl-nodes-delete-ref).
+
+## opcuactl nodes add
+
+Add a node (AddNodes).
+
+```text
+opcuactl nodes add [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--class` | `string` | Node class: object, variable or view (default "object") |
+| `--data-type` | `string` | DataType of a variable (default: that of --value, or BaseDataType) |
+| `--description` | `string` | Description |
+| `--display-name` | `string` | DisplayName (default: the name) |
+| `--events` |  | Clients may subscribe to events of the object or view |
+| `--name` | `string` | BrowseName of the new node, ns:Name (required) |
+| `--node-id` | `string` | NodeId of the new node (default: the server assigns one) |
+| `--parent` | `string` | Node the new node is under (required) |
+| `--ref` | `string` | Reference type from the parent to the new node (default "Organizes") |
+| `--type` | `string` | Type of --value, as in write value |
+| `--type-def` | `string` | Type of the new node (default: BaseObjectType, BaseDataVariableType) |
+| `--value` | `string` | Value of a variable, as in write value |
+| `--writable` |  | The value of the variable may be written |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl nodes add-ref
+
+Add a reference (AddReferences).
+
+```text
+opcuactl nodes add-ref <source> <target> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--inverse` |  | The reference points from the target to the source |
+| `--ref` | `string` | Reference type (required) |
+| `--target-namespace` | `string` | Namespace URI of a target on another server |
+| `--target-server` | `string` | ApplicationUri of the server the target is on (default: this server) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl nodes delete
+
+Delete nodes (DeleteNodes).
+
+Alias: `rm`.
+
+```text
+opcuactl nodes delete <node>... [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--keep-target-references` |  | Keep the references of other nodes to the deleted ones |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl nodes delete-ref
+
+Delete a reference (DeleteReferences).
+
+```text
+opcuactl nodes delete-ref <source> <target> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--inverse` |  | The reference points from the target to the source |
+| `--one-side` |  | Keep the opposite reference of the target |
+| `--ref` | `string` | Reference type (required) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl ping
 
@@ -1756,6 +2250,8 @@ opcuactl pubsub config add-reader [flags]
 
 ## opcuactl pubsub config add-reader-group
 
+Add a ReaderGroup to a connection (AddReaderGroup).
+
 ```text
 opcuactl pubsub config add-reader-group [flags]
 ```
@@ -1787,6 +2283,8 @@ opcuactl pubsub config add-writer [flags]
 | `--writer-id` | `uint16` | DataSetWriterId (default 1) |
 
 ## opcuactl pubsub config add-writer-group
+
+Add a WriterGroup to a connection (AddWriterGroup).
 
 ```text
 opcuactl pubsub config add-writer-group [flags]
@@ -2112,6 +2610,107 @@ opcuactl pubsub subscribe [flags]
 | `--writer-group-id` | `uint16` | Only messages of this WriterGroupId (UADP; 0: all) |
 | `--writer-id` | `uint16` | Only DataSetMessages of this DataSetWriterId (0: all) |
 
+## opcuactl roles
+
+Show and manage the roles of a server (Part 18).
+
+Alias: `role`.
+
+```text
+opcuactl roles [command]
+```
+
+Subcommands: [`add`](#opcuactl-roles-add), [`grant`](#opcuactl-roles-grant), [`list`](#opcuactl-roles-list), [`remove`](#opcuactl-roles-remove), [`revoke`](#opcuactl-roles-revoke), [`set`](#opcuactl-roles-set), [`show`](#opcuactl-roles-show).
+
+## opcuactl roles add
+
+Add a role.
+
+```text
+opcuactl roles add <name> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--namespace-uri` | `string` | Namespace URI of the name (default: the server chooses) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl roles grant
+
+Add identities, applications or endpoints to a role.
+
+```text
+opcuactl roles grant <role> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--application` | `stringArray` | ApplicationUri of a client (repeatable) |
+| `--identity` | `stringArray` | Identity mapping rule (repeatable): user:NAME\|thumbprint:HEX\|x509:SUBJECT\|role:NAME\|group:ID\|application:URI\|anonymous\|authenticated\|trusted-application |
+| `--role-endpoint` | `stringArray` | Endpoint (repeatable): URL[,MODE[,POLICY[,TRANSPORT-PROFILE-URI]]] |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl roles list
+
+List the roles with who has them.
+
+```text
+opcuactl roles list [flags]
+```
+
+No flags of its own; the global flags apply.
+
+## opcuactl roles remove
+
+Remove a role.
+
+```text
+opcuactl roles remove <role> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl roles revoke
+
+Remove identities, applications or endpoints from a role.
+
+```text
+opcuactl roles revoke <role> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--application` | `stringArray` | ApplicationUri of a client (repeatable) |
+| `--identity` | `stringArray` | Identity mapping rule (repeatable): user:NAME\|thumbprint:HEX\|x509:SUBJECT\|role:NAME\|group:ID\|application:URI\|anonymous\|authenticated\|trusted-application |
+| `--role-endpoint` | `stringArray` | Endpoint (repeatable): URL[,MODE[,POLICY[,TRANSPORT-PROFILE-URI]]] |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl roles set
+
+Make the applications or endpoints of a role an exclude list.
+
+```text
+opcuactl roles set <role> [flags]
+```
+
+| Flag | Value | Meaning |
+|---|---|---|
+| `--applications-exclude` |  | Whether the applications of the role are excluded from it |
+| `--endpoints-exclude` |  | Whether the endpoints of the role are excluded from it |
+| `--yes` |  | Make the change without asking (required without a terminal) |
+
+## opcuactl roles show
+
+Show one role.
+
+```text
+opcuactl roles show <role> [flags]
+```
+
+No flags of its own; the global flags apply.
+
 ## opcuactl serve
 
 Run an OPC UA test server.
@@ -2123,7 +2722,7 @@ opcuactl serve [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--allow-anonymous` |  | Allow anonymous sessions (default true) |
-| `--application-uri` | `string` | ApplicationUri (default: the one of --cert, or urn:<hostname>:opcuactl:serve) |
+| `--application-uri` | `string` | ApplicationUri (default: the one of --cert, or urn:&lt;hostname&gt;:opcuactl:serve) |
 | `--cert` | `stringArray` | Application instance certificate file (PEM/DER, repeatable; default: self-signed ones) |
 | `--cert-out` | `string` | Write the application certificates (PEM) to this file |
 | `--duration` | `duration` | Stop after this time (default: run until Ctrl+C / SIGTERM) |
@@ -2149,8 +2748,8 @@ opcuactl serve [flags]
 | `--register-insecure` |  | --register-with: register over a channel without security when the discovery server offers no secure endpoint this server's certificates fit |
 | `--register-interval` | `duration` | --register-with: renew the registration this often (default 10m) |
 | `--register-with` | `stringArray` | Register with the discovery server at this URL (repeatable) |
-| `--security-mode` | `stringSlice` | Security modes of the policies other than None (Sign\|SignAndEncrypt; default Sign,SignAndEncrypt) |
-| `--security-policy` | `stringSlice` | Security policies to offer (repeatable or comma-separated; default Basic256Sha256) |
+| `--security-mode` | `strings` | Security modes of the policies other than None (Sign\|SignAndEncrypt; default Sign,SignAndEncrypt) |
+| `--security-policy` | `strings` | Security policies to offer (repeatable or comma-separated; default Basic256Sha256) |
 | `--sim-interval` | `duration` | Update interval of the simulated demo values (default 1s) |
 | `--tls-cert` | `string` | opc.wss/opc.https: TLS certificate (PEM; default: the RSA application certificate) |
 | `--tls-key` | `string` | opc.wss/opc.https: private key (PEM) of --tls-cert |

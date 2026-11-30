@@ -97,9 +97,61 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 
 `nodeId`, `browseName`, `displayName`, `nodeClass`, `typeDefinition`?, `depth`, `children`?
 
-**NamespaceEntry** — a namespace in the server's namespace array.
+**NamespaceEntry** — a namespace in the server's namespace array. `metadata` is a NamespaceMetadata, with `--metadata` and for a namespace that has it.
 
-`index`, `uri`
+`index`, `uri`, `metadata`?
+
+**NamespaceMetadata** — the metadata of a namespace (Part 5 §6.3.13). The default permissions and restrictions apply to the nodes of the namespace without their own.
+
+`nodeId`, `version`?, `publicationDate`?, `modelVersion`?, `subset`, `defaultRolePermissions`?, `defaultUserRolePermissions`?, `defaultAccessRestrictions`?
+
+**View** — a view of the address space, of `browse views`.
+
+`nodeId`, `browseName`, `displayName`, `containsNoLoops`
+
+**NodePermissions** — who may do what with a node (Part 3 §5.2.9 to §5.2.11), of `get permissions`. `rolePermissions` and `userRolePermissions` (those of the session) are lists of RolePermission, `accessRestrictions` a list of names. The status of an attribute the server did not give tells why, for example `BadAttributeIDInvalid` or `BadUserAccessDenied`.
+
+`nodeId`, `rolePermissions`, `rolePermissionsStatus`, `userRolePermissions`, `userRolePermissionsStatus`, `accessRestrictions`, `accessRestrictionsStatus`
+
+**RolePermission** — what a role may do with a node: `permissions` are names of PermissionType.
+
+`role`, `roleId`, `permissions`
+
+**Change** — one change of the address space or the configuration of a server: the `nodes`, `roles`, `file` and `gds keycredential` commands, `history annotate` and `delete-annotations`, `diagnostics request-state`. `target` is what was changed, `nodeId` the node the change created.
+
+`action`, `target`, `nodeId`?, `status`, `statusCode`
+
+**Role** — a role of the RoleSet (Part 18 §4.4.1), of `roles list` and `roles show`. `applicationsExclude` and `endpointsExclude`: the list names the applications or endpoints that do not get the role.
+
+`nodeId`, `name`, `identities`, `applications`, `applicationsExclude`, `endpoints`, `endpointsExclude`, `customConfiguration`
+
+**IdentityRule** — an identity mapping rule of a role (Part 18 §4.4.3).
+
+`criteriaType`, `criteria`
+
+**RoleEndpoint** — an endpoint of a role (Part 18 §4.4.2).
+
+`endpointUrl`, `securityMode`?, `securityPolicy`?, `transportProfile`?
+
+**File** — a file or directory of OPC UA file transfer (Part 20), of `file list`. `size` is set for a file only.
+
+`path`, `nodeId`, `directory`, `size`?, `writable`?, `userWritable`?, `openCount`?, `mimeType`?, `modified`?
+
+**DiscoveryChange** — one line of `discover watch-servers`, `watch-endpoints` and `mdns`. `change` is initial (there when the watch began), new, added or removed; `server` is a DiscoveredServer, `endpoint` an Endpoint.
+
+`timestamp`, `change`, `server`?, `endpoint`?
+
+**WatchedValue** — one line of `monitor watch`. `read`: the value was read, because the server has no subscriptions.
+
+`timestamp`, `nodeId`, `value`, `type`?, `status`, `statusCode`, `sourceTimestamp`?, `serverTimestamp`?, `read`
+
+**ServerState** — one line of `monitor server`. `estimatedReturnTime` is set while the server announces it.
+
+`timestamp`, `state`, `currentTime`, `secondsTillShutdown`?, `shutdownReason`?, `estimatedReturnTime`?
+
+**LogRecord** — a record of a LogObject (Part 26 §5), of `get log`.
+
+`time`, `severity`, `message`, `eventType`?, `sourceNode`?, `sourceName`?, `traceId`?, `spanId`?, `data`?
 
 **WriteResult** — the result of a write operation.
 
@@ -129,9 +181,17 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 
 `stage`, `status`, `latency`, `error`?
 
-**HistoryValue** — a single historical data point.
+**HistoryValue** — a single historical data point. With `--mode modified`, `modificationTime`, `updateType` and `userName` tell when, how and by whom the value was modified.
 
-`nodeId`, `value`, `type`?, `status`, `statusCode`, `sourceTimestamp`, `serverTimestamp`?
+`nodeId`, `value`, `type`?, `status`, `statusCode`, `sourceTimestamp`, `serverTimestamp`?, `modificationTime`?, `updateType`?, `userName`?
+
+**Annotation** — an annotation in the history of a node (Part 11 §6.6.6), of `history annotations`.
+
+`nodeId`, `time`, `message`?, `userName`?, `annotationTime`?, `status`, `statusCode`
+
+**HistoryCapability** — a history capability of the server, an aggregate function it has, or a setting of the history of a node, of `history capabilities`. `source` tells which.
+
+`source`, `name`, `value`
 
 **BrowsePathResult** — a resolved browse path.
 
@@ -468,6 +528,10 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 **GDSCertificateStatus** — the result of GetCertificateStatus.
 
 `applicationId`, `group`?, `certificateType`?, `updateRequired`
+
+**KeyCredential** — a credential a server uses for a resource, such as a broker (Part 12 §8.6), of `gds keycredential list`. The secret cannot be read.
+
+`nodeId`, `name`, `resourceUri`, `profileUri`, `endpointUrls`, `serviceStatus`?
 
 **GDSRevocationStatus** — the result of CheckRevocationStatus.
 
