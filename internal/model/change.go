@@ -53,3 +53,11 @@ type File struct {
 	MimeType     string  `json:"mimeType,omitempty"`
 	Modified     string  `json:"modified,omitempty"`
 }
+
+// View is a view of the address space of a server.
+type View struct {
+	NodeID          string `json:"nodeId"`
+	BrowseName      string `json:"browseName"`
+	DisplayName     string `json:"displayName"`
+	ContainsNoLoops bool   `json:"containsNoLoops"`
+}

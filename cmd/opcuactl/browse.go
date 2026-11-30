@@ -27,7 +27,7 @@ Examples:
   opcuactl browse tree --endpoint opc.tcp://localhost:4840 --depth 3
   opcuactl browse refs --endpoint opc.tcp://localhost:4840 --node i=85`,
 	}
-	cmd.AddCommand(newBrowseChildrenCmd(), newBrowseRefsCmd(), newBrowseTreeCmd(), newBrowsePathCmd())
+	cmd.AddCommand(newBrowseChildrenCmd(), newBrowseRefsCmd(), newBrowseTreeCmd(), newBrowsePathCmd(), newBrowseViewsCmd())
 	return cmd
 }
 
@@ -35,6 +35,7 @@ func newBrowseChildrenCmd() *cobra.Command {
 	var (
 		nodeStr   string
 		nodeClass string
+		view      browseView
 	)
 
 	cmd := &cobra.Command{
@@ -47,6 +48,9 @@ Examples:
   opcuactl browse children --endpoint opc.tcp://localhost:4840 --node "ns=0;i=85"
   opcuactl browse children -e opc.tcp://localhost:4840 -n i=2253 --node-class variable --format json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := view.parse(); err != nil {
+				return err
+			}
 			ctx, cancel := context.WithCancel(rootContext())
 			defer cancel()
 
@@ -72,8 +76,7 @@ Examples:
 			if err != nil {
 				return exitCode(exitUsage, err)
 			}
-			n := c.Node(nodeID)
-			children, err := n.Children(opCtx, id.HierarchicalReferences, classMask)
+			children, err := view.children(opCtx, c, nodeID, classMask)
 			if err != nil {
 				format.Errf("browsing children of %s: %v", nodeID, err)
 				return exitCode(exitProtocol, err)
@@ -118,6 +121,7 @@ Examples:
 
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Start node ID (default: Objects folder ns=0;i=85)")
 	cmd.Flags().StringVar(&nodeClass, "node-class", "all", "Filter by node class (all|object|variable|method|objecttype|variabletype|referencetype|datatype|view)")
+	view.register(cmd)
 	_ = cmd.RegisterFlagCompletionFunc("node-class", fixedCompletion(nodeClassValues))
 	return cmd
 }
@@ -129,6 +133,7 @@ func newBrowseRefsCmd() *cobra.Command {
 		refType         string
 		includeSubtypes bool
 		nodeClass       string
+		view            browseView
 	)
 
 	cmd := &cobra.Command{
@@ -141,6 +146,9 @@ Examples:
   opcuactl browse refs -e opc.tcp://localhost:4840 -n i=85 --direction forward
   opcuactl browse refs --endpoint opc.tcp://localhost:4840 --node i=2253 --include-subtypes --format json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := view.parse(); err != nil {
+				return err
+			}
 			ctx, cancel := context.WithCancel(rootContext())
 			defer cancel()
 
@@ -180,8 +188,7 @@ Examples:
 				refTypeID = rtID.IntID()
 			}
 
-			n := c.Node(nodeID)
-			refs, err := n.References(opCtx, refTypeID, dir, classMask, includeSubtypes)
+			refs, err := view.references(opCtx, c, nodeID, refTypeID, dir, classMask, includeSubtypes)
 			if err != nil {
 				format.Errf("browsing references of %s: %v", nodeID, err)
 				return exitCode(exitProtocol, err)
@@ -235,6 +242,7 @@ Examples:
 	cmd.Flags().BoolVar(&includeSubtypes, "include-subtypes", true, "Include reference subtypes")
 	cmd.Flags().StringVar(&nodeClass, "node-class", "all", "Filter by node class")
 	_ = cmd.RegisterFlagCompletionFunc("direction", fixedCompletion(directionValues))
+	view.register(cmd)
 	_ = cmd.RegisterFlagCompletionFunc("node-class", fixedCompletion(nodeClassValues))
 	return cmd
 }
@@ -244,6 +252,7 @@ func newBrowseTreeCmd() *cobra.Command {
 		nodeStr   string
 		maxDepth  int
 		nodeClass string
+		view      browseView
 		wf        walkFlags
 	)
 
@@ -262,6 +271,9 @@ Examples:
   opcuactl browse tree -e opc.tcp://localhost:4840 -n i=2253 --node-class variable --format json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := wf.validate(); err != nil {
+				return err
+			}
+			if err := view.parse(); err != nil {
 				return err
 			}
 			ctx, cancel := context.WithCancel(rootContext())
@@ -293,15 +305,19 @@ Examples:
 
 			walkCtx, walkCancel := wf.context(ctx)
 			defer walkCancel()
-			if f == format.Table {
+			if f == format.Table && view.node == nil {
 				return browseTreeTable(walkCtx, &wf, n, maxDepth, classMask)
 			}
 			// JSON/YAML: collect tree structure
-			tree, err := browseTreeJSON(walkCtx, wf.treeWalk(c, nodeID), n, maxDepth, classMask, 0)
+			tree, err := browseTreeJSON(walkCtx, wf.treeWalk(c, nodeID), &view, n, maxDepth, classMask, 0)
 			partial := partialWalk("browsing tree", err)
 			if err != nil && partial == nil {
 				format.Errf("browsing tree: %v", err)
 				return exitCode(exitProtocol, err)
+			}
+			if f == format.Table {
+				printTree(tree)
+				return partial
 			}
 			if err := w.Write(tree); err != nil {
 				return err
@@ -314,6 +330,7 @@ Examples:
 	cmd.Flags().IntVar(&maxDepth, "depth", 5, "Maximum tree depth (0 = no limit)")
 	cmd.Flags().StringVar(&nodeClass, "node-class", "all", "Filter by node class")
 	wf.register(cmd.Flags())
+	view.register(cmd)
 	_ = cmd.RegisterFlagCompletionFunc("node-class", fixedCompletion(nodeClassValues))
 	return cmd
 }
@@ -347,7 +364,7 @@ func browseTreeTable(ctx context.Context, wf *walkFlags, n *opcua.Node, maxDepth
 
 // browseTreeJSON returns the tree under n. A node the walk saw before is
 // left out; with a *nodeLimitError it returns the tree so far.
-func browseTreeJSON(ctx context.Context, walk *treeWalk, n *opcua.Node, maxDepth int, classMask ua.NodeClass, depth int) (model.TreeNode, error) {
+func browseTreeJSON(ctx context.Context, walk *treeWalk, view *browseView, n *opcua.Node, maxDepth int, classMask ua.NodeClass, depth int) (model.TreeNode, error) {
 	opCtx, cancel := connCfg.TimeoutContext(ctx)
 	defer cancel()
 
@@ -378,7 +395,7 @@ func browseTreeJSON(ctx context.Context, walk *treeWalk, n *opcua.Node, maxDepth
 	// as in the table form, which walks the same references.
 	var children []*opcua.Node
 	var limit error
-	for ref, err := range n.BrowseAll(opCtx, id.HierarchicalReferences, ua.BrowseDirectionForward, classMask, true) {
+	for ref, err := range view.refs(opCtx, walk.c, n.ID, id.HierarchicalReferences, ua.BrowseDirectionForward, classMask, true) {
 		if err != nil {
 			return tn, fmt.Errorf("%s: %w", n.ID, err)
 		}
@@ -393,7 +410,7 @@ func browseTreeJSON(ctx context.Context, walk *treeWalk, n *opcua.Node, maxDepth
 	}
 
 	for _, child := range children {
-		childNode, err := browseTreeJSON(ctx, walk, child, maxDepth, classMask, depth+1)
+		childNode, err := browseTreeJSON(ctx, walk, view, child, maxDepth, classMask, depth+1)
 		tn.Children = append(tn.Children, childNode)
 		if err != nil {
 			return tn, err
