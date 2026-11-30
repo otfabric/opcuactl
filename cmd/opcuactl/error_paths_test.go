@@ -37,6 +37,7 @@ func TestServerLostAnywhere(t *testing.T) {
 	mustRun(t, append(files("mkdir", "dir", "--yes"), "-e", s.url)...)
 	mustRun(t, append(files("put", local, "dir/inner", "--yes"), "-e", s.url)...)
 	sine := demo.node(serve.DemoSine)
+	_, config := plantConfiguration(t)
 	for _, c := range []struct {
 		url  string
 		args []string
@@ -57,6 +58,11 @@ func TestServerLostAnywhere(t *testing.T) {
 		{nodes.url, []string{"monitor", "watch", "-n", nodes.node("Int32"), "--count", "1"}},
 		{nodes.url, []string{"monitor", "server", "--count", "1"}},
 		{nodes.url, []string{"get", "log", "-n", "i=85"}},
+		{creds.url, []string{"pubsub", "sks", "groups"}},
+		{creds.url, []string{"pubsub", "config", "import", config, "--mode", "update", "--dry-run"}},
+		{creds.url, []string{"pubsub", "config", "import", config, "--mode", "update", "--yes"}},
+		{nodes.url, []string{"fx", "vars", "list", "i=85"}},
+		{nodes.url, []string{"write", "value", "-n", nodes.node("Int32"), "--data-type", "Range", "--value", "{}", "--yes", "--type", "struct"}},
 		{s.url, files("ls", "--recursive")},
 		{s.url, files("info", "dir/inner")},
 		{s.url, files("get", "dir/inner")},
