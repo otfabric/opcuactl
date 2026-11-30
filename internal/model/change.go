@@ -111,3 +111,36 @@ type NamespaceMetadata struct {
 	DefaultUserRolePermissions []RolePermission `json:"defaultUserRolePermissions,omitempty"`
 	DefaultAccessRestrictions  []string         `json:"defaultAccessRestrictions,omitempty"`
 }
+
+// DiscoveryChange is what a discovery watch saw: a server or an endpoint that
+// is there at first (initial), new, added or removed.
+type DiscoveryChange struct {
+	Timestamp string            `json:"timestamp"`
+	Change    string            `json:"change"`
+	Server    *DiscoveredServer `json:"server,omitempty"`
+	Endpoint  *Endpoint         `json:"endpoint,omitempty"`
+}
+
+// WatchedValue is a value of monitor watch. Read tells that it was read,
+// because the server has no subscriptions.
+type WatchedValue struct {
+	Timestamp       string `json:"timestamp"`
+	NodeID          string `json:"nodeId"`
+	Value           any    `json:"value"`
+	Type            string `json:"type,omitempty"`
+	Status          string `json:"status"`
+	StatusCode      uint32 `json:"statusCode"`
+	SourceTimestamp string `json:"sourceTimestamp,omitempty"`
+	ServerTimestamp string `json:"serverTimestamp,omitempty"`
+	Read            bool   `json:"read"`
+}
+
+// ServerState is a state of the server.
+type ServerState struct {
+	Timestamp           string  `json:"timestamp"`
+	State               string  `json:"state"`
+	CurrentTime         string  `json:"currentTime"`
+	SecondsTillShutdown *uint32 `json:"secondsTillShutdown,omitempty"`
+	ShutdownReason      string  `json:"shutdownReason,omitempty"`
+	EstimatedReturnTime string  `json:"estimatedReturnTime,omitempty"`
+}

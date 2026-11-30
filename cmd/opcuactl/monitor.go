@@ -31,9 +31,11 @@ func newMonitorCmd() *cobra.Command {
 
 Examples:
   opcuactl monitor value --endpoint opc.tcp://localhost:4840 --node i=2258
-  opcuactl monitor event --endpoint opc.tcp://localhost:4840 --node i=2253`,
+  opcuactl monitor event --endpoint opc.tcp://localhost:4840 --node i=2253
+  opcuactl monitor watch --endpoint opc.tcp://localhost:4840 --node i=2258
+  opcuactl monitor server --endpoint opc.tcp://localhost:4840`,
 	}
-	cmd.AddCommand(newMonitorValueCmd(), newMonitorEventCmd(), newMonitorAlarmCmd())
+	cmd.AddCommand(newMonitorValueCmd(), newMonitorEventCmd(), newMonitorAlarmCmd(), newMonitorWatchCmd(), newMonitorServerCmd())
 	return cmd
 }
 
@@ -236,14 +238,14 @@ Examples:
 // when its connection is lost. A lost connection ends the stream. Reconnecting
 // would hide it: the client retries forever while the notification channel
 // stays silent, and events of the gap could go unseen.
-func newStreamClient(ctx context.Context) (*opcua.Client, <-chan struct{}, error) {
+func newStreamClient(ctx context.Context, opts ...opcua.Option) (*opcua.Client, <-chan struct{}, error) {
 	lost := make(chan struct{})
 	var once sync.Once
-	c, err := connCfg.NewClient(ctx, opcua.AutoReconnect(false), opcua.WithConnStateHandler(func(s opcua.ConnState) {
+	c, err := connCfg.NewClient(ctx, append(opts, opcua.AutoReconnect(false), opcua.WithConnStateHandler(func(s opcua.ConnState) {
 		if s == opcua.Disconnected {
 			once.Do(func() { close(lost) })
 		}
-	}))
+	}))...)
 	return c, lost, err
 }
 

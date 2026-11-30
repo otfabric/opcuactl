@@ -115,7 +115,7 @@ node without them follows its namespace (find namespace --metadata).
 
 Examples:
   opcuactl get permissions -e opc.tcp://plc:4840 -n "ns=2;s=Temp"
-  opcuactl get permissions -e opc.tcp://plc:4840 -n "ns=2;s=Temp" --user admin --format json`,
+  opcuactl get permissions -e opc.tcp://plc:4840 -n "ns=2;s=Temp" --auth username --username admin --password-file admin.txt --format json`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if len(nodes) == 0 {
