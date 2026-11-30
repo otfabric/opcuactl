@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/otfabric/go-opcua"
@@ -375,11 +376,49 @@ func (r *nodeReference) parse(args []string) (source, target, refType *ua.NodeID
 	return source, target, refType, arrow, nil
 }
 
+// remoteTarget is where the target of a reference to another server is.
+type remoteTarget struct {
+	server, namespace string
+}
+
+func (f *remoteTarget) register(cmd *cobra.Command) {
+	cmd.Flags().StringVar(&f.server, "target-server", "", "ApplicationUri of the server the target is on (default: this server)")
+	cmd.Flags().StringVar(&f.namespace, "target-namespace", "", "Namespace URI of a target on another server")
+}
+
+func (f *remoteTarget) check(target *ua.NodeID) error {
+	if (f.server == "") != (f.namespace == "") || f.server != "" && target.Namespace() != 0 {
+		return exitCodef(exitUsage, "--target-server and --target-namespace go together, with a target without a namespace (s=Speed)")
+	}
+	return nil
+}
+
+// index is the index of the server of the target in the ServerArray of c,
+// that of the requested server for none.
+func (f *remoteTarget) index(ctx context.Context, c *opcua.Client) (uint32, error) {
+	if f.server == "" {
+		return 0, nil
+	}
+	dv, err := c.ReadValue(ctx, ua.NewNumericNodeID(0, id.ServerServerArray))
+	if err != nil {
+		return 0, changeFailed("reading the ServerArray", err, nil)
+	}
+	var servers []string
+	if dv.Value != nil {
+		servers, _ = dv.Value.Value().([]string)
+	}
+	i := slices.Index(servers, f.server)
+	if i < 0 {
+		return 0, exitCodef(exitInvalidInput, "the ServerArray of the server has no %s", f.server)
+	}
+	return uint32(i), nil
+}
+
 func newNodesAddRefCmd() *cobra.Command {
 	var (
-		r                 nodeReference
-		server, namespace string
-		yes               bool
+		r   nodeReference
+		far remoteTarget
+		yes bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add-ref <source> <target>",
@@ -400,22 +439,22 @@ Examples:
 			if err != nil {
 				return err
 			}
-			if (server == "") != (namespace == "") || server != "" && target.Namespace() != 0 {
-				return exitCodef(exitUsage, "--target-server and --target-namespace go together, with a target without a namespace (s=Speed)")
+			if err := far.check(target); err != nil {
+				return err
 			}
 			if ok, err := confirmChange(yes, fmt.Sprintf("Add the reference %s to %s?", name, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				class := ua.NodeClassUnspecified
-				if server == "" {
+				if far.server == "" {
 					if class, err = c.Node(target).NodeClass(ctx); err != nil {
 						return changeFailed("reading the node class of "+args[1], err, nodeHints)
 					}
 				}
 				resp, err := c.AddReferences(ctx, &ua.AddReferencesRequest{ReferencesToAdd: []*ua.AddReferencesItem{{
 					SourceNodeID: source, ReferenceTypeID: refType, IsForward: !r.inverse,
-					TargetServerURI: server, TargetNodeID: ua.NewExpandedNodeID(target, namespace, 0), TargetNodeClass: class,
+					TargetServerURI: far.server, TargetNodeID: ua.NewExpandedNodeID(target, far.namespace, 0), TargetNodeClass: class,
 				}}})
 				if err != nil {
 					return changeFailed("adding the reference", err, nodeHints)
@@ -425,8 +464,7 @@ Examples:
 		},
 	}
 	r.register(cmd)
-	cmd.Flags().StringVar(&server, "target-server", "", "ApplicationUri of the server the target is on (default: this server)")
-	cmd.Flags().StringVar(&namespace, "target-namespace", "", "Namespace URI of a target on another server")
+	far.register(cmd)
 	yesFlag(cmd, &yes)
 	return cmd
 }
@@ -434,6 +472,7 @@ Examples:
 func newNodesDeleteRefCmd() *cobra.Command {
 	var (
 		r       nodeReference
+		far     remoteTarget
 		oneSide bool
 		yes     bool
 	)
@@ -442,21 +481,34 @@ func newNodesDeleteRefCmd() *cobra.Command {
 		Short: "Delete a reference (DeleteReferences)",
 		Long: `Delete a reference between two nodes and, unless --one-side, its other end.
 
+A target on another server has the ApplicationUri of that server in
+--target-server, which the ServerArray of the server must list, and its
+namespace URI in --target-namespace, as for nodes add-ref. Its other end is
+on that server and stays.
+
 Examples:
-  opcuactl nodes delete-ref -e opc.tcp://plc:4840 "ns=2;s=Line1" "ns=2;s=Speed" --ref Organizes --yes`,
+  opcuactl nodes delete-ref -e opc.tcp://plc:4840 "ns=2;s=Line1" "ns=2;s=Speed" --ref Organizes --yes
+  opcuactl nodes delete-ref -e opc.tcp://plc:4840 "ns=2;s=Line1" "s=Speed" --ref Organizes --target-server urn:other:plc --target-namespace http://example.com/line --yes`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			source, target, refType, name, err := r.parse(args)
 			if err != nil {
 				return err
 			}
+			if err := far.check(target); err != nil {
+				return err
+			}
 			if ok, err := confirmChange(yes, fmt.Sprintf("Delete the reference %s of %s?", name, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
+				server, err := far.index(ctx, c)
+				if err != nil {
+					return err
+				}
 				resp, err := c.DeleteReferences(ctx, &ua.DeleteReferencesRequest{ReferencesToDelete: []*ua.DeleteReferencesItem{{
 					SourceNodeID: source, ReferenceTypeID: refType, IsForward: !r.inverse,
-					TargetNodeID: ua.NewExpandedNodeID(target, "", 0), DeleteBidirectional: !oneSide,
+					TargetNodeID: ua.NewExpandedNodeID(target, far.namespace, server), DeleteBidirectional: !oneSide,
 				}}})
 				if err != nil {
 					return changeFailed("deleting the reference", err, nodeHints)
@@ -466,6 +518,7 @@ Examples:
 		},
 	}
 	r.register(cmd)
+	far.register(cmd)
 	cmd.Flags().BoolVar(&oneSide, "one-side", false, "Keep the opposite reference of the target")
 	yesFlag(cmd, &yes)
 	return cmd

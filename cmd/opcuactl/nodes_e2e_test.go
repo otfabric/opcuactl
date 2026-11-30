@@ -65,6 +65,13 @@ func TestE2E_Nodes(t *testing.T) {
 	}
 	run("nodes", "add-ref", view.NodeID, "s=far", "--ref", "Organizes", "--target-server", "urn:other:server", "--target-namespace", "urn:other:ns", "--yes")
 	fail(exitUsage, []string{"nodes", "add-ref", view.NodeID, "s=far", "--ref", "Organizes", "--target-server", "urn:other:server", "--yes"}, "go together")
+	fail(exitUsage, []string{"nodes", "delete-ref", view.NodeID, "s=far", "--ref", "Organizes", "--target-server", "urn:other:server", "--yes"}, "go together")
+	far := func(server string) []string {
+		return []string{"nodes", "delete-ref", view.NodeID, "s=far", "--ref", "Organizes", "--target-server", server, "--target-namespace", "urn:other:ns", "--yes"}
+	}
+	fail(exitInvalidInput, far("urn:nobody"), "the ServerArray of the server has no urn:nobody")
+	wantContains(t, run(far("urn:other:server")...), "-Organizes-> s=far", "Good")
+	fail(exitProtocol, far("urn:other:server"), "BadNotFound")
 	fail(exitUsage, []string{"nodes", "add-ref", view.NodeID, "ns=1;s=far", "--ref", "Organizes", "--target-server", "urn:other:server", "--target-namespace", "urn:other:ns", "--yes"}, "go together")
 
 	fail(exitUsage, []string{"nodes", "delete", speed.NodeID}, "--yes")
