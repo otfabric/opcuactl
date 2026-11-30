@@ -2,7 +2,7 @@
 
 ## v0.24.0
 
-**Date:** 2026-11-30
+**Date:** 2026-12-01
 **Previous release:** v0.23.0
 
 Moves to go-opcua v1.43.0 (was v1.41.0) and shows what it can do from a client: trust lists with revocation lists, roles, permissions, files, node management, views, annotations, log records, KeyCredentials, aggregates in subscriptions, mDNS and discovery watches, PubSub configurations from a file, SecurityGroups, stored UAFX Variables and structures from plain JSON. Changes that need attention when upgrading: the policies Basic128Rsa15 and Basic256 need `--allow-obsolete-policy`; `gds trustlist add` and `set`, and `serve` for its clients, take a CA with its CRL; `gds self-signed` needs `--replace` where the server has a certificate; RawData String and ByteString fields of `pubsub` need a MaxStringLength.
