@@ -95,9 +95,9 @@ func TestE2E_SKSGroups(t *testing.T) {
 		t.Helper()
 		refused(t, code, append(append([]string{"pubsub", "sks"}, args...), admin...), want...)
 	}
-	fail(exitUsage, []string{"add-group", "x"}, "--yes")
-	fail(exitUsage, []string{"add-folder", "x"}, "--yes")
-	fail(exitUsage, []string{"remove-group", "sg"}, "--yes")
+	fail(exitSafety, []string{"add-group", "x"}, "--yes")
+	fail(exitSafety, []string{"add-folder", "x"}, "--yes")
+	fail(exitSafety, []string{"remove-group", "sg"}, "--yes")
 	fail(exitUsage, []string{"add-group", "x", "--key-lifetime", "-1s", "--yes"}, "negative")
 	fail(exitInvalidInput, []string{"add-group", "x", "--folder", "none", "--yes"}, `no security folder "none"`)
 	fail(exitInvalidInput, []string{"add-folder", "x", "--folder", "none", "--yes"}, `no security folder "none"`)
@@ -155,7 +155,7 @@ func TestE2E_SKSSetKeys(t *testing.T) {
 		}
 	}
 
-	refused(t, exitUsage, set("--security-group", "pushed"), "--yes", "3 keys")
+	refused(t, exitSafety, set("--security-group", "pushed"), "--yes", "3 keys")
 	refused(t, exitProtocol, set("--yes"), "SetSecurityKeys") // sg is not a group of the target
 	refused(t, exitUsage, append([]string{"pubsub", "sks", "set-keys", "--yes"}, admin...), "--keys-file")
 	refused(t, exitUsage, set("--time-to-next-key", "-1s", "--yes"), "negative")

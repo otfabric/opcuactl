@@ -28,6 +28,7 @@ const (
 	exitPartial      = 7
 	exitUnsupported  = 8
 	exitPermission   = 9
+	exitSafety       = 13  // a change of a server nobody confirmed
 	exitInterrupted  = 130 // 128 + SIGINT, as a shell reports it
 )
 

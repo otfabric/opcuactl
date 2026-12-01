@@ -843,9 +843,9 @@ ACTION  TARGET   NEW NODE              STATUS
 add     1:Speed  ns=1;s=Recipes.Speed  Good
 
 $ opcuactl nodes add "${DEMO[@]}" --parent "ns=1;i=147" --name 1:X < /dev/null
-Error: this changes the server: confirm it with --yes (there is no terminal to ask on): Add the object 1:X under ns=1;i=147 of opc.tcp://localhost:4840?
+Error: nothing was sent: confirm the change with --yes (there is no terminal to ask on): Add the object 1:X under ns=1;i=147 of opc.tcp://localhost:4840?
 $ echo $?
-2
+13
 ```
 
 ### History capabilities and annotations
@@ -1048,7 +1048,7 @@ $ opcuactl fx connect "${FX[@]}" --ac "nsu=urn:example:uafx:controller;i=1000" -
 ### FX Close
 
 ```console
-$ opcuactl fx close "${FX[@]}" --ac "nsu=urn:example:uafx:controller;i=1000" "nsu=urn:example:uafx:controller;i=1300"
+$ opcuactl fx close "${FX[@]}" --ac "nsu=urn:example:uafx:controller;i=1000" "nsu=urn:example:uafx:controller;i=1300" --yes
 ENDPOINT     STATUS
 ns=6;i=1300  Good
 ```
@@ -1061,7 +1061,7 @@ go-opcua's `examples/uafx/cm` is a ConnectionManager (`go run ./examples/uafx/cm
 
 ```console
 $ CM=(-e opc.tcp://localhost:4856 --insecure-no-security)
-$ opcuactl fx cm import "${CM[@]}" --file sets.bin --op add
+$ opcuactl fx cm import "${CM[@]}" --file sets.bin --op add --yes
 SET          OPERATION   STATUS  NODEID
 Plant/Line1  ElementAdd  Good    ns=4;s=cm.set:Plant/Line1
 Plant/Line2  ElementAdd  Good    ns=4;s=cm.set:Plant/Line2
@@ -1069,7 +1069,7 @@ $ opcuactl fx cm list "${CM[@]}"
 SET          STATE  VERSION  EDIT   CONNECTIONS
 Plant/Line1  Ready  1        false  C1=Good
 Plant/Line2  Ready  1        false  C1=Good
-$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=250
+$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=250 --yes
 VARIABLE                 VALUE  STATUS
 Flow/PublishingInterval  250    Good
 committed Plant/Line1: Version 2
@@ -1078,7 +1078,7 @@ committed Plant/Line1: Version 2
 The AutomationComponents of the set are not running, so the run ends in Error (exit 6), and the diagnostics say why:
 
 ```console
-$ opcuactl fx cm process "${CM[@]}" --action establish-enabled Plant/Line1 --wait 30s
+$ opcuactl fx cm process "${CM[@]}" --action establish-enabled Plant/Line1 --wait 30s --yes
 SET          STATUS  STATE
 Plant/Line1  Good    Error
 Error: 1 sets ended in Error (fx cm list shows the diagnostics)
@@ -1119,7 +1119,7 @@ $ opcuactl fx cm list "${CM[@]}" --format json --pretty
     ...
   ]
 }
-$ opcuactl fx cm process "${CM[@]}" --action remove Plant/Line1 --wait 30s
+$ opcuactl fx cm process "${CM[@]}" --action remove Plant/Line1 --wait 30s --yes
 SET          STATUS  STATE
 Plant/Line1  Good    Ready
 $ opcuactl fx cm export "${CM[@]}" --out exported.bin
@@ -1367,7 +1367,7 @@ OperationalDataSetWriters  1
 `--reset` calls the Reset method first, then reads the counters (abridged):
 
 ```console
-$ opcuactl pubsub config diagnostics -e opc.tcp://localhost:48400 --node "ns=2;i=161" --reset --format json --pretty
+$ opcuactl pubsub config diagnostics -e opc.tcp://localhost:48400 --node "ns=2;i=161" --reset --format json --pretty --yes
 {
   "component": "writer-group",
   "name": "Publisher",
@@ -1399,13 +1399,13 @@ $ opcuactl pubsub respond --url opc.udp://127.0.0.1:4840 --target 1:Echo --input
 The calls: text and JSON results, a request with an input of the wrong type (answered by the runtime, exit code 6), a target the Responder does not have (rejected without a response, exit code 5 after `--timeout`), and `--quiet`:
 
 ```console
-$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=2 --input B:String=pump --output A:Int32 --output B:String
+$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=2 --input B:String=pump --output A:Int32 --output B:String --yes
 pub=1 writer=1 target=1 request=1 status=Good duration=1.69ms
   A = 2 (Int32)
   B = pump (String)
 $ echo $?
 0
-$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=7 --input B:String=valve --format json --pretty
+$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=7 --input B:String=valve --format json --pretty --yes
 {
   "publisherId": "1",
   "dataSetWriterId": 1,
@@ -1429,12 +1429,12 @@ $ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp:
 }
 $ echo $?
 0
-$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:String=two --input B:String=pump
+$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:String=two --input B:String=pump --yes
 pub=1 writer=1 target=1 request=1 status=BadTypeMismatch duration=630µs
 Error: the Action target 1 of writer 1 of publisher 1 answered BadTypeMismatch
 $ echo $?
 3
-$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --target-id 9 --input A:Int32=1 --input B:String=x --timeout 2s --diagnostics
+$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --target-id 9 --input A:Int32=1 --input B:String=x --timeout 2s --diagnostics --yes
 diagnostics requestor (level Basic): information=11 error=1
   ActionRequestsSent      11
   ActionResponsesReceived 0
@@ -1442,7 +1442,7 @@ diagnostics requestor (level Basic): information=11 error=1
 Error: no response from the Action target 9 of writer 1 of publisher 1 within 2s
 $ echo $?
 2
-$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=3 --input B:String=fan -q
+$ opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 --resend-interval 200ms --input A:Int32=3 --input B:String=fan -q --yes
 3
 fan
 $ echo $?
@@ -1471,12 +1471,12 @@ $ opcuactl pubsub subscribe --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --to
 $ opcuactl pubsub respond --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --encoding json --publisher-id responder-1 --target 1:Start \
     --input Speed:Double --output State:String=running --count 2
 
-$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --encoding json --publisher-id responder-1 --input Speed:Double=1450 --output State:String
+$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --encoding json --publisher-id responder-1 --input Speed:Double=1450 --output State:String --yes
 pub=responder-1 writer=1 target=1 request=1 status=Good duration=53.108ms
   State = running (String)
 $ echo $?
 0
-$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --encoding json --publisher-id responder-1 --input Speed:Double=900 --format json
+$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --mqtt-version 5.0 --encoding json --publisher-id responder-1 --input Speed:Double=900 --format json --yes
 {"publisherId":"responder-1","dataSetWriterId":1,"actionTargetId":1,"requestId":1,"status":"Good","statusCode":0,"duration":"44.48ms","outputs":[{"index":0,"value":"running","type":"String"}]}
 $ echo $?
 0
@@ -1504,7 +1504,7 @@ $ opcuactl pubsub respond --url mqtt://127.0.0.1:18883 --input A:Int32 --input B
 responding as publisher 1, writer 1, targets 1 on mqtt://127.0.0.1:18883 queue opcua/uadp/action-request/1/Actions
 2026-10-24T13:41:18.901801Z  requestor=opcuactl-02591172 writer=1 target=1 request=1 inputs: A=2 B=3 -> Good outputs: A=2 B=3
 
-$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --input A:Int32=2 --input B:Int32=3 -v
+$ opcuactl pubsub call --url mqtt://127.0.0.1:18883 --input A:Int32=2 --input B:Int32=3 -v --yes
 calling Action target 1 of writer 1 of publisher 1 as opcuactl-02591172 on mqtt://127.0.0.1:18883 (request address "opcua/uadp/action-request/1/Actions")
 pub=1 writer=1 target=1 request=1 status=Good duration=53.423ms
   #0 = 2 (Int32)
@@ -1537,19 +1537,19 @@ PublishSubscribe  PublishSubscribe  i=14443     Operational
 Add a second publisher through the PublishSubscribe methods: a connection to another UDP address, a published data set with the temperature and the server time, a writer group and a writer (`-q` prints only the NodeId):
 
 ```console
-$ opcuactl pubsub config add-connection -e opc.tcp://localhost:48400 --name Diag --url opc.udp://127.0.0.1:47201 --publisher-id 2234 -q
+$ opcuactl pubsub config add-connection -e opc.tcp://localhost:48400 --name Diag --url opc.udp://127.0.0.1:47201 --publisher-id 2234 -q --yes
 ns=2;i=166
 
-$ opcuactl pubsub config add-dataset -e opc.tcp://localhost:48400 --name Diag --var Temperature="ns=1;s=Temperature" --var Time=i=2258
+$ opcuactl pubsub config add-dataset -e opc.tcp://localhost:48400 --name Diag --var Temperature="ns=1;s=Temperature" --var Time=i=2258 --yes
 added dataset "Diag": ns=2;i=175
 FIELD        NODEID              STATUS
 Temperature  ns=1;s=Temperature  Good
 Time         i=2258              Good
 
-$ opcuactl pubsub config add-writer-group -e opc.tcp://localhost:48400 --connection "ns=2;i=166" --name DiagGroup --writer-group-id 100 --interval 500ms -q
+$ opcuactl pubsub config add-writer-group -e opc.tcp://localhost:48400 --connection "ns=2;i=166" --name DiagGroup --writer-group-id 100 --interval 500ms -q --yes
 ns=2;i=179
 
-$ opcuactl pubsub config add-writer -e opc.tcp://localhost:48400 --group "ns=2;i=179" --name DiagWriter --writer-id 1 --dataset Diag
+$ opcuactl pubsub config add-writer -e opc.tcp://localhost:48400 --group "ns=2;i=179" --name DiagWriter --writer-id 1 --dataset Diag --yes
 added writer "DiagWriter": ns=2;i=199
 ```
 
@@ -1583,19 +1583,19 @@ $ opcuactl pubsub subscribe --url opc.udp://127.0.0.1:47201 --count 1 --jsonl --
 ### Disable, enable and remove
 
 ```console
-$ opcuactl pubsub config disable -e opc.tcp://localhost:48400 --node "ns=2;i=179"
+$ opcuactl pubsub config disable -e opc.tcp://localhost:48400 --node "ns=2;i=179" --yes
 ns=2;i=179: Disabled
 
 $ opcuactl pubsub subscribe --url opc.udp://127.0.0.1:47201 --duration 2s
 (no output: the writer group is disabled)
 
-$ opcuactl pubsub config enable -e opc.tcp://localhost:48400 --node "ns=2;i=179"
+$ opcuactl pubsub config enable -e opc.tcp://localhost:48400 --node "ns=2;i=179" --yes
 ns=2;i=179: Operational
 
-$ opcuactl pubsub config remove connection -e opc.tcp://localhost:48400 --node "ns=2;i=166"
+$ opcuactl pubsub config remove connection -e opc.tcp://localhost:48400 --node "ns=2;i=166" --yes
 removed connection ns=2;i=166
 
-$ opcuactl pubsub config remove dataset -e opc.tcp://localhost:48400 --node "ns=2;i=175"
+$ opcuactl pubsub config remove dataset -e opc.tcp://localhost:48400 --node "ns=2;i=175" --yes
 removed dataset ns=2;i=175
 ```
 

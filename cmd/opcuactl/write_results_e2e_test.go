@@ -47,7 +47,7 @@ func TestWriteValueResultCount(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("%d results", c.results), func(t *testing.T) {
 			s := writeResultsServer(t, c.results)
-			stdout, stderr, err := runCLI(t, "write", "value", "-e", s.url, "-n", s.node("Int32"),
+			stdout, stderr, err := runCLI(t, "write", "value", "--yes", "-e", s.url, "-n", s.node("Int32"),
 				"--value", "5", "--type", "int32", "--yes")
 			if got := ExitCode(err); got != c.code {
 				t.Fatalf("exit %d, want %d (%v)\nstdout: %s\nstderr: %s", got, c.code, err, stdout, stderr)

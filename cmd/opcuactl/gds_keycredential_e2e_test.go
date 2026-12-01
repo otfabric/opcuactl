@@ -29,7 +29,7 @@ func TestE2E_KeyCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	refused(t, exitUsage, args("create", "broker", "--resource", "urn:broker"), "--yes")
+	refused(t, exitSafety, args("create", "broker", "--resource", "urn:broker"), "--yes")
 	wantContains(t, mustRun(t, args("create", "broker", "--resource", "urn:broker", "--url", "mqtts://broker:8883", "--profile", "urn:profile", "--yes")...), "create", "broker", "Good")
 	list := runJSON[[]model.KeyCredential](t, args("list")...)
 	if len(list) != 1 || list[0].Name != "broker" || list[0].ResourceURI != "urn:broker" || list[0].ProfileURI != "urn:profile" || len(list[0].EndpointURLs) != 1 {
@@ -38,7 +38,7 @@ func TestE2E_KeyCredential(t *testing.T) {
 	wantContains(t, mustRun(t, args("list")...), "RESOURCE", "mqtts://broker:8883")
 
 	for name, extra := range map[string][]string{"broker": nil, list[0].NodeID: {"--encrypt", "--encrypt-policy", "Basic256Sha256"}} {
-		refused(t, exitUsage, args("update", name, "--id", "plc7", "--secret-file", secret), "--yes")
+		refused(t, exitSafety, args("update", name, "--id", "plc7", "--secret-file", secret), "--yes")
 		out, errOut, err := runCLI(t, args(append([]string{"update", name, "--id", "plc7", "--secret-file", secret, "--yes", "--verbose"}, extra...)...)...)
 		if err != nil {
 			t.Fatalf("%v\n%s", err, errOut)
@@ -60,12 +60,12 @@ func TestE2E_KeyCredential(t *testing.T) {
 	} {
 		refused(t, exitUsage, args(append(a, "--yes")...))
 	}
-	refused(t, exitUsage, args("update", "broker", "--id", "x", "--secret-file", "-"), "needs --yes")
+	refused(t, exitSafety, args("update", "broker", "--id", "x", "--secret-file", "-"), "needs --yes")
 	refused(t, exitInvalidInput, args("update", "broker", "--id", "x", "--secret-file", secret+"-none", "--yes"), "--secret-file")
 	refused(t, exitInvalidInput, args("update", "nothing", "--id", "x", "--secret-file", secret, "--yes"), "no KeyCredential")
 	refused(t, exitInvalidInput, args("delete", "nothing", "--yes"), "no KeyCredential")
 	refused(t, exitProtocol, args("create", "broker", "--resource", "urn:broker", "--yes"), "creating the KeyCredential")
-	refused(t, exitUsage, args("delete", "broker"), "--yes")
+	refused(t, exitSafety, args("delete", "broker"), "--yes")
 	wantContains(t, mustRun(t, args("delete", "broker", "--yes")...), "delete", "Good")
 	refused(t, exitProtocol, args("delete", list[0].NodeID, "--yes"), "deleting the KeyCredential")
 	refused(t, exitProtocol, args("update", list[0].NodeID, "--id", "x", "--secret-file", secret, "--yes"), "updating the KeyCredential")

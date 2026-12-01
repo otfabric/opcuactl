@@ -95,7 +95,7 @@ func TestE2E_CallMethod(t *testing.T) {
 	s, ep := startDemo(t)
 	demo, add := s.node(serve.DemoFolder), s.node(serve.DemoAdd)
 	call := func(args ...string) []string {
-		return append([]string{"call", "method", "-e", ep, "--object", demo, "--method", add}, args...)
+		return append([]string{"call", "method", "--yes", "-e", ep, "--object", demo, "--method", add}, args...)
 	}
 
 	t.Run("introspect", func(t *testing.T) {
@@ -158,7 +158,7 @@ func TestE2E_CallMethod(t *testing.T) {
 			{call("--arg", "2", "--types", "int32"), "BadArgumentsMissing"},
 			{call("--arg-json", "[2]"), "BadArgumentsMissing"},
 			{call("--arg-json", "[1, 2, 3]"), "BadTooManyArguments"},
-			{[]string{"call", "method", "-e", ep, "--object", demo, "--method", s.node("Demo.Nope"), "-f", "json"}, "BadMethodInvalid"},
+			{[]string{"call", "method", "--yes", "-e", ep, "--object", demo, "--method", s.node("Demo.Nope"), "-f", "json"}, "BadMethodInvalid"},
 		} {
 			out, errOut := wantExit(t, 6, tc.args...)
 			wantContains(t, out, tc.want)
@@ -214,7 +214,7 @@ func TestE2E_CallMethod(t *testing.T) {
 
 	t.Run("json arguments of every built-in type", func(t *testing.T) {
 		ts, object, method := startTypedMethodServer(t)
-		res := runJSON[model.CallResult](t, "call", "method", "-e", ts.url, "--object", object, "--method", method,
+		res := runJSON[model.CallResult](t, "call", "method", "--yes", "-e", ts.url, "--object", object, "--method", method,
 			"--arg-json", `[[1, 2, 65535], {"locale": "en", "text": "hi"}, "2026-10-26T10:00:00Z", "9007199254740993", -128, "AQID", "ns=1;s=X", "2:Name", 1.5, [[true], [false]]]`)
 		if res.Status != "Good" || len(res.OutputArguments) != 10 {
 			t.Fatalf("typed call: %+v", res)
@@ -222,17 +222,17 @@ func TestE2E_CallMethod(t *testing.T) {
 		if got := res.OutputArguments[3]; got != float64(9007199254740993) {
 			t.Errorf("Int64 = %v", got)
 		}
-		_, errOut := wantExit(t, 2, "call", "method", "-e", ts.url, "--object", object, "--method", method,
+		_, errOut := wantExit(t, 2, "call", "method", "--yes", "-e", ts.url, "--object", object, "--method", method,
 			"--arg-json", `[[1, 65536]]`)
 		wantContains(t, errOut, "argument 0 (u16): element 1: 65536 is out of range for UInt16")
-		_, errOut = wantExit(t, 2, "call", "method", "-e", ts.url, "--object", object, "--method", method,
+		_, errOut = wantExit(t, 2, "call", "method", "--yes", "-e", ts.url, "--object", object, "--method", method,
 			"--arg-json", `[5]`)
 		wantContains(t, errOut, "expected an array of UInt16, got a scalar")
 	})
 
 	t.Run("json arguments", func(t *testing.T) {
 		es, object, echo := startMethodServer(t)
-		res := runJSON[model.CallResult](t, "call", "method", "-e", es.url, "--object", object, "--method", echo,
+		res := runJSON[model.CallResult](t, "call", "method", "--yes", "-e", es.url, "--object", object, "--method", echo,
 			"--arg-json", `[5, "hello", true]`)
 		if res.Status != "Good" || len(res.OutputArguments) != 3 || res.OutputArguments[0] != float64(5) || res.OutputArguments[1] != "hello" || res.OutputArguments[2] != true {
 			t.Errorf("--arg-json: %+v", res)
@@ -242,13 +242,13 @@ func TestE2E_CallMethod(t *testing.T) {
 		if err := os.WriteFile(file, []byte(`["a", 1.5, null]`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		res = runJSON[model.CallResult](t, "call", "method", "-e", es.url, "--object", object, "--method", echo, "--arg-file", file)
+		res = runJSON[model.CallResult](t, "call", "method", "--yes", "-e", es.url, "--object", object, "--method", echo, "--arg-file", file)
 		if len(res.OutputArguments) != 3 || res.OutputArguments[0] != "a" || res.OutputArguments[1] != 1.5 || res.OutputArguments[2] != nil {
 			t.Errorf("--arg-file: %+v", res)
 		}
 
 		// An argument without a type in --types is a string.
-		res = runJSON[model.CallResult](t, "call", "method", "-e", es.url, "--object", object, "--method", echo,
+		res = runJSON[model.CallResult](t, "call", "method", "--yes", "-e", es.url, "--object", object, "--method", echo,
 			"--arg", "7", "--arg", "8", "--arg", "9", "--types", "int32")
 		if len(res.OutputArguments) != 3 || res.OutputArguments[0] != float64(7) || res.OutputArguments[1] != "8" || res.OutputArguments[2] != "9" {
 			t.Errorf("--arg without --types: %+v", res)
@@ -261,10 +261,10 @@ func TestE2E_CallMethod(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, args := range [][]string{
-			{"call", "method", "-e", ep, "--method", add},
-			{"call", "method", "-e", ep, "--object", demo},
-			{"call", "method", "-e", ep, "--object", "bogus", "--method", add},
-			{"call", "method", "-e", ep, "--object", demo, "--method", "bogus"},
+			{"call", "method", "--yes", "-e", ep, "--method", add},
+			{"call", "method", "--yes", "-e", ep, "--object", demo},
+			{"call", "method", "--yes", "-e", ep, "--object", "bogus", "--method", add},
+			{"call", "method", "--yes", "-e", ep, "--object", demo, "--method", "bogus"},
 			call("--arg", "x", "--types", "int32"),
 			call("--arg-json", "[1,"),
 			call("--arg-file", filepath.Join(t.TempDir(), "missing.json")),
@@ -275,6 +275,6 @@ func TestE2E_CallMethod(t *testing.T) {
 				t.Errorf("%v: no error message", args)
 			}
 		}
-		wantExit(t, 4, "call", "method", "-e", "opc.tcp://"+freeAddr(t), "--object", demo, "--method", add, "--timeout", "2s")
+		wantExit(t, 4, "call", "method", "--yes", "-e", "opc.tcp://"+freeAddr(t), "--object", demo, "--method", add, "--timeout", "2s")
 	})
 }

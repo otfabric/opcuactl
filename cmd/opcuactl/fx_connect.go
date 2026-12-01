@@ -22,7 +22,10 @@ import (
 // (§6.2.5).
 
 func newFxConnectCmd() *cobra.Command {
-	var ac, request string
+	var (
+		ac, request string
+		yes         bool
+	)
 	cmd := &cobra.Command{
 		Use:   "connect",
 		Short: "Establish a connection endpoint of an AutomationComponent (EstablishConnections)",
@@ -95,11 +98,14 @@ aborted call failed with BadUserAccessDenied; 9 when the server refuses
 the call itself to the user; 2 for a request file that is not valid and 3 for
 one that cannot be read.
 
+The command asks on a terminal, and needs --yes without one (exit 13); a request
+with the Verify commands only changes nothing and does not ask.
+
 Examples:
   opcuactl fx connect -e opc.tcp://localhost:4855 \
-    --ac "nsu=urn:example:uafx:controller;i=1000" --request connect.yaml
+    --ac "nsu=urn:example:uafx:controller;i=1000" --request connect.yaml --yes
   opcuactl fx connect -e opc.tcp://localhost:4855 \
-    --ac "ns=2;i=1000" --request verify.json --format json`,
+    --ac "ns=2;i=1000" --request verify.json --format json --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f, err := readFxRequest(request)
@@ -107,8 +113,14 @@ Examples:
 				return err
 			}
 			// The commands are checked before connecting.
-			if _, err := fxCommandMask(f.Commands); err != nil {
+			mask, err := fxCommandMask(f.Commands)
+			if err != nil {
 				return exitCode(exitUsage, err)
+			}
+			// A request that only verifies changes nothing.
+			verify := mask&^(uafx.VerifyAssetCmd|uafx.VerifyFunctionalEntityCmd) == 0
+			if ok, err := confirmChange(yes || verify, fmt.Sprintf("Run %s on the AutomationComponent %s of %s?", mask, ac, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				b, acID, err := fxBuilder(ctx, c, ac)
@@ -132,6 +144,7 @@ Examples:
 	cmd.Flags().StringVar(&request, "request", "", "The request: a JSON or YAML file")
 	_ = cmd.MarkFlagRequired("ac")
 	_ = cmd.MarkFlagRequired("request")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -139,6 +152,7 @@ func newFxCloseCmd() *cobra.Command {
 	var (
 		ac     string
 		remove bool
+		yes    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "close <connection endpoint>...",
@@ -158,11 +172,18 @@ status of the call; 9 when the server refuses the call to the user.
 Examples:
   opcuactl fx close -e opc.tcp://localhost:4855 \
     --ac "nsu=urn:example:uafx:controller;i=1000" \
-    "nsu=urn:example:uafx:controller;i=1300"
+    "nsu=urn:example:uafx:controller;i=1300" --yes
   opcuactl fx close -e opc.tcp://localhost:4855 --ac "ns=2;i=1000" \
-    "ns=2;i=5001" "ns=2;i=5002" --remove`,
+    "ns=2;i=5001" "ns=2;i=5002" --remove --yes`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, endpoints []string) error {
+			question := "Close %s of the AutomationComponent %s of %s?"
+			if remove {
+				question = "Close and remove %s of the AutomationComponent %s of %s?"
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf(question, strings.Join(endpoints, ", "), ac, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				b, acID, err := fxBuilder(ctx, c, ac)
 				if err != nil {
@@ -196,6 +217,7 @@ Examples:
 	cmd.Flags().StringVar(&ac, "ac", "", "NodeId of the AutomationComponent (ns=<index>;... or nsu=<uri>;...)")
 	cmd.Flags().BoolVar(&remove, "remove", false, "Also remove the endpoint and what EstablishConnections created for it")
 	_ = cmd.MarkFlagRequired("ac")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

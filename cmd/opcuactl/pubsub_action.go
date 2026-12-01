@@ -99,31 +99,39 @@ type pubsubActionSetup struct {
 	compress bool
 }
 
-// setup validates the shared flags. It does not open anything but the
-// key source; close stops it.
+// setup validates the shared flags and opens the key source; close stops it.
 func (f *pubsubActionFlags) setup(ctx context.Context) (*pubsubActionSetup, func(), error) {
-	noop := func() {}
+	s, err := f.prepare()
+	if err != nil {
+		return nil, nil, err
+	}
+	closeKeys, err := f.openKeys(ctx, s)
+	return s, closeKeys, err
+}
+
+// prepare validates the shared flags. It does not open anything.
+func (f *pubsubActionFlags) prepare() (*pubsubActionSetup, error) {
 	enc, err := parse.ParsePubSubEncoding(f.encoding, false)
 	if err != nil {
-		return nil, noop, exitCode(exitUsage, err)
+		return nil, exitCode(exitUsage, err)
 	}
 	mode, err := parse.MessageSecurity(f.sf.mode)
 	if err != nil {
-		return nil, noop, exitCode(exitUsage, err)
+		return nil, exitCode(exitUsage, err)
 	}
 	if err := f.gf.validate(); err != nil {
-		return nil, noop, err
+		return nil, err
 	}
 	tcfg, err := f.tf.config(enc)
 	if err != nil {
-		return nil, noop, err
+		return nil, err
 	}
 	pid, err := parse.PublisherID(f.publisherID)
 	if err != nil {
-		return nil, noop, exitCode(exitUsage, err)
+		return nil, exitCode(exitUsage, err)
 	}
 	if f.writerID == 0 {
-		return nil, noop, exitCodef(exitUsage, "--writer-id must not be 0")
+		return nil, exitCodef(exitUsage, "--writer-id must not be 0")
 	}
 	scheme, _ := transport.Scheme(tcfg.URL)
 	s := &pubsubActionSetup{enc: enc, mapping: pubsub.MappingUADP, transport: tcfg, broker: isBrokerScheme(scheme),
@@ -132,15 +140,15 @@ func (f *pubsubActionFlags) setup(ctx context.Context) (*pubsubActionSetup, func
 		s.mapping = pubsub.MappingJSON
 	}
 	if s.compress, err = checkJSONCompression(f.jsonCompression, enc, tcfg.URL); err != nil {
-		return nil, noop, err
+		return nil, err
 	}
 	switch {
 	case mode > ua.MessageSecurityModeNone && enc == parse.EncodingJSON:
-		return nil, noop, exitCodef(exitUsage, "--message-security is only available with the UADP encoding")
+		return nil, exitCodef(exitUsage, "--message-security is only available with the UADP encoding")
 	case mode == ua.MessageSecurityModeNone && (f.sf.group != "" || f.sf.keysFile != ""):
-		return nil, noop, exitCodef(exitUsage, "--security-group/--keys-file need --message-security sign or sign-and-encrypt")
+		return nil, exitCodef(exitUsage, "--security-group/--keys-file need --message-security sign or sign-and-encrypt")
 	case mode > ua.MessageSecurityModeNone && f.sf.group == "" && f.sf.keysFile == "":
-		return nil, noop, exitCodef(exitUsage, "--message-security %s needs --security-group or --keys-file", f.sf.mode)
+		return nil, exitCodef(exitUsage, "--message-security %s needs --security-group or --keys-file", f.sf.mode)
 	}
 	if s.broker {
 		if s.requestAddress == "" {
@@ -148,20 +156,30 @@ func (f *pubsubActionFlags) setup(ctx context.Context) (*pubsubActionSetup, func
 		}
 	} else if s.requestAddress != "" {
 		if rs, err := transport.Scheme(s.requestAddress); err != nil || rs != scheme {
-			return nil, noop, exitCodef(exitUsage, "--request-address %q must be a %s:// address like --url", s.requestAddress, scheme)
+			return nil, exitCodef(exitUsage, "--request-address %q must be a %s:// address like --url", s.requestAddress, scheme)
 		}
 	}
-	closeKeys := noop
-	if mode > ua.MessageSecurityModeNone {
-		if s.keys, closeKeys, err = f.sf.keySource(ctx); err != nil {
-			return nil, noop, err
-		}
-		s.groupID = f.sf.group
-		if ring, ok := s.keys.(*security.KeyRing); ok && s.groupID == "" {
-			s.groupID = ring.SecurityGroupID()
-		}
+	return s, nil
+}
+
+// openKeys opens the key source of secured messages, which pulls the keys
+// from the SKS without --keys-file; close stops it.
+func (f *pubsubActionFlags) openKeys(ctx context.Context, s *pubsubActionSetup) (func(), error) {
+	if s.mode == ua.MessageSecurityModeNone {
+		return func() {}, nil
 	}
-	return s, closeKeys, nil
+	var (
+		closeKeys func()
+		err       error
+	)
+	if s.keys, closeKeys, err = f.sf.keySource(ctx); err != nil {
+		return nil, err
+	}
+	s.groupID = f.sf.group
+	if ring, ok := s.keys.(*security.KeyRing); ok && s.groupID == "" {
+		s.groupID = ring.SecurityGroupID()
+	}
+	return closeKeys, nil
 }
 
 // connection returns the PubSubConnection of the runtime, with PublisherId

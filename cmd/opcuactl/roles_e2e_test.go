@@ -49,7 +49,7 @@ func TestE2E_Roles(t *testing.T) {
 	}
 
 	// A change needs --yes without a terminal, and a yes with one.
-	fail(exitUsage, []string{"roles", "grant", "Operator", "--identity", "user:joe"}, "--yes")
+	fail(exitSafety, []string{"roles", "grant", "Operator", "--identity", "user:joe"}, "--yes")
 	t.Run("declined", func(t *testing.T) {
 		answerPrompt(t, "n")
 		if _, errOut, err := runCLI(t, append([]string{"roles", "grant", "Operator", "--identity", "user:joe"}, admin...)...); err != nil {
@@ -108,7 +108,7 @@ func TestE2E_Roles(t *testing.T) {
 	fail(exitUsage, []string{"roles", "grant", "Operator", "--yes"}, "nothing to add")
 	fail(exitUsage, []string{"roles", "set", "Operator", "--yes"}, "nothing to set")
 	for _, c := range [][]string{{"add", "x"}, {"remove", "x"}, {"set", "x", "--endpoints-exclude"}} {
-		fail(exitUsage, append([]string{"roles"}, c...), "--yes")
+		fail(exitSafety, append([]string{"roles"}, c...), "--yes")
 	}
 
 	// Without the SecurityAdmin role, and over a channel that is not encrypted.

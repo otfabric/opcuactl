@@ -369,8 +369,8 @@ func TestE2E_HistoryEventUpdates(t *testing.T) {
 
 	t.Run("usage", func(t *testing.T) {
 		u := []string{"history", "update-events", "-e", ep, "-n", demo, "--yes"}
-		wantExit(t, 2, "history", "update-events", "-e", ep, "--event", `{"Message":"x"}`)
-		wantExit(t, 2, "history", "update-events", "-e", ep, "-n", "ns=1;x=", "--event", `{"Message":"x"}`)
+		wantExit(t, 2, "history", "update-events", "--yes", "-e", ep, "--event", `{"Message":"x"}`)
+		wantExit(t, 2, "history", "update-events", "--yes", "-e", ep, "-n", "ns=1;x=", "--event", `{"Message":"x"}`)
 		wantExit(t, 2, u...)
 		wantExit(t, 2, append(u, "--mode", "upsert", "--event", `{"Message":"x"}`)...)
 		wantExit(t, 2, append(u, "--event", `{"Message":`)...)

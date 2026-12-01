@@ -53,7 +53,7 @@ func TestE2E_DiscoverRegister(t *testing.T) {
 	secure := []string{"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", id.certFile, "--key", id.keyFile, "--trusted-cert", certOut}
 	register := func(extra ...string) []string {
-		return append(append([]string{"discover", "register", "-e", url, "--discovery-url", "opc.tcp://registrant.example:4841"}, secure...), extra...)
+		return append(append([]string{"discover", "register", "--yes", "-e", url, "--discovery-url", "opc.tcp://registrant.example:4841"}, secure...), extra...)
 	}
 
 	t.Run("register", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestE2E_DiscoverRegister(t *testing.T) {
 	})
 
 	t.Run("insecure is refused", func(t *testing.T) {
-		_, _, err := runCLI(t, "discover", "register", "-e", url, "--discovery-url", "opc.tcp://x:1",
+		_, _, err := runCLI(t, "discover", "register", "--yes", "-e", url, "--discovery-url", "opc.tcp://x:1",
 			"--server-uri", registrant, "--security-policy", "None", "--insecure-no-security")
 		if err == nil || ExitCode(err) != exitProtocol {
 			t.Fatalf("exit %d (%v), want %d", ExitCode(err), err, exitProtocol)
@@ -109,7 +109,7 @@ func TestE2E_DiscoverRegisterInsecure(t *testing.T) {
 	lds := startServe(t, "--lds", "--lds-allow-insecure-registration", "--no-demo", "--application-uri", "urn:otfabric:opcuactl:test:lds2")
 	url := lds.url(t, "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary")
 	const uri = "urn:otfabric:opcuactl:test:insecure"
-	out := mustRun(t, "discover", "register", "-e", url, "--discovery-url", "opc.tcp://x:4841", "--server-uri", uri,
+	out := mustRun(t, "discover", "register", "--yes", "-e", url, "--discovery-url", "opc.tcp://x:4841", "--server-uri", uri,
 		"--security-policy", "None", "--insecure-no-security", "--server-type", "clientandserver", "--mdns-name", "insecure")
 	wantContains(t, out, "Registered "+uri, "None")
 	if uris := registeredURIs(t, url); !containsURI(uris, uri) {
@@ -163,7 +163,7 @@ func TestDiscoverRegisterFlags(t *testing.T) {
 		{"missing cert", []string{"-e", deadEndpoint, "--discovery-url", "opc.tcp://x:1", "--cert", filepath.Join(dir, "none"), "--key", noURI.keyFile}, "--cert"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, _, err := runCLI(t, append([]string{"discover", "register"}, c.args...)...)
+			_, _, err := runCLI(t, append([]string{"discover", "register", "--yes"}, c.args...)...)
 			code := exitUsage
 			if c.name == "missing cert" {
 				code = exitInvalidInput
@@ -174,7 +174,7 @@ func TestDiscoverRegisterFlags(t *testing.T) {
 		})
 	}
 	// The ServerUri of --cert is the default.
-	_, _, err := runCLI(t, "discover", "register", "-e", deadEndpoint, "--discovery-url", "opc.tcp://x:1", "--cert", noURI.certFile, "--key", noURI.keyFile)
+	_, _, err := runCLI(t, "discover", "register", "--yes", "-e", deadEndpoint, "--discovery-url", "opc.tcp://x:1", "--cert", noURI.certFile, "--key", noURI.keyFile)
 	if err == nil || ExitCode(err) != exitTransport {
 		t.Errorf("with the URI of --cert: exit %d (%v), want %d", ExitCode(err), err, exitTransport)
 	}
@@ -186,7 +186,7 @@ func TestDiscoverRegisterFlags(t *testing.T) {
 func TestE2E_DiscoverRegisterNotLDS(t *testing.T) {
 	s := startServe(t, "--no-demo")
 	url := s.url(t, "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary")
-	_, errOut, err := runCLI(t, "discover", "register", "-e", url, "--discovery-url", "opc.tcp://x:4841", "--server-uri", "urn:x",
+	_, errOut, err := runCLI(t, "discover", "register", "--yes", "-e", url, "--discovery-url", "opc.tcp://x:4841", "--server-uri", "urn:x",
 		"--security-policy", "None", "--insecure-no-security")
 	if err == nil || ExitCode(err) != exitUnsupported {
 		t.Fatalf("exit %d (%v), want %d\n%s", ExitCode(err), err, exitUnsupported, errOut)

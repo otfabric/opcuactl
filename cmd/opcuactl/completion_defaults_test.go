@@ -57,7 +57,7 @@ func TestCompleteEnumFlagPerGroup(t *testing.T) {
 	wantCandidates(t, []string{"discover", "servers", "--capability", ""}, "DA", "HD", "LDS")
 	wantCandidates(t, []string{"browse", "refs", "--direction", ""}, "forward", "inverse", "both")
 	wantCandidates(t, []string{"find", "node", "--endpoint", "opc"}, "opc.tcp://", "opc.wss://", "opc.https://")
-	wantCandidates(t, []string{"write", "value", "--type", ""}, "bool", "double", "string")
+	wantCandidates(t, []string{"write", "value", "--yes", "--type", ""}, "bool", "double", "string")
 	wantCandidates(t, []string{"monitor", "value", "--trigger", ""}, "status", "status-value")
 	wantCandidates(t, []string{"history", "value", "--mode", ""}, "raw", "processed", "attime")
 	wantCandidates(t, []string{"alarms", "list", "--state", ""}, "active", "unacked")
@@ -66,7 +66,7 @@ func TestCompleteEnumFlagPerGroup(t *testing.T) {
 	wantCandidates(t, []string{"gds", "pull", "status", "--type", ""}, "rsa", "ecc-p256")
 	wantCandidates(t, []string{"pubsub", "publish", "--qos", ""}, "0", "1", "2")
 	wantCandidates(t, []string{"pubsub", "subscribe", "--url", ""}, "opc.udp://", "mqtt://", "amqp://")
-	wantCandidates(t, []string{"pubsub", "config", "add-writer-group", "--encoding", ""}, "uadp", "json")
+	wantCandidates(t, []string{"pubsub", "config", "add-writer-group", "--yes", "--encoding", ""}, "uadp", "json")
 	wantCandidates(t, []string{"pubsub", "config", "export", "--ua-encoding", ""}, "json", "xml")
 	wantCandidates(t, []string{"pubsub", "config", "remove", ""}, "connection", "writer", "dataset")
 	wantCandidates(t, []string{"serve", "--log-level", ""}, "debug", "info")
@@ -81,7 +81,7 @@ func TestCompleteFilesAndArgs(t *testing.T) {
 	if got, d := complete(t, "serve", "--nodeset", ""); !slices.Equal(got, []string{"xml"}) || d != ext {
 		t.Errorf("serve --nodeset: %v %s", got, d)
 	}
-	if got, d := complete(t, "gds", "trustlist", "add", ""); !slices.Contains(got, "crl") || d != ext {
+	if got, d := complete(t, "gds", "trustlist", "add", "--yes", ""); !slices.Contains(got, "crl") || d != ext {
 		t.Errorf("gds trustlist add <cert>: %v %s", got, d)
 	}
 	if _, d := complete(t, "gds", "trustlist", "get", "--out", ""); d != fmt.Sprintf(":%d", cobra.ShellCompDirectiveFilterDirs) {
@@ -90,7 +90,7 @@ func TestCompleteFilesAndArgs(t *testing.T) {
 	if _, d := complete(t, "get", "value", "--timeout", ""); d != noFile {
 		t.Errorf("--timeout: %s, want no file completion", d)
 	}
-	if _, d := complete(t, "alarms", "ack", ""); d != noFile {
+	if _, d := complete(t, "alarms", "ack", "--yes", ""); d != noFile {
 		t.Errorf("alarms ack <conditionId>: %s, want no file completion", d)
 	}
 }

@@ -49,12 +49,14 @@ path fx cm list prints: its Folders and Name joined by "/".
 Most servers grant these Methods to the Role ConfigureAdmin only (Part 3
 §4.9.2); a refusal is exit 9.
 
+process, edit and import ask on a terminal, and need --yes without one (exit 13).
+
 Examples:
   opcuactl fx cm list -e opc.tcp://localhost:4856
   opcuactl fx cm export -e opc.tcp://localhost:4856 --out sets.bin
-  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add
-  opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1 --wait 30s
-  opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow1/PublishingInterval=50`,
+  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add --yes
+  opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1 --wait 30s --yes
+  opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow1/PublishingInterval=50 --yes`,
 	}
 	cmd.AddCommand(newFxCMListCmd(), newFxCMProcessCmd(), newFxCMEditCmd(), newFxCMExportCmd(), newFxCMImportCmd())
 	return cmd
@@ -196,6 +198,7 @@ func newFxCMProcessCmd() *cobra.Command {
 	var (
 		action string
 		wait   time.Duration
+		yes    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "process <set>...",
@@ -226,8 +229,8 @@ established; 5 when --wait ran out; 8 when the server has no such
 Method; 9 when the server refuses the call to the user.
 
 Examples:
-  opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1
-  opcuactl fx cm process -e opc.tcp://localhost:4856 --action remove "nsu=http://opcfoundation.org/UA/FX/CM/;s=cm.set:Plant/Line1" --wait 30s`,
+  opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1 --yes
+  opcuactl fx cm process -e opc.tcp://localhost:4856 --action remove "nsu=http://opcfoundation.org/UA/FX/CM/;s=cm.set:Plant/Line1" --wait 30s --yes`,
 		Args: cobra.MinimumNArgs(1),
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			if _, ok := cmProcessActions[action]; !ok {
@@ -243,6 +246,9 @@ Examples:
 			timeout := connCfg.Timeout
 			if timeout > 0 && wait > 0 {
 				timeout += wait
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Process %s (%s) on %s?", strings.Join(args, ", "), action, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withCMTimeout(timeout, func(ctx context.Context, x *cmClient) error {
 				sets, err := x.resolve(ctx, args)
@@ -266,6 +272,7 @@ Examples:
 	cmd.Flags().StringVar(&action, "action", "", "What to do: "+actionNames(cmProcessActions))
 	cmd.Flags().DurationVar(&wait, "wait", 0, "Wait up to this long for each set to leave Processing (0: do not wait)")
 	_ = cmd.MarkFlagRequired("action")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -384,7 +391,10 @@ func answered(err error) bool {
 }
 
 func newFxCMEditCmd() *cobra.Command {
-	var writes []string
+	var (
+		writes []string
+		yes    bool
+	)
 	cmd := &cobra.Command{
 		Use:   "edit <set> --write <path>=<value>...",
 		Short: "Change the configurable Variables of a set and commit them as its next Version",
@@ -433,7 +443,7 @@ path is not found, is ambiguous or is not a Variable; 9 when the server
 refuses the user.
 
 Examples:
-  opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow1/PublishingInterval=50`,
+  opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow1/PublishingInterval=50 --yes`,
 		Args: cobra.ExactArgs(1),
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			if len(writes) == 0 {
@@ -447,6 +457,9 @@ Examples:
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if ok, err := confirmChange(yes, fmt.Sprintf("Write %s to %s of %s and commit it?", strings.Join(writes, ", "), args[0], connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withCM(func(ctx context.Context, x *cmClient) error {
 				sets, err := x.resolve(ctx, args)
 				if err != nil {
@@ -458,6 +471,7 @@ Examples:
 		},
 	}
 	cmd.Flags().StringArrayVar(&writes, "write", nil, "<path>=<value>: a Variable below the set and its new value (repeatable)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -1011,6 +1025,7 @@ func newFxCMImportCmd() *cobra.Command {
 		file     string
 		ops      []string
 		complete bool
+		yes      bool
 	)
 	cmd := &cobra.Command{
 		Use:   "import",
@@ -1041,8 +1056,8 @@ Table F.39; 3 when the file cannot be read or decoded or is too large; 2 when --
 ConnectionManager or file; 9 when the server refuses the user.
 
 Examples:
-  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add
-  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op replace,add --require-complete`,
+  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add --yes
+  opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op replace,add --require-complete --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			data, err := readBounded(file, cmMaxFileSize)
@@ -1061,6 +1076,9 @@ Examples:
 			operations, err := cmImportOps(ops, len(sets))
 			if err != nil {
 				return exitCode(exitUsage, err)
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Apply the %d set(s) of %s to %s (%s)?", len(sets), file, connCfg.Endpoint, strings.Join(ops, ", "))); !ok {
+				return err
 			}
 			return withCM(func(ctx context.Context, x *cmClient) error {
 				f, err := x.file(ctx)
@@ -1097,6 +1115,7 @@ Examples:
 	cmd.Flags().BoolVar(&complete, "require-complete", false, "Apply all operations or none (RequireCompleteUpdate)")
 	_ = cmd.MarkFlagRequired("file")
 	_ = cmd.MarkFlagRequired("op")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

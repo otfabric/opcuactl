@@ -210,7 +210,7 @@ func TestPFXPasswordSources(t *testing.T) {
 // generates.
 func TestKeyPasswordSources(t *testing.T) {
 	csr := filepath.Join(t.TempDir(), "missing.csr")
-	base := []string{"gds", "pull", "request", "ns=1;i=1", "-e", deadEndpoint, "--timeout", "2s"}
+	base := []string{"gds", "pull", "request", "--yes", "ns=1;i=1", "-e", deadEndpoint, "--timeout", "2s"}
 	for _, c := range []struct {
 		name    string
 		extra   []string

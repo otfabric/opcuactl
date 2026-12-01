@@ -38,18 +38,21 @@ their NodeId, as printed by "pubsub config show" and by the add commands.
 
 Examples:
   opcuactl pubsub config show -e opc.tcp://localhost:4840
-  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name UDP --url opc.udp://224.0.0.22:4840 --publisher-id 2234
-  opcuactl pubsub config add-dataset -e opc.tcp://localhost:4840 --name Plant --var Temp="ns=1;s=Temp"
-  opcuactl pubsub config add-writer-group -e opc.tcp://localhost:4840 --connection "ns=1;i=50000" --name G --writer-group-id 100 --interval 500ms
-  opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=1;i=50010" --name W --writer-id 1 --dataset Plant
-  opcuactl pubsub config disable -e opc.tcp://localhost:4840 --node "ns=1;i=50010"
-  opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000"
-  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --response R:Int32 --target 1:Run
+  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name UDP --url opc.udp://224.0.0.22:4840 --publisher-id 2234 --yes
+  opcuactl pubsub config add-dataset -e opc.tcp://localhost:4840 --name Plant --var Temp="ns=1;s=Temp" --yes
+  opcuactl pubsub config add-writer-group -e opc.tcp://localhost:4840 --connection "ns=1;i=50000" --name G --writer-group-id 100 --interval 500ms --yes
+  opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=1;i=50010" --name W --writer-id 1 --dataset Plant --yes
+  opcuactl pubsub config disable -e opc.tcp://localhost:4840 --node "ns=1;i=50010" --yes
+  opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000" --yes
+  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --response R:Int32 --target 1:Run --yes
   opcuactl pubsub config export -e opc.tcp://localhost:4840
   opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --dry-run
 
 export, import, reserve-ids and add-action use the PubSubConfiguration file of the
-server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later).`,
+server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later).
+
+The commands that change the configuration ask on a terminal, and need --yes
+without one (exit 13); reserve-ids and the reads do not.`,
 	}
 	cmd.AddCommand(
 		newPubSubConfigShowCmd(),
@@ -295,6 +298,7 @@ func writeAdded(kind, name string, nid *ua.NodeID, results []model.PubSubResult)
 func newPubSubAddConnectionCmd() *cobra.Command {
 	var name, url, publisherID, encoding, iface, mqttVersion, jsonCompression string
 	var props []string
+	var yes bool
 	cmd := &cobra.Command{
 		Use:   "add-connection",
 		Short: "Add a PubSubConnection (AddConnection)",
@@ -315,12 +319,12 @@ messages gzip compressed (application/json+gzip, Part 14 §7.3.4.9.1; the
 go-opcua connection property JsonCompression).
 
 Examples:
-  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name UDP --url opc.udp://224.0.0.22:4840 --publisher-id 2234
-  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Broker --url mqtt://broker:1883 --encoding json --publisher-id str:line1
-  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name MQTT5 --url mqtt://broker:1883 --mqtt-version 5.0 --publisher-id 7
+  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name UDP --url opc.udp://224.0.0.22:4840 --publisher-id 2234 --yes
+  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Broker --url mqtt://broker:1883 --encoding json --publisher-id str:line1 --yes
+  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name MQTT5 --url mqtt://broker:1883 --mqtt-version 5.0 --publisher-id 7 --yes
   opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name AMQP --url amqp://rabbitmq:5672 --publisher-id 7 \
-      --transport-property connection-hostname=vhost:plant
-  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name ETH --url opc.eth://01-00-5E-00-00-01 --interface eth0 --publisher-id 7`,
+      --transport-property connection-hostname=vhost:plant --yes
+  opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name ETH --url opc.eth://01-00-5E-00-00-01 --interface eth0 --publisher-id 7 --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if name == "" || url == "" {
@@ -392,6 +396,9 @@ Examples:
 			if compress {
 				pubsub.SetJSONCompression(cfg, mqtttransport.CompressionGzip)
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the PubSub connection %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				nid, err := r.AddConnection(ctx, cfg)
 				if err != nil {
@@ -411,12 +418,14 @@ Examples:
 	cmd.Flags().StringVar(&jsonCompression, "json-compression", "", "Compress JSON messages over MQTT 5.0 (none|gzip): the JsonCompression connection property")
 	_ = cmd.RegisterFlagCompletionFunc("mqtt-version", fixedCompletion(pubsubMQTTVersionValues))
 	_ = cmd.RegisterFlagCompletionFunc("json-compression", fixedCompletion(pubsubJSONCompressionValues))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
 func newPubSubAddDataSetCmd() *cobra.Command {
 	var name string
 	var vars []string
+	var yes bool
 	cmd := &cobra.Command{
 		Use:   "add-dataset",
 		Short: "Add a published data set of variables (AddPublishedDataItems)",
@@ -426,7 +435,7 @@ variable; variables with a Bad status are not part of the data set.
 
 Example:
   opcuactl pubsub config add-dataset -e opc.tcp://localhost:4840 --name Plant \
-      --var Temp="ns=1;s=Temp" --var Level="ns=1;s=Level"`,
+      --var Temp="ns=1;s=Temp" --var Level="ns=1;s=Level" --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if name == "" || len(vars) == 0 {
@@ -445,6 +454,9 @@ Example:
 				}
 				aliases[i] = alias
 				pvs[i] = &ua.PublishedVariableDataType{PublishedVariable: nid, AttributeID: ua.AttributeIDValue}
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the published data set %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				res, err := r.AddPublishedDataItems(ctx, name, aliases, nil, pvs)
@@ -465,6 +477,7 @@ Example:
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Data set name")
 	cmd.Flags().StringArrayVar(&vars, "var", nil, "Published variable Field=NodeId (repeatable)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -486,6 +499,7 @@ func newPubSubAddWriterGroupCmd() *cobra.Command {
 		groupID                                        uint16
 		interval                                       time.Duration
 		keepAlive                                      time.Duration
+		yes                                            bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add-writer-group",
@@ -497,7 +511,7 @@ messages with the keys of a SecurityGroup.
 
 Example:
   opcuactl pubsub config add-writer-group -e opc.tcp://localhost:4840 --connection "ns=1;i=50000" \
-      --name G --writer-group-id 100 --interval 500ms`,
+      --name G --writer-group-id 100 --interval 500ms --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			connID, err := requireNode("connection", conn)
@@ -533,6 +547,9 @@ Example:
 			if mode > ua.MessageSecurityModeNone {
 				pubsub.Secure(cfg, mode, secGroup)
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the WriterGroup %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				nid, err := r.AddWriterGroup(ctx, connID, cfg)
 				if err != nil {
@@ -553,6 +570,7 @@ Example:
 	f.StringVar(&secMode, "message-security", "none", "Message security (none|sign|sign-and-encrypt)")
 	f.StringVar(&secGroup, "security-group", "", "SecurityGroupId of the keys")
 	_ = cmd.RegisterFlagCompletionFunc("message-security", fixedCompletion(pubsubMessageSecurityValues))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -561,6 +579,7 @@ func newPubSubAddWriterCmd() *cobra.Command {
 		group, name, dataSet, queue, metaQueue, fieldEncoding string
 		writerID                                              uint16
 		keyFrames                                             uint32
+		yes                                                   bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add-writer",
@@ -571,7 +590,7 @@ frames; --queue and --metadata-queue are its broker queues (MQTT topics, AMQP ad
 
 Example:
   opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=1;i=50010" \
-      --name W --writer-id 1 --dataset Plant`,
+      --name W --writer-id 1 --dataset Plant --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			groupID, err := requireNode("group", group)
@@ -590,6 +609,9 @@ Example:
 			cfg.DataSetFieldContentMask = mask
 			if queue != "" || metaQueue != "" {
 				pubsub.SetWriterQueue(cfg, queue, metaQueue)
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the DataSetWriter %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				nid, err := r.AddDataSetWriter(ctx, groupID, cfg)
@@ -610,11 +632,13 @@ Example:
 	f.StringVar(&queue, "queue", "", "Broker queue of the writer (MQTT topic, AMQP address)")
 	f.StringVar(&metaQueue, "metadata-queue", "", "Broker queue the DataSetMetaData is announced on")
 	_ = cmd.RegisterFlagCompletionFunc("field-encoding", fixedCompletion(pubsubFieldEncodingValues))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
 func newPubSubAddReaderGroupCmd() *cobra.Command {
 	var conn, name, secMode, secGroup string
+	var yes bool
 	cmd := &cobra.Command{
 		Use:   "add-reader-group",
 		Short: "Add a ReaderGroup to a connection (AddReaderGroup)",
@@ -623,7 +647,7 @@ func newPubSubAddReaderGroupCmd() *cobra.Command {
 with the keys of a SecurityGroup.
 
 Example:
-  opcuactl pubsub config add-reader-group -e opc.tcp://localhost:4840 --connection "ns=1;i=50000" --name R`,
+  opcuactl pubsub config add-reader-group -e opc.tcp://localhost:4840 --connection "ns=1;i=50000" --name R --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			connID, err := requireNode("connection", conn)
@@ -641,6 +665,9 @@ Example:
 			if mode > ua.MessageSecurityModeNone {
 				pubsub.Secure(cfg, mode, secGroup)
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the ReaderGroup %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				nid, err := r.AddReaderGroup(ctx, connID, cfg)
 				if err != nil {
@@ -656,6 +683,7 @@ Example:
 	f.StringVar(&secMode, "message-security", "none", "Message security (none|sign|sign-and-encrypt)")
 	f.StringVar(&secGroup, "security-group", "", "SecurityGroupId of the keys")
 	_ = cmd.RegisterFlagCompletionFunc("message-security", fixedCompletion(pubsubMessageSecurityValues))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -666,6 +694,7 @@ func newPubSubAddReaderCmd() *cobra.Command {
 		groupID, writerID                          uint16
 		targets                                    []string
 		timeout                                    time.Duration
+		yes                                        bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add-reader",
@@ -679,7 +708,7 @@ writes the received values to these variables).
 Example:
   opcuactl pubsub config add-reader -e opc.tcp://localhost:4840 --group "ns=1;i=50020" --name R \
       --publisher-id 2234 --writer-group-id 100 --writer-id 1 \
-      --field Temp:Double --target "ns=1;s=TempCopy"`,
+      --field Temp:Double --target "ns=1;s=TempCopy" --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			gid, err := requireNode("group", group)
@@ -697,6 +726,18 @@ Example:
 				}
 				pid = parse.PublisherIDValue(p)
 			}
+			tv := make([]*ua.FieldTargetDataType, len(targets))
+			for i, t := range targets {
+				nid, err := parse.NodeIDWithNamespace(t, namespace)
+				if err != nil {
+					return exitCodef(exitUsage, "--target %q: %v", t, err)
+				}
+				tv[i] = pubsub.Target(nid)
+			}
+			// --metadata-node is read from the server: ask before that.
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the DataSetReader %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
+			}
 			md, err := mf.load(context.Background())
 			if err != nil {
 				return err
@@ -705,15 +746,7 @@ Example:
 			if timeout > 0 {
 				cfg.MessageReceiveTimeout = float64(timeout) / float64(time.Millisecond)
 			}
-			if len(targets) > 0 {
-				tv := make([]*ua.FieldTargetDataType, len(targets))
-				for i, t := range targets {
-					nid, err := parse.NodeIDWithNamespace(t, namespace)
-					if err != nil {
-						return exitCodef(exitUsage, "--target %q: %v", t, err)
-					}
-					tv[i] = pubsub.Target(nid)
-				}
+			if len(tv) > 0 {
 				pubsub.SetTargetVariables(cfg, tv...)
 			}
 			if queue != "" || metaQueue != "" {
@@ -739,6 +772,7 @@ Example:
 	f.DurationVar(&timeout, "message-receive-timeout", 0, "MessageReceiveTimeout: the reader goes to Error without messages (0 = none)")
 	f.StringVar(&queue, "queue", "", "Broker queue to read (MQTT topic, AMQP address)")
 	f.StringVar(&metaQueue, "metadata-queue", "", "Broker queue of the DataSetMetaData")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -747,6 +781,7 @@ Example:
 
 func newPubSubRemoveCmd() *cobra.Command {
 	var node, parent string
+	var yes bool
 	cmd := &cobra.Command{
 		Use:       "remove connection|group|writer|reader|dataset",
 		Short:     "Remove a PubSub component",
@@ -760,8 +795,8 @@ func newPubSubRemoveCmd() *cobra.Command {
   dataset     RemovePublishedDataSet (--node: the published data set and its writers)
 
 Examples:
-  opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000"
-  opcuactl pubsub config remove writer -e opc.tcp://localhost:4840 --node "ns=1;i=50011" --parent "ns=1;i=50010"`,
+  opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000" --yes
+  opcuactl pubsub config remove writer -e opc.tcp://localhost:4840 --node "ns=1;i=50011" --parent "ns=1;i=50010" --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kind := strings.ToLower(args[0])
@@ -778,6 +813,9 @@ Examples:
 			case "connection", "dataset":
 			default:
 				return exitCodef(exitUsage, "unknown component %q (%s)", args[0], strings.Join(pubsubRemoveKinds, "|"))
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Remove the %s %s from %s?", kind, nid, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				var err error
@@ -805,11 +843,13 @@ Examples:
 	}
 	cmd.Flags().StringVar(&node, "node", "", "NodeId of the component to remove")
 	cmd.Flags().StringVar(&parent, "parent", "", "NodeId of its connection (group) or group (writer, reader)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
 func newPubSubEnableCmd(enable bool) *cobra.Command {
 	var node string
+	var yes bool
 	use, verb := "enable", "Enable"
 	if !enable {
 		use, verb = "disable", "Disable"
@@ -832,6 +872,13 @@ Examples:
 				if nid, err = requireNode("node", node); err != nil {
 					return err
 				}
+			}
+			what := "the whole PubSub"
+			if nid != nil {
+				what = nid.String()
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s %s of %s?", verb, what, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				var err error
@@ -864,5 +911,6 @@ Examples:
 		},
 	}
 	cmd.Flags().StringVar(&node, "node", "", "NodeId of the component (default: the PublishSubscribe object)")
+	yesFlag(cmd, &yes)
 	return cmd
 }

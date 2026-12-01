@@ -222,7 +222,7 @@ func TestE2E_RequestState(t *testing.T) {
 	args := func(a ...string) []string {
 		return append(append([]string{"diagnostics", "request-state"}, a...), admin...)
 	}
-	refused(t, exitUsage, args("suspended"), "--yes")
+	refused(t, exitSafety, args("suspended"), "--yes")
 	refused(t, exitUsage, args("nothing", "--yes"), "valid: running")
 	refused(t, exitUsage, args("suspended", "--return-time", "x", "--yes"), "--return-time")
 	refused(t, exitProtocol, args("test", "--yes"), "does not accept this state")

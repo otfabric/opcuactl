@@ -172,13 +172,13 @@ func TestE2E_Diagnostics(t *testing.T) {
 	})
 
 	t.Run("enable and disable", func(t *testing.T) {
-		fail(t, "administrator", append([]string{"diagnostics", "disable"}, ep...)...)
-		fail(t, "administrator", append([]string{"diagnostics", "disable"}, operator...)...)
+		fail(t, "administrator", append([]string{"diagnostics", "disable", "--yes"}, ep...)...)
+		fail(t, "administrator", append([]string{"diagnostics", "disable", "--yes"}, operator...)...)
 		if !s.srv.ServerDiagnosticsEnabled() {
 			t.Fatal("an anonymous client disabled the diagnostics")
 		}
 
-		out := run(t, append([]string{"diagnostics", "disable"}, admin...)...)
+		out := run(t, append([]string{"diagnostics", "disable", "--yes"}, admin...)...)
 		wantContains(t, out, "enabled: false")
 		if s.srv.ServerDiagnosticsEnabled() {
 			t.Fatal("still enabled")
@@ -189,7 +189,7 @@ func TestE2E_Diagnostics(t *testing.T) {
 		}
 		wantContains(t, errOut, "disabled (EnabledFlag false)")
 
-		out = run(t, append([]string{"diagnostics", "enable", "--format", "json"}, admin...)...)
+		out = run(t, append([]string{"diagnostics", "enable", "--yes", "--format", "json"}, admin...)...)
 		wantContains(t, out, `"enabled":true`)
 		if !s.srv.ServerDiagnosticsEnabled() {
 			t.Fatal("not enabled")
@@ -237,7 +237,7 @@ func TestE2E_ReturnDiagnostics(t *testing.T) {
 	})
 
 	t.Run("call", func(t *testing.T) {
-		_, errOut, _ := runCLI(t, "call", "method", "-e", s.url, "--object", "i=2253", "--method", missing, "--return-diagnostics", "all")
+		_, errOut, _ := runCLI(t, "call", "method", "--yes", "-e", s.url, "--object", "i=2253", "--method", missing, "--return-diagnostics", "all")
 		wantContains(t, errOut, "Diagnostic (call "+missing+"):")
 	})
 

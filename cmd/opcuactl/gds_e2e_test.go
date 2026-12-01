@@ -188,7 +188,7 @@ func TestE2E_GDS(t *testing.T) {
 		operator := append(secure(cli), "--auth", "username", "--username", "operator", "--password", "op")
 		fail(t, 9, "SecurityAdmin role", append([]string{"gds", "trustlist", "get"}, operator...)...)
 		fail(t, 6, "--security-mode SignAndEncrypt", "gds", "rejected", "-e", s.url, "--auth", "username", "--username", gdsAdmin, "--password", gdsAdminPwd)
-		fail(t, 9, "SecurityAdmin role", append([]string{"gds", "apply"}, operator...)...)
+		fail(t, 9, "SecurityAdmin role", append([]string{"gds", "apply", "--yes"}, operator...)...)
 	})
 
 	t.Run("trustlist get", func(t *testing.T) {
@@ -240,12 +240,12 @@ func TestE2E_GDS(t *testing.T) {
 
 		// --no-apply leaves the change in the transaction of the session,
 		// which the server drops with it.
-		_, errOut, err := ctl.run(t, append([]string{"gds", "trustlist", "add", file, "--no-apply"}, admin...)...)
+		_, errOut, err := ctl.run(t, append([]string{"gds", "trustlist", "add", "--yes", file, "--no-apply"}, admin...)...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		wantContains(t, errOut, "pending")
-		out, errOut, err = ctl.run(t, append([]string{"gds", "trustlist", "add", file, "--no-apply", "--format", "json"}, admin...)...)
+		out, errOut, err = ctl.run(t, append([]string{"gds", "trustlist", "add", "--yes", file, "--no-apply", "--format", "json"}, admin...)...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,7 +255,7 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatalf("--no-apply applied the change: %d trusted", len(trusted()))
 		}
 
-		out = run(t, "gds", "trustlist", "add", file)
+		out = run(t, "gds", "trustlist", "add", "--yes", file)
 		wantContains(t, out, "Added 1 certificate(s) to the trusted certificates", strangerThumb, "changes applied")
 		if len(trusted()) != 2 {
 			t.Fatalf("trusted = %d certificates", len(trusted()))
@@ -270,7 +270,7 @@ func TestE2E_GDS(t *testing.T) {
 			colons = append(colons, strings.ToLower(strangerThumb[i:i+2]))
 		}
 		var res model.GDSResult
-		if err := json.Unmarshal([]byte(run(t, "gds", "trustlist", "remove", strings.Join(colons, ":"), "--format", "json")), &res); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "trustlist", "remove", "--yes", strings.Join(colons, ":"), "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if !res.Applied || res.Action != "remove" || len(res.Thumbprints) != 1 || res.Thumbprints[0] != strangerThumb {
@@ -282,13 +282,13 @@ func TestE2E_GDS(t *testing.T) {
 		if _, _, err := ctl.run(t, strangerRead...); err == nil {
 			t.Fatal("a removed client connected")
 		}
-		fail(t, 6, "not in the trusted certificates", append([]string{"gds", "trustlist", "remove", stranger.certFile}, admin...)...)
-		fail(t, 3, "neither a SHA-1 thumbprint nor a certificate file", append([]string{"gds", "trustlist", "remove", "nope"}, admin...)...)
+		fail(t, 6, "not in the trusted certificates", append([]string{"gds", "trustlist", "remove", "--yes", stranger.certFile}, admin...)...)
+		fail(t, 3, "neither a SHA-1 thumbprint nor a certificate file", append([]string{"gds", "trustlist", "remove", "--yes", "nope"}, admin...)...)
 	})
 
 	t.Run("issuer add and remove", func(t *testing.T) {
 		crlFile := ca.crlFile(t)
-		out := run(t, "gds", "trustlist", "add", "--issuer", ca.certFile, crlFile)
+		out := run(t, "gds", "trustlist", "add", "--yes", "--issuer", ca.certFile, crlFile)
 		wantContains(t, out, "1 certificate(s) and 1 CRL(s) to the issuer certificates", "changes applied")
 		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 1 || !bytes.Equal(tl.IssuerCertificates[0], ca.der) || len(tl.IssuerCrls) != 1 {
 			t.Fatalf("issuers = %d, CRLs = %d", len(tl.IssuerCertificates), len(tl.IssuerCrls))
@@ -296,15 +296,15 @@ func TestE2E_GDS(t *testing.T) {
 		// A newer CRL takes the place of the one before.
 		newer := ca.crl(t)
 		writePEM(t, crlFile, "X509 CRL", newer)
-		run(t, "gds", "trustlist", "add", "--issuer", crlFile, ca.certFile)
+		run(t, "gds", "trustlist", "add", "--yes", "--issuer", crlFile, ca.certFile)
 		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 1 || len(tl.IssuerCrls) != 1 || !bytes.Equal(tl.IssuerCrls[0], newer) {
 			t.Fatalf("issuers = %d, CRLs = %d", len(tl.IssuerCertificates), len(tl.IssuerCrls))
 		}
-		run(t, "gds", "trustlist", "remove", "--issuer", ca.certFile)
+		run(t, "gds", "trustlist", "remove", "--yes", "--issuer", ca.certFile)
 		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 0 || len(tl.IssuerCrls) != 0 {
 			t.Fatalf("issuers = %d", len(tl.IssuerCertificates))
 		}
-		fail(t, 3, "no such file", append([]string{"gds", "trustlist", "add", filepath.Join(t.TempDir(), "missing.der")}, admin...)...)
+		fail(t, 3, "no such file", append([]string{"gds", "trustlist", "add", "--yes", filepath.Join(t.TempDir(), "missing.der")}, admin...)...)
 	})
 
 	t.Run("set", func(t *testing.T) {
@@ -313,7 +313,7 @@ func TestE2E_GDS(t *testing.T) {
 		crlFile := filepath.Join(t.TempDir(), "ca.crl")
 		writePEM(t, crlFile, "X509 CRL", ca.crl(t))
 
-		out := run(t, "gds", "trustlist", "set", dir, stranger.certFile, "--issuer", ca.certFile, "--issuer", crlFile)
+		out := run(t, "gds", "trustlist", "set", "--yes", dir, stranger.certFile, "--issuer", ca.certFile, "--issuer", crlFile)
 		wantContains(t, out, "Wrote the trust list (2 trusted, 0 trusted CRLs, 1 issuers, 1 issuer CRLs)", "changes applied")
 		tl := s.srv.TrustList()
 		if len(tl.TrustedCertificates) != 2 || len(tl.IssuerCertificates) != 1 || len(tl.IssuerCrls) != 1 {
@@ -335,7 +335,7 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatalf("--masks trusted: %d trusted, %d issuers", len(tl.TrustedCertificates), len(tl.IssuerCertificates))
 		}
 		var res model.GDSResult
-		if err := json.Unmarshal([]byte(run(t, "gds", "trustlist", "set", full, "--format", "json")), &res); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "trustlist", "set", "--yes", full, "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if !res.ApplyChangesRequired || !res.Applied {
@@ -345,12 +345,12 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatalf("round trip: %d trusted, %d issuer CRLs", len(tl.TrustedCertificates), len(tl.IssuerCrls))
 		}
 
-		fail(t, 2, "nothing to write", append([]string{"gds", "trustlist", "set"}, admin...)...)
-		fail(t, 2, "--masks does not replace", append([]string{"gds", "trustlist", "set", "--masks", "trusted", cli.certFile, "--issuer", ca.certFile}, admin...)...)
-		fail(t, 2, "no trusted/certs", append([]string{"gds", "trustlist", "set", t.TempDir()}, admin...)...)
-		fail(t, 2, "invalid --masks", append([]string{"gds", "trustlist", "set", "--masks", "x", cli.certFile}, admin...)...)
-		fail(t, 2, "not a certificate or CRL", append([]string{"gds", "trustlist", "set", cli.keyFile}, admin...)...)
-		fail(t, 2, "not a certificate or CRL", append([]string{"gds", "trustlist", "set", cli.certFile, "--issuer", cli.keyFile}, admin...)...)
+		fail(t, 2, "nothing to write", append([]string{"gds", "trustlist", "set", "--yes"}, admin...)...)
+		fail(t, 2, "--masks does not replace", append([]string{"gds", "trustlist", "set", "--yes", "--masks", "trusted", cli.certFile, "--issuer", ca.certFile}, admin...)...)
+		fail(t, 2, "no trusted/certs", append([]string{"gds", "trustlist", "set", "--yes", t.TempDir()}, admin...)...)
+		fail(t, 2, "invalid --masks", append([]string{"gds", "trustlist", "set", "--yes", "--masks", "x", cli.certFile}, admin...)...)
+		fail(t, 2, "not a certificate or CRL", append([]string{"gds", "trustlist", "set", "--yes", cli.keyFile}, admin...)...)
+		fail(t, 2, "not a certificate or CRL", append([]string{"gds", "trustlist", "set", "--yes", cli.certFile, "--issuer", cli.keyFile}, admin...)...)
 		bad := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(bad, "trusted", "crl"), 0o755); err != nil {
 			t.Fatal(err)
@@ -358,7 +358,7 @@ func TestE2E_GDS(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(bad, "trusted", "crl", "x.der"), cli.der, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		fail(t, 2, "a certificate in", append([]string{"gds", "trustlist", "set", bad}, admin...)...)
+		fail(t, 2, "a certificate in", append([]string{"gds", "trustlist", "set", "--yes", bad}, admin...)...)
 		bad = t.TempDir()
 		if err := os.MkdirAll(filepath.Join(bad, "trusted", "certs"), 0o755); err != nil {
 			t.Fatal(err)
@@ -366,15 +366,15 @@ func TestE2E_GDS(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(bad, "trusted", "certs", "x.crl"), ca.crl(t), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		fail(t, 2, "a CRL in", append([]string{"gds", "trustlist", "set", bad}, admin...)...)
-		_, errOut, _ := ctl.run(t, append([]string{"gds", "trustlist", "set", "--masks", "trusted", "--issuer", ca.certFile}, admin...)...)
+		fail(t, 2, "a CRL in", append([]string{"gds", "trustlist", "set", "--yes", bad}, admin...)...)
+		_, errOut, _ := ctl.run(t, append([]string{"gds", "trustlist", "set", "--yes", "--masks", "trusted", "--issuer", ca.certFile}, admin...)...)
 		wantContains(t, errOut, "--masks does not replace")
 	})
 
 	t.Run("csr and update-cert", func(t *testing.T) {
 		dir := t.TempDir()
 		csrFile := filepath.Join(dir, "server.csr")
-		out := run(t, "gds", "csr", "--type", "rsa", "--regenerate", "--out", csrFile)
+		out := run(t, "gds", "csr", "--yes", "--type", "rsa", "--regenerate", "--out", csrFile)
 		wantContains(t, out, "written to "+csrFile, "Subject:", "CN=opcuactl test rsa", serverURI, "RSA")
 		b, err := os.ReadFile(csrFile)
 		if err != nil {
@@ -393,7 +393,7 @@ func TestE2E_GDS(t *testing.T) {
 		}
 
 		// The server must know the CA and its CRL.
-		out = run(t, "gds", "trustlist", "add", ca.certFile, ca.crlFile(t))
+		out = run(t, "gds", "trustlist", "add", "--yes", ca.certFile, ca.crlFile(t))
 		wantContains(t, out, "1 certificate(s) and 1 CRL(s) to the trusted certificates", "changes applied")
 
 		// The CA issues the certificate; its PEM carries the chain.
@@ -456,7 +456,7 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatal(err)
 		}
 		var res model.GDSResult
-		if err := json.Unmarshal([]byte(run(t, "gds", "update-cert", certFile, "--private-key", keyFile, "--issuer", ca.certFile, "--format", "json")), &res); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "update-cert", "--yes", certFile, "--private-key", keyFile, "--issuer", ca.certFile, "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if !res.Applied || res.Thumbprints[0] != gds.Thumbprint(issued) {
@@ -466,11 +466,11 @@ func TestE2E_GDS(t *testing.T) {
 			t.Fatal("the endpoints do not carry the new certificate")
 		}
 
-		fail(t, 2, "does not match", append([]string{"gds", "update-cert", certFile, "--private-key", cli.keyFile}, admin...)...)
-		fail(t, 3, "no such file", append([]string{"gds", "update-cert", certFile, "--private-key", filepath.Join(dir, "missing")}, admin...)...)
-		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", cli.keyFile}, admin...)...)
-		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", certFile, "--issuer", cli.keyFile}, admin...)...)
-		fail(t, 2, "invalid --type", append([]string{"gds", "update-cert", certFile, "--type", "dsa"}, admin...)...)
+		fail(t, 2, "does not match", append([]string{"gds", "update-cert", "--yes", certFile, "--private-key", cli.keyFile}, admin...)...)
+		fail(t, 3, "no such file", append([]string{"gds", "update-cert", "--yes", certFile, "--private-key", filepath.Join(dir, "missing")}, admin...)...)
+		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", "--yes", cli.keyFile}, admin...)...)
+		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", "--yes", certFile, "--issuer", cli.keyFile}, admin...)...)
+		fail(t, 2, "invalid --type", append([]string{"gds", "update-cert", "--yes", certFile, "--type", "dsa"}, admin...)...)
 		// The ApplicationUri of the client is not the server's.
 		other := ca.issue(t, cli.key.Public(), mustParse(t, cli.der))
 		otherFile := filepath.Join(dir, "other.der")
@@ -481,9 +481,9 @@ func TestE2E_GDS(t *testing.T) {
 	})
 
 	t.Run("apply and cancel", func(t *testing.T) {
-		wantContains(t, run(t, "gds", "apply"), "ApplyChanges: nothing to do")
-		wantContains(t, run(t, "gds", "cancel", "--format", "json"), `"method":"CancelChanges"`, `"status":"nothing to do"`)
-		if out := run(t, "gds", "cancel", "-q"); out != "" {
+		wantContains(t, run(t, "gds", "apply", "--yes"), "ApplyChanges: nothing to do")
+		wantContains(t, run(t, "gds", "cancel", "--yes", "--format", "json"), `"method":"CancelChanges"`, `"status":"nothing to do"`)
+		if out := run(t, "gds", "cancel", "--yes", "-q"); out != "" {
 			t.Errorf("quiet cancel printed %q", out)
 		}
 	})

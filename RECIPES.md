@@ -289,11 +289,11 @@ Validate before writing, then confirm the change.
 opcuactl write value "${CONN[@]}" -n "ns=2;s=Setpoint" \
   --value 42.5 --type double --dry-run
 
-# Write with confirmation prompt
+# Write; asks first on a terminal
 opcuactl write value "${CONN[@]}" -n "ns=2;s=Setpoint" \
   --value 42.5 --type double
 
-# Write without prompt (scripting)
+# Write without being asked; a script needs --yes (exit 13 without it, nothing is sent)
 opcuactl write value "${CONN[@]}" -n "ns=2;s=Setpoint" \
   --value 42.5 --type double --yes
 
@@ -317,6 +317,8 @@ opcuactl write value "${CONN[@]}" -n "ns=2;s=Pump1" --type struct \
 ```
 
 A field that is left out gets its default value (an optional field is absent), so send all fields that should stay. A field the structure does not have, or a value that does not fit, exits 2 and writes nothing.
+
+The same holds for every command that changes a server: it asks on a terminal, and needs `--yes` without one ([the list](README.md#confirmation-of-changes)). The recipes below give `--yes`, so that they work in a script; leave it out to be asked.
 
 ---
 
@@ -496,12 +498,12 @@ opcuactl call method "${CONN[@]}" \
 # Call with typed arguments
 opcuactl call method "${CONN[@]}" \
   --object "ns=2;i=1" --method "ns=2;i=2" \
-  --arg 42 --arg hello --types int32,string
+  --arg 42 --arg hello --types int32,string --yes
 
 # Call with a JSON argument array
 opcuactl call method "${CONN[@]}" \
   --object "ns=2;i=1" --method "ns=2;i=2" \
-  --arg-json '[42, "hello"]'
+  --arg-json '[42, "hello"]' --yes
 ```
 
 The JSON values take the types of the method's InputArguments: for a method `Add(a Int32, b Int32)`, `--arg-json '[2, 40]'` sends two Int32. A value that does not fit (`2.5`, `3000000000`) is rejected with exit 2 before the call. A structure argument is an object with its fields: `--arg-json '[{"Low":10,"High":1450}]'`.
@@ -684,18 +686,18 @@ opcuactl pubsub config show "${CONN[@]}"
 
 # Publish two variables to a new multicast group
 CONN_ID=$(opcuactl pubsub config add-connection "${CONN[@]}" --name Diag \
-  --url opc.udp://239.0.0.10:4840 --publisher-id 2234 -q)
+  --url opc.udp://239.0.0.10:4840 --publisher-id 2234 -q --yes)
 opcuactl pubsub config add-dataset "${CONN[@]}" --name Diag \
-  --var Temperature="ns=1;s=Temperature" --var Pressure="ns=1;s=Pressure"
+  --var Temperature="ns=1;s=Temperature" --var Pressure="ns=1;s=Pressure" --yes
 GROUP_ID=$(opcuactl pubsub config add-writer-group "${CONN[@]}" --connection "$CONN_ID" \
-  --name DiagGroup --writer-group-id 100 --interval 500ms -q)
+  --name DiagGroup --writer-group-id 100 --interval 500ms -q --yes)
 opcuactl pubsub config add-writer "${CONN[@]}" --group "$GROUP_ID" --name DiagWriter \
-  --writer-id 1 --dataset Diag
+  --writer-id 1 --dataset Diag --yes
 
 # Check it, pause it, remove it
 opcuactl pubsub subscribe --url opc.udp://239.0.0.10:4840 --count 3
-opcuactl pubsub config disable "${CONN[@]}" --node "$GROUP_ID"
-opcuactl pubsub config remove connection "${CONN[@]}" --node "$CONN_ID"
+opcuactl pubsub config disable "${CONN[@]}" --node "$GROUP_ID" --yes
+opcuactl pubsub config remove connection "${CONN[@]}" --node "$CONN_ID" --yes
 ```
 
 The add-connection command also takes Ethernet and broker connections: `--url opc.eth://01-00-5E-00-00-01 --interface eth0`, `--url mqtt://broker:1883 --mqtt-version 5.0`, or `--url amqp://broker:5672 --transport-property target-capabilities=queue` (`--transport-property` is repeatable and becomes the ConnectionProperties of the connection).
@@ -839,7 +841,7 @@ The diagnostics of a server's PubSub runtime come from its diagnostics objects:
 ```sh
 opcuactl pubsub config diagnostics "${CONN[@]}"                      # the PublishSubscribe object
 opcuactl pubsub config diagnostics "${CONN[@]}" --node "$GROUP_ID"   # a writer group, with SentNetworkMessages
-opcuactl pubsub config diagnostics "${CONN[@]}" --node "$GROUP_ID" --reset --format json
+opcuactl pubsub config diagnostics "${CONN[@]}" --node "$GROUP_ID" --reset --format json --yes
 ```
 
 Counters above the DiagnosticsLevel of the object are shown as inactive (`-`).
@@ -862,8 +864,8 @@ B=(--url mqtts://broker:8883 --broker-username plant --mqtt-version 5.0 --encodi
 opcuactl pubsub respond "${B[@]}" --target 1:Start --input Speed:Double --output State:String=running
 
 # Terminal 2: call it; the result as text, then as JSON
-opcuactl pubsub call "${B[@]}" --target-id 1 --input Speed:Double=1450 --output State:String
-opcuactl pubsub call "${B[@]}" --target-id 1 --input Speed:Double=1450 --format json
+opcuactl pubsub call "${B[@]}" --target-id 1 --input Speed:Double=1450 --output State:String --yes
+opcuactl pubsub call "${B[@]}" --target-id 1 --input Speed:Double=1450 --format json --yes
 
 # Terminal 3: watch the exchange: request (Executing), response (Done), acknowledgement (Idle)
 opcuactl pubsub subscribe --url mqtts://broker:8883 --broker-username plant --mqtt-version 5.0 --topic 'opcua/#'
@@ -883,10 +885,10 @@ opcuactl pubsub respond --url opc.udp://10.0.0.9:4840 --target 1:Echo --input A:
 # The Requestor on 10.0.0.5
 opcuactl pubsub call --url opc.udp://10.0.0.5:4841 --request-address opc.udp://10.0.0.9:4840 \
   --input A:Int32=2 --input B:String=pump --resend-interval 200ms \
-  --message-security sign-and-encrypt --keys-file keys.json
+  --message-security sign-and-encrypt --keys-file keys.json --yes
 
 # Both on one multicast group: no --request-address needed
-opcuactl pubsub call --url opc.udp://239.0.0.1:4840 --input A:Int32=2 --input B:String=pump --resend-interval 200ms
+opcuactl pubsub call --url opc.udp://239.0.0.1:4840 --input A:Int32=2 --input B:String=pump --resend-interval 200ms --yes
 ```
 
 ### Test the error paths of a Requestor
@@ -918,19 +920,19 @@ opcuactl alarms list "${CONN[@]}" --state unacked --severity-min 500 -v
 opcuactl alarms list "${CONN[@]}" --node "ns=2;s=Area1"
 
 # Acknowledge with a comment; the EventId of the latest event is looked up with a ConditionRefresh
-opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "operator on site"
+opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "operator on site" --yes
 
 # Confirm after the fix (alarms with ConfirmedState only), and leave a note
-opcuactl alarms confirm "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "level sensor replaced"
-opcuactl alarms comment "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "spare part ordered"
+opcuactl alarms confirm "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "level sensor replaced" --yes
+opcuactl alarms comment "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "spare part ordered" --yes
 
 # Shelve a chattering alarm during maintenance, then unshelve it
-opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --for 2h
-opcuactl alarms unshelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm"
+opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --for 2h --yes
+opcuactl alarms unshelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --yes
 
 # Take a condition out of service and back
-opcuactl alarms disable "${CONN[@]}" "ns=2;s=Tank.LevelAlarm"
-opcuactl alarms enable "${CONN[@]}" "ns=2;s=Tank.LevelAlarm"
+opcuactl alarms disable "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --yes
+opcuactl alarms enable "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --yes
 ```
 
 Script it: acknowledge every unacknowledged alarm of an area with one comment.
@@ -938,7 +940,7 @@ Script it: acknowledge every unacknowledged alarm of an area with one comment.
 ```sh
 opcuactl alarms list "${CONN[@]}" --node "ns=2;s=Area1" --state unacked -q |
 while read -r cond; do
-  opcuactl alarms ack "${CONN[@]}" "$cond" -m "acknowledged by shift handover" || echo "failed: $cond" >&2
+  opcuactl alarms ack "${CONN[@]}" "$cond" -m "acknowledged by shift handover" --yes || echo "failed: $cond" >&2
 done
 ```
 
@@ -990,8 +992,8 @@ Diagnostics collection can be switched off on servers that care about the overhe
 
 ```sh
 ADMIN=(--auth username --username admin --password-file admin.txt)
-opcuactl diagnostics enable "${CONN[@]}" "${ADMIN[@]}"
-opcuactl diagnostics disable "${CONN[@]}" "${ADMIN[@]}"
+opcuactl diagnostics enable "${CONN[@]}" "${ADMIN[@]}" --yes
+opcuactl diagnostics disable "${CONN[@]}" "${ADMIN[@]}" --yes
 ```
 
 A server may let an administrator restart it; it tells its clients first, and `monitor server` shows that:
@@ -1060,16 +1062,16 @@ opcuactl gds props "${SEC[@]}"
 ```sh
 opcuactl gds rejected "${SEC[@]}"                      # subject, thumbprint, validity
 opcuactl gds rejected "${SEC[@]}" --out ./rejected      # <thumbprint>.der files
-opcuactl gds trustlist add "${SEC[@]}" ./rejected/<thumbprint>.der
+opcuactl gds trustlist add "${SEC[@]}" ./rejected/<thumbprint>.der --yes
 ```
 
 **Trust a CA instead of single certificates**: CA certificates in the *trusted* list make everything they issued trusted; in the *issuer* list (`--issuer`) they only complete chains of certificates trusted otherwise. A CA needs its CRL next to it: a server may refuse every certificate of a CA whose CRL it does not have.
 
 ```sh
-opcuactl gds trustlist add "${SEC[@]}" ca.pem ca.crl                # trust everything the CA issued
-opcuactl gds trustlist add "${SEC[@]}" --issuer intermediate.pem intermediate.crl   # chain validation only
-opcuactl gds trustlist add "${SEC[@]}" ca-new.crl                   # a newer CRL replaces the one of its CA
-opcuactl gds trustlist remove "${SEC[@]}" 3F2A9C...C01B             # or: remove old-client.der
+opcuactl gds trustlist add "${SEC[@]}" ca.pem ca.crl --yes                # trust everything the CA issued
+opcuactl gds trustlist add "${SEC[@]}" --issuer intermediate.pem intermediate.crl --yes   # chain validation only
+opcuactl gds trustlist add "${SEC[@]}" ca-new.crl --yes                   # a newer CRL replaces the one of its CA
+opcuactl gds trustlist remove "${SEC[@]}" 3F2A9C...C01B --yes             # or: remove old-client.der
 ```
 
 **Back up, edit and restore the trust list**: `--out` writes the layout OPC UA applications use for their PKI directory, and `set` reads it back (it replaces all four lists unless `--masks` names fewer):
@@ -1084,14 +1086,14 @@ opcuactl gds trustlist set "${SEC[@]}" ./plc-pki --yes
 opcuactl gds trustlist set "${SEC[@]}" opcuactl.der scada.der ca.pem ca.crl --issuer intermediate.pem --issuer intermediate.crl --yes
 
 # Only the issuer lists, the trusted ones stay
-opcuactl gds trustlist set "${SEC[@]}" --masks issuers,issuer-crls --issuer intermediate.pem --issuer intermediate.crl
+opcuactl gds trustlist set "${SEC[@]}" --masks issuers,issuer-crls --issuer intermediate.pem --issuer intermediate.crl --yes
 ```
 
 **Renew the server's certificate through your CA**: the server makes the key, the CA never sees it:
 
 ```sh
 # 1. A request for a new key (the server keeps the key until the certificate comes)
-opcuactl gds csr "${SEC[@]}" --type rsa --regenerate --out plc.csr
+opcuactl gds csr "${SEC[@]}" --type rsa --regenerate --out plc.csr --yes
 
 # 2. Your CA signs it (keep the ApplicationUri and host names of the request)
 openssl x509 -req -in plc.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 365 \
@@ -1114,9 +1116,9 @@ The changes are a transaction of the session that ApplyChanges completes; since 
 ```sh
 opcuactl gds groups "${SEC[@]}"                                    # groups, trust lists, certificate types
 opcuactl gds certs "${SEC[@]}" --group https --out ./plc-https     # what the server uses now
-opcuactl gds csr "${SEC[@]}" --group https --type https --regenerate --out plc-https.csr
+opcuactl gds csr "${SEC[@]}" --group https --type https --regenerate --out plc-https.csr --yes
 opcuactl gds update-cert "${SEC[@]}" --group https plc-https.pem --issuer ca.pem --yes
-opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem idp-ca.crl   # trust X.509 users of a CA
+opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem idp-ca.crl --yes   # trust X.509 users of a CA
 ```
 
 **A key as PKCS #12, a self-signed certificate, starting over:**
@@ -1138,39 +1140,39 @@ Part 9 1.05 gives operators more than acknowledge and shelve: alarms can be take
 
 ```sh
 # Pump 3 is repaired: its alarms are out of service until it is back
-opcuactl alarms remove-from-service "${CONN[@]}" "ns=2;s=Pump3.Overload" -m "WO-1182: motor replacement"
+opcuactl alarms remove-from-service "${CONN[@]}" "ns=2;s=Pump3.Overload" -m "WO-1182: motor replacement" --yes
 opcuactl alarms list "${CONN[@]}" --state out-of-service -v
-opcuactl alarms place-in-service "${CONN[@]}" "ns=2;s=Pump3.Overload" -m "WO-1182 done"
+opcuactl alarms place-in-service "${CONN[@]}" "ns=2;s=Pump3.Overload" -m "WO-1182 done" --yes
 
 # Suppress / unsuppress, silence a horn, reset a latched alarm after the fix
-opcuactl alarms suppress "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "tank drained"
-opcuactl alarms unsuppress "${CONN[@]}" "ns=2;s=Tank.LevelAlarm"
-opcuactl alarms silence "${CONN[@]}" "ns=2;s=Hall2.Horn"
-opcuactl alarms reset "${CONN[@]}" "ns=2;s=Press.GuardOpen" -m "guard closed and checked"
+opcuactl alarms suppress "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "tank drained" --yes
+opcuactl alarms unsuppress "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --yes
+opcuactl alarms silence "${CONN[@]}" "ns=2;s=Hall2.Horn" --yes
+opcuactl alarms reset "${CONN[@]}" "ns=2;s=Press.GuardOpen" -m "guard closed and checked" --yes
 
 # Shelve with a reason
-opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --for 8h -m "sensor on order"
-opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --one-shot -m "known during cleaning"
+opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --for 8h -m "sensor on order" --yes
+opcuactl alarms shelve "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --one-shot -m "known during cleaning" --yes
 
 # A dialog: the prompt and the options are in alarms list --format json / alarms watch
 opcuactl alarms list "${CONN[@]}" --state dialog -v
-opcuactl alarms respond "${CONN[@]}" "ns=2;s=Line1.StartDialog" Yes -m "area clear"
+opcuactl alarms respond "${CONN[@]}" "ns=2;s=Line1.StartDialog" Yes -m "area clear" --yes
 
 # Branches: previous states that still need an acknowledgement
 opcuactl alarms list "${CONN[@]}" --state branch
-opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --branch "ns=1;g=6a0f..." -m "seen"
+opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" --branch "ns=1;g=6a0f..." -m "seen" --yes
 
 # Alarm groups an alarm belongs to; alarm metrics (AlarmMetricsType) and their reset
 opcuactl alarms groups "${CONN[@]}" "ns=2;s=Tank.LevelAlarm"
 opcuactl alarms metrics get "${CONN[@]}" "ns=2;s=Plant.AlarmMetrics" --format json
-opcuactl alarms metrics reset "${CONN[@]}" "ns=2;s=Plant.AlarmMetrics"
+opcuactl alarms metrics reset "${CONN[@]}" "ns=2;s=Plant.AlarmMetrics" --yes
 ```
 
 **Audit trail.** `--audit-entry-id` puts an id (a ticket, a shift) on every request of an `alarms` command; the server reports it as ClientAuditEntryId in its audit events. `alarms audit` streams the audit events of the condition methods: who, what, with which comment, accepted or refused.
 
 ```sh
 opcuactl alarms audit "${CONN[@]}" --jsonl >> alarm-audit.jsonl &
-opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "checked" --audit-entry-id ticket-4711
+opcuactl alarms ack "${CONN[@]}" "ns=2;s=Tank.LevelAlarm" -m "checked" --audit-entry-id ticket-4711 --yes
 opcuactl alarms audit "${CONN[@]}" --entry-id ticket-4711 --count 1
 ```
 
@@ -1192,7 +1194,7 @@ GDS=(-e opc.tcp://gds:58810 --security-policy Basic256Sha256 --security-mode Sig
 
 ```sh
 opcuactl gds pull enroll "${GDS[@]}" --uri urn:plant:hmi7 --name "HMI 7" --type client \
-  --new-key ecc-p256 --cert-type ecc-p256 --cert-out ./hmi7/own/hmi7.pem --trust-out ./hmi7 --wait-timeout 1h
+  --new-key ecc-p256 --cert-type ecc-p256 --cert-out ./hmi7/own/hmi7.pem --trust-out ./hmi7 --wait-timeout 1h --yes
 # hmi7.key next to the certificate (mode 0600); ./hmi7/trusted/certs, ./hmi7/trusted/crl, ...
 ```
 
@@ -1202,11 +1204,11 @@ Without `--new-key` or `--private-key` the GDS generates the key pair and return
 
 ```sh
 APP=$(opcuactl gds pull register "${GDS[@]}" --uri urn:plant:line4 --name "Line 4" \
-        --discovery-url opc.tcp://line4:4840 --capability DA -q)
-REQ=$(opcuactl gds pull request "${GDS[@]}" "$APP" --csr line4.csr -q)
-opcuactl gds pull finish "${GDS[@]}" "$APP" "$REQ" --cert-out line4.pem --issuers-out ca.pem \
+        --discovery-url opc.tcp://line4:4840 --capability DA -q --yes)
+REQ=$(opcuactl gds pull request "${GDS[@]}" "$APP" --csr line4.csr -q --yes)
+opcuactl gds pull finish "${GDS[@]}" "$APP" "$REQ" --cert-out line4.pem --issuers-out ca.pem --yes \
   || echo "still waiting for approval"            # exit 6 (Bad_NothingToDo) while pending
-opcuactl gds pull wait "${GDS[@]}" "$APP" "$REQ" --cert-out line4.pem --poll 30s
+opcuactl gds pull wait "${GDS[@]}" "$APP" "$REQ" --cert-out line4.pem --poll 30s --yes
 ```
 
 **Directory and lifecycle:**
@@ -1215,7 +1217,7 @@ opcuactl gds pull wait "${GDS[@]}" "$APP" "$REQ" --cert-out line4.pem --poll 30s
 opcuactl gds pull find "${GDS[@]}" urn:plant:line4              # ApplicationId(s) of a URI
 opcuactl gds pull query "${GDS[@]}" --type server --uri "urn:plant:%"
 opcuactl gds pull query-servers "${GDS[@]}" --capability DA
-opcuactl gds pull update "${GDS[@]}" "$APP" --discovery-url opc.tcp://line4.plant:4840
+opcuactl gds pull update "${GDS[@]}" "$APP" --discovery-url opc.tcp://line4.plant:4840 --yes
 opcuactl gds pull status "${GDS[@]}" "$APP" --type rsa          # time to renew? (exit 0 either way)
 opcuactl gds pull trustlist "${GDS[@]}" "$APP" --out ./line4-pki
 opcuactl gds pull revoke "${GDS[@]}" "$APP" line4.pem --yes
@@ -1247,12 +1249,12 @@ opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson \
 EP=opc.tcp://localhost:4840
 opcuactl browse children -e $EP -n "ns=1;s=Demo"
 opcuactl monitor value -e $EP -n "ns=1;s=Demo.Counter" -n "ns=1;s=Demo.Sine" --count 10
-opcuactl call method -e $EP --object "ns=1;s=Demo" --method "ns=1;s=Demo.Add" --arg 2 --arg 40 --types int32,int32
+opcuactl call method -e $EP --object "ns=1;s=Demo" --method "ns=1;s=Demo.Add" --arg 2 --arg 40 --types int32,int32 --yes
 
 # Raise the alarm (High at 80, HighHigh at 95), acknowledge it, lower the level again
 opcuactl write value -e $EP -n "ns=1;s=Demo.Level" --value 90 --type double --yes
 opcuactl alarms list -e $EP
-opcuactl alarms ack -e $EP "ns=1;s=Demo.LevelAlarm" -m "seen"
+opcuactl alarms ack -e $EP "ns=1;s=Demo.LevelAlarm" -m "seen" --yes
 opcuactl write value -e $EP -n "ns=1;s=Demo.Level" --value 20 --type double --yes
 
 # The last minute of the sine wave
@@ -1380,14 +1382,14 @@ A wrong value aborts the call with `Uncertain` and exit 6 ([EXAMPLES.md](EXAMPLE
 **Persistent endpoints** survive a restart of the AutomationComponent. Part 81 §6.6.2 requires a negative CleanupTimeout for them, which opcuactl checks before it calls (exit 2):
 
 ```console
-$ opcuactl fx connect "${FX[@]}" --ac "$AC" --request persistent.yaml     # persistent: true, cleanupTimeoutMs: 5000
+$ opcuactl fx connect "${FX[@]}" --ac "$AC" --request persistent.yaml --yes     # persistent: true, cleanupTimeoutMs: 5000
 Error: request file: endpoints[0]: a persistent endpoint needs a negative cleanupTimeoutMs, not 5000 (Part 81 §6.6.2)
 ```
 
 With `cleanupTimeoutMs: -1` the request goes out, but this component does not announce SupportsPersistence ("supports persistence no" above), so it answers `BadNotSupported` (§6.2.4.2 Table 12) and opcuactl exits 6:
 
 ```console
-$ opcuactl fx connect "${FX[@]}" --ac "$AC" --request persistent.yaml
+$ opcuactl fx connect "${FX[@]}" --ac "$AC" --request persistent.yaml --yes
 AutomationComponent: ns=6;i=1000
 Commands:            CreateConnectionEndpoint
 Status:              Uncertain
@@ -1402,7 +1404,7 @@ On a component that supports them, `fx inspect` shows the endpoint as `persisten
 **Close an endpoint** (`--remove` also removes what EstablishConnections created for it):
 
 ```console
-$ opcuactl fx close "${FX[@]}" --ac "$AC" "nsu=urn:example:uafx:controller;i=1300"
+$ opcuactl fx close "${FX[@]}" --ac "$AC" "nsu=urn:example:uafx:controller;i=1300" --yes
 ENDPOINT     STATUS
 ns=6;i=1300  Good
 ```
@@ -1410,7 +1412,7 @@ ns=6;i=1300  Good
 **Through the ConnectionManager:** load the sets from a ConnectionConfigurationSet file (Part 81 Annex F.2, from your engineering tool or go-opcua's `fxcm.EncodeFile`), all or nothing, and keep a backup before you change anything:
 
 ```console
-$ opcuactl fx cm import "${CM[@]}" --file sets.bin --op add --require-complete
+$ opcuactl fx cm import "${CM[@]}" --file sets.bin --op add --require-complete --yes
 SET          OPERATION   STATUS  NODEID
 Plant/Line1  ElementAdd  Good    ns=4;s=cm.set:Plant/Line1
 Plant/Line2  ElementAdd  Good    ns=4;s=cm.set:Plant/Line2
@@ -1427,11 +1429,11 @@ Plant/Line2  1        1            1      2
 **Change a configurable Variable** and commit it as the next Version; a value the set does not allow is refused and the whole edit discarded (exit 6):
 
 ```console
-$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=250
+$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=250 --yes
 VARIABLE                 VALUE  STATUS
 Flow/PublishingInterval  250    Good
 committed Plant/Line1: Version 2
-$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=300
+$ opcuactl fx cm edit "${CM[@]}" Plant/Line1 --write Flow/PublishingInterval=300 --yes
 Error: write Flow/PublishingInterval: The value was out of range. StatusBadOutOfRange (0x803C0000)
 VARIABLE                 VALUE  STATUS
 Flow/PublishingInterval  300    BadOutOfRange
@@ -1441,7 +1443,7 @@ Error: the edit of Plant/Line1 was discarded
 **Apply it:** a commit does not touch the Connections; `fx cm process` does, and `--wait` waits for the outcome (exit 0 in Ready, 6 in Error, 5 when the wait runs out). Here the AutomationComponents of the set are not running, and the diagnostics say so:
 
 ```console
-$ opcuactl fx cm process "${CM[@]}" --action establish-enabled Plant/Line1 --wait 30s
+$ opcuactl fx cm process "${CM[@]}" --action establish-enabled Plant/Line1 --wait 30s --yes
 SET          STATUS  STATE
 Plant/Line1  Good    Error
 Error: 1 sets ended in Error (fx cm list shows the diagnostics)
@@ -1452,10 +1454,10 @@ $ opcuactl fx cm list "${CM[@]}" --format json | jq -c '.sets[0].diagnostics[]'
 **Roll back:** remove the Connections, then restore the sets from the backup:
 
 ```console
-$ opcuactl fx cm process "${CM[@]}" --action remove Plant/Line1 --wait 30s
+$ opcuactl fx cm process "${CM[@]}" --action remove Plant/Line1 --wait 30s --yes
 SET          STATUS  STATE
 Plant/Line1  Good    Ready
-$ opcuactl fx cm import "${CM[@]}" --file backup-v1.bin --op replace --require-complete
+$ opcuactl fx cm import "${CM[@]}" --file backup-v1.bin --op replace --require-complete --yes
 SET          OPERATION       STATUS  NODEID
 Plant/Line1  ElementReplace  Good    ns=4;s=cm.set:Plant/Line1
 Plant/Line2  ElementReplace  Good    ns=4;s=cm.set:Plant/Line2
@@ -1520,7 +1522,7 @@ opcuactl write attr "${SEC[@]}" -n "ns=2;s=Setpoint" --attr RolePermissions \
 opcuactl roles list "${SEC[@]}" --format json > "roles-$(date +%F).json"
 ```
 
-Without a terminal the changes need `--yes`; without it they exit 2 and change nothing. A refusal (`Bad_UserAccessDenied`) exits 9.
+Without a terminal the changes need `--yes`; without it they exit 13 and send nothing. A refusal (`Bad_UserAccessDenied`) exits 9.
 
 ---
 

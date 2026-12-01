@@ -23,8 +23,11 @@ func newCallCmd() *cobra.Command {
 		Short: "Invoke OPC UA methods",
 		Long: `Invoke server-side methods and inspect method signatures.
 
+opcuactl cannot know what a method does: call method asks on a terminal, and
+needs --yes without one (exit 13).
+
 Examples:
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg 5 --types int32
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg 5 --types int32 --yes
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --introspect`,
 	}
 	cmd.AddCommand(newCallMethodCmd())
@@ -40,6 +43,7 @@ func newCallMethodCmd() *cobra.Command {
 		argJSON    string
 		argFile    string
 		introspect bool
+		yes        bool
 	)
 
 	cmd := &cobra.Command{
@@ -67,13 +71,16 @@ does not know; a member "UaTypeId" names another DataType, for an abstract
 one. Without InputArguments, or for an argument of BaseDataType, JSON numbers
 are sent as Double, strings as String and true/false as Boolean.
 
+opcuactl cannot know what a method does: the command asks on a terminal, and
+needs --yes without one. --introspect calls nothing and does not ask.
+
 Examples:
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492"
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg 5 --types int32
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg hello --arg 42 --types string,int32
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-json '[5, "hello"]'
-  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-file args.json
-  opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;s=Pumps" --method "ns=2;s=Configure" --arg-json '[{"Name":"P-101","Speed":{"Low":10,"High":1450}}]'
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --yes
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg 5 --types int32 --yes
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg hello --arg 42 --types string,int32 --yes
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-json '[5, "hello"]' --yes
+  opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --arg-file args.json --yes
+  opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;s=Pumps" --method "ns=2;s=Configure" --arg-json '[{"Name":"P-101","Speed":{"Low":10,"High":1450}}]' --yes
   opcuactl call method -e opc.tcp://localhost:4840 --object i=2253 --method "ns=0;i=11492" --introspect`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if objectStr == "" {
@@ -111,6 +118,10 @@ Examples:
 				if _, err := parse.JSONArguments(jsonArgs, nil); err != nil {
 					return exitCodef(exitUsage, "invalid %s: %v", jsonFlag, err)
 				}
+			}
+
+			if ok, err := confirmChange(yes || introspect, fmt.Sprintf("Call the method %s of %s on %s?", methodID, objectID, connCfg.Endpoint)); !ok {
+				return err
 			}
 
 			ctx, cancel := context.WithCancel(rootContext())
@@ -291,6 +302,7 @@ Examples:
 	cmd.Flags().StringVar(&argJSON, "arg-json", "", "Arguments as a JSON array (e.g. '[5, \"hello\"]'), typed by the InputArguments of the method")
 	cmd.Flags().StringVar(&argFile, "arg-file", "", "Read arguments from a JSON file containing an array")
 	cmd.Flags().BoolVar(&introspect, "introspect", false, "Show method argument signatures without calling")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

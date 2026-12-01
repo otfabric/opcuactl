@@ -89,7 +89,10 @@ inactive and needs a LatchedState.`,
 }
 
 func newAlarmsStateMethodCmd(m alarmMethod) *cobra.Command {
-	var comment string
+	var (
+		comment string
+		yes     bool
+	)
 	long := m.long + "\n"
 	example := "\nExamples:\n  opcuactl alarms " + m.use + ` -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"`
 	if m.comment != nil {
@@ -110,6 +113,9 @@ stores the comment in the Comment of the condition (Part 9 1.05).
 			if err != nil {
 				return err
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s: %s on %s?", m.short, conditionID, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				if comment != "" {
 					err = m.comment(c)(ctx, conditionID, comment)
@@ -126,6 +132,7 @@ stores the comment in the Comment of the condition (Part 9 1.05).
 	if m.comment != nil {
 		commentFlag(cmd, &comment, "Comment (the *2 variant of the method)")
 	}
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -185,7 +192,10 @@ func describeOptions(options []string) string {
 }
 
 func newAlarmsRespondCmd() *cobra.Command {
-	var comment string
+	var (
+		comment string
+		yes     bool
+	)
 	cmd := &cobra.Command{
 		Use:   "respond <conditionId> <option>",
 		Short: "Respond to a dialog",
@@ -199,12 +209,15 @@ ResponseOptionSet to find it. With -m (--comment) opcuactl calls Respond2,
 which stores the comment.
 
 Examples:
-  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" Yes
-  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" 0 -m "checked the guard"`,
+  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" Yes --yes
+  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" 0 -m "checked the guard" --yes`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			conditionID, err := conditionArg(args)
 			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Respond %q to the dialog %s on %s?", args[1], conditionID, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
@@ -237,6 +250,7 @@ Examples:
 		},
 	}
 	commentFlag(cmd, &comment, "Comment (Respond2)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -309,7 +323,7 @@ alarm group; browse for objects of type AlarmMetricsType to find them.
 
 Examples:
   opcuactl alarms metrics get -e opc.tcp://localhost:4840 "ns=2;s=AlarmMetrics"
-  opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=AlarmMetrics"`,
+  opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=AlarmMetrics" --yes`,
 	}
 	get := &cobra.Command{
 		Use:     "get <metricsNodeId>",
@@ -357,6 +371,7 @@ Examples:
 			})
 		},
 	}
+	var yes bool
 	reset := &cobra.Command{
 		Use:   "reset <metricsNodeId>",
 		Short: "Reset an AlarmMetrics object",
@@ -364,12 +379,15 @@ Examples:
 alarm count, the maxima and the rates start again from now.
 
 Examples:
-  opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=AlarmMetrics"`,
+  opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=AlarmMetrics" --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			n, err := parse.NodeID(args[0])
 			if err != nil {
 				return exitCodef(exitUsage, "invalid NodeId: %v", err)
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Reset the alarm metrics %s on %s?", n, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				if err := c.ResetAlarmMetrics(ctx, n); err != nil {
@@ -379,6 +397,7 @@ Examples:
 			})
 		},
 	}
+	yesFlag(reset, &yes)
 	cmd.AddCommand(get, reset)
 	return cmd
 }

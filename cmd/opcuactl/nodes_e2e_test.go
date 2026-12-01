@@ -31,7 +31,7 @@ func TestE2E_Nodes(t *testing.T) {
 	name := func(n string) string { return fmt.Sprintf("%d:%s", ns, n) }
 	nid := func(n string) string { return fmt.Sprintf("ns=%d;s=%s", ns, n) }
 
-	fail(exitUsage, []string{"nodes", "add", "--parent", "i=85", "--name", name("F")}, "--yes")
+	fail(exitSafety, []string{"nodes", "add", "--parent", "i=85", "--name", name("F")}, "--yes")
 	folder := add("--parent", "i=85", "--name", name("Recipes"), "--node-id", nid("Recipes"), "--type-def", "FolderType", "--description", "All recipes", "--events")
 	if folder.NodeID != nid("Recipes") || folder.Status != "Good" || folder.Action != "add" || folder.Target != name("Recipes") {
 		t.Errorf("folder = %+v", folder)
@@ -54,11 +54,11 @@ func TestE2E_Nodes(t *testing.T) {
 
 	// References.
 	fail(exitUsage, []string{"nodes", "add-ref", view.NodeID, speed.NodeID, "--yes"}, "--ref is required")
-	fail(exitUsage, []string{"nodes", "add-ref", view.NodeID, speed.NodeID, "--ref", "Organizes"}, "--yes")
+	fail(exitSafety, []string{"nodes", "add-ref", view.NodeID, speed.NodeID, "--ref", "Organizes"}, "--yes")
 	wantContains(t, run("nodes", "add-ref", view.NodeID, speed.NodeID, "--ref", "Organizes", "--yes"), "add-ref", "-Organizes->", "Good")
 	wantContains(t, run("browse", "refs", "-n", view.NodeID, "--direction", "forward"), speed.NodeID)
 	fail(exitProtocol, []string{"nodes", "add-ref", view.NodeID, nid("nothing"), "--ref", "Organizes", "--yes"}, "reading the node class")
-	fail(exitUsage, []string{"nodes", "delete-ref", view.NodeID, speed.NodeID, "--ref", "Organizes"}, "--yes")
+	fail(exitSafety, []string{"nodes", "delete-ref", view.NodeID, speed.NodeID, "--ref", "Organizes"}, "--yes")
 	wantContains(t, run("nodes", "delete-ref", speed.NodeID, view.NodeID, "--ref", "Organizes", "--inverse", "--yes"), "<-Organizes-", "Good")
 	if out := run("browse", "refs", "-n", view.NodeID, "--direction", "forward"); strings.Contains(out, speed.NodeID) {
 		t.Errorf("reference not deleted:\n%s", out)
@@ -74,7 +74,7 @@ func TestE2E_Nodes(t *testing.T) {
 	fail(exitProtocol, far("urn:other:server"), "BadNotFound")
 	fail(exitUsage, []string{"nodes", "add-ref", view.NodeID, "ns=1;s=far", "--ref", "Organizes", "--target-server", "urn:other:server", "--target-namespace", "urn:other:ns", "--yes"}, "go together")
 
-	fail(exitUsage, []string{"nodes", "delete", speed.NodeID}, "--yes")
+	fail(exitSafety, []string{"nodes", "delete", speed.NodeID}, "--yes")
 	fail(exitPartial, []string{"nodes", "delete", speed.NodeID, nid("nothing"), "--yes"}, "1 of 2 changes failed")
 	run("nodes", "delete", list.NodeID, "--keep-target-references", "--yes")
 	fail(exitProtocol, []string{"nodes", "delete", speed.NodeID, "--yes"}, "every change failed")

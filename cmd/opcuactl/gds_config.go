@@ -135,11 +135,11 @@ certificate has one of them as its common name; without --subject it is the
 first. --days sets the validity, --key-size the RSA key size (default: the
 server chooses). --out writes the new certificate (PEM; DER for .der).
 
-Clients that pinned the old certificate must trust the new one. Asks for
-confirmation on a terminal (--yes skips it).
+Clients that pinned the old certificate must trust the new one. Asks on a
+terminal, and needs --yes without one.
 
 Examples:
-  opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --type rsa --replace --days 365 --out plc.pem
+  opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --type rsa --replace --days 365 --out plc.pem --yes
   opcuactl gds self-signed -e opc.tcp://plc:4840 $SEC --group https --type https --dns plc.local --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -158,8 +158,8 @@ Examples:
 			if replace {
 				question = "Replace the %[1]s certificate%[2]s of %[3]s with a new self-signed one?"
 			}
-			if !confirmed(yes, os.Stdin, fmt.Sprintf(question, typeOrDefault(req.CertificateType), groupSuffix(req.CertificateGroup), connCfg.Endpoint)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf(question, typeOrDefault(req.CertificateType), groupSuffix(req.CertificateGroup), connCfg.Endpoint)); !ok {
+				return err
 			}
 			selfSignedHosts(req, connCfg.Endpoint)
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
@@ -197,7 +197,7 @@ Examples:
 	cmd.Flags().Uint16Var(&keySize, "key-size", 0, "Key size in bits (0: the server's default)")
 	cmd.Flags().StringVar(&out, "out", "", "Write the new certificate to this file (PEM; DER for .der)")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(certificateTypeValues()))
 	return cmd
 }
@@ -242,11 +242,11 @@ func newGDSDeleteCertCmd() *cobra.Command {
 		Long: `Delete the certificate of --type in --group (DeleteCertificate, Part 12
 1.05 §7.10.9) when the change is applied (ApplyChanges, unless --no-apply).
 A server refuses to delete the certificate its endpoints use, and the HTTPS
-certificate while it has opc.https or opc.wss endpoints. Asks for
-confirmation on a terminal (--yes skips it).
+certificate while it has opc.https or opc.wss endpoints. Asks on a
+terminal, and needs --yes without one.
 
 Examples:
-  opcuactl gds delete-cert -e opc.tcp://plc:4840 $SEC --type ecc-p256
+  opcuactl gds delete-cert -e opc.tcp://plc:4840 $SEC --type ecc-p256 --yes
   opcuactl gds delete-cert -e opc.tcp://plc:4840 $SEC --group "ns=2;s=MqttGroup" --type rsa --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -261,8 +261,8 @@ Examples:
 			if typ == nil {
 				return exitCodef(exitUsage, "--type is required")
 			}
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Delete the %s certificate%s of %s?", parse.CertificateTypeName(typ), groupSuffix(grp), connCfg.Endpoint)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Delete the %s certificate%s of %s?", parse.CertificateTypeName(typ), groupSuffix(grp), connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
 				if err := g.DeleteCertificate(ctx, grp, typ); err != nil {
@@ -276,7 +276,7 @@ Examples:
 	groupFlag(cmd, &group, "of the certificate")
 	cmd.Flags().StringVar(&certType, "type", "", "Certificate type to delete (required)")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(certificateTypeValues()))
 	return cmd
 }
@@ -307,15 +307,15 @@ func newGDSResetCmd() *cobra.Command {
 default configuration of the server (ResetToServerDefaults, Part 12 1.05
 §7.10.13). Certificates and trust list entries added since are dropped, so
 opcuactl itself may no longer be trusted afterwards. A server refuses the
-reset while another session has changes pending. Asks for confirmation on a
-terminal (--yes skips it).
+reset while another session has changes pending. Asks on a terminal, and
+needs --yes without one.
 
 Examples:
   opcuactl gds reset -e opc.tcp://plc:4840 $SEC --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Reset the trust lists and certificates of %s to the server defaults?", connCfg.Endpoint)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Reset the trust lists and certificates of %s to the server defaults?", connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
 				if err := g.ResetToServerDefaults(ctx); err != nil {
@@ -325,7 +325,7 @@ Examples:
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

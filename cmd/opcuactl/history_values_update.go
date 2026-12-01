@@ -200,8 +200,8 @@ ua-xml take a Variant in the OPC UA JSON or XML encoding). --samples-file
 reads a JSON array of {"time": "2026-03-01T12:00:00Z", "value": 12.5}
 (- reads stdin). The time is the SourceTimestamp of the sample.
 
-Use --dry-run to print the samples without sending them, --yes to skip the
-confirmation on a terminal.
+Use --dry-run to print the samples without sending them. The command asks on a
+terminal, and needs --yes without one.
 
 Exit codes: 6 when the HistoryUpdate fails or every sample failed, 7 when
 some samples failed; the table lists the result of each sample.
@@ -255,9 +255,8 @@ Examples:
 				}
 				return writeHistoryValueUpdates(results)
 			}
-			if !yes && !confirmHistoryChange(fmt.Sprintf("%s %d sample(s) in the history of %s on %s?", strings.ToUpper(mode[:1])+mode[1:], len(list), nodeID, connCfg.Endpoint)) {
-				fmt.Fprintln(os.Stderr, "Update cancelled.")
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s %d sample(s) in the history of %s on %s?", strings.ToUpper(mode[:1])+mode[1:], len(list), nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 			ctx, stop := signalContext()
 			defer stop()
@@ -279,7 +278,7 @@ Examples:
 	cmd.Flags().StringVar(&samplesFile, "samples-file", "", `JSON file with an array of {"time": ..., "value": ...} (- for stdin)`)
 	cmd.Flags().StringVar(&typeName, "type", "double", "Value type, as write value --type")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the samples, do not send them")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("mode", fixedCompletion(historyEventModeValues))
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(writeTypeValues))
 	return cmd
@@ -307,8 +306,8 @@ values the history keeps of the range instead of the samples. --at deletes
 the samples at these times (DeleteAtTimeDetails, Part 11 §6.9.6;
 repeatable), Bad_NoEntryExists where the history has none. Times are RFC 3339.
 
-Use --dry-run to print what would be deleted, --yes to skip the confirmation
-on a terminal.
+Use --dry-run to print what would be deleted. The command asks on a terminal,
+and needs --yes without one.
 
 Exit codes: 6 when the HistoryUpdate fails or nothing was deleted, 7 when
 some of the --at times failed.
@@ -376,9 +375,8 @@ Examples:
 			if !byRange {
 				what = fmt.Sprintf("%d sample(s)", len(times))
 			}
-			if !yes && !confirmHistoryChange(fmt.Sprintf("Delete %s from the history of %s on %s?", what, nodeID, connCfg.Endpoint)) {
-				fmt.Fprintln(os.Stderr, "Delete cancelled.")
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Delete %s from the history of %s on %s?", what, nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 			ctx, stop := signalContext()
 			defer stop()
@@ -405,6 +403,6 @@ Examples:
 	cmd.Flags().BoolVar(&modified, "modified", false, "With --start/--end: delete the modified values of the range, not the samples")
 	cmd.Flags().StringArrayVar(&at, "at", nil, "Delete the sample at this time, RFC 3339 (repeatable)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print what would be deleted, do not send it")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	return cmd
 }

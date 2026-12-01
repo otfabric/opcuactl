@@ -820,38 +820,38 @@ func TestE2E_PubSubConfig(t *testing.T) {
 	wantContains(t, out, "PublishSubscribe", "i=14443", "Operational")
 
 	url := freeUDPURL(t)
-	conn := run("add-connection", "--name", "pub", "--url", url, "--publisher-id", "9", "-q")
+	conn := run("add-connection", "--yes", "--name", "pub", "--url", url, "--publisher-id", "9", "-q")
 	var ds model.PubSubAdded
-	if err := json.Unmarshal([]byte(run("add-dataset", "--name", "pds", "--var", "Value="+src.ID().String(),
+	if err := json.Unmarshal([]byte(run("add-dataset", "--yes", "--name", "pds", "--var", "Value="+src.ID().String(),
 		"--var", fmt.Sprintf("Missing=ns=%d;s=nosuch", s.ns.ID()), "--format", "json")), &ds); err != nil {
 		t.Fatal(err)
 	}
 	if ds.Kind != "dataset" || len(ds.Results) != 2 || ds.Results[0].StatusCode != 0 || ds.Results[1].StatusCode == 0 {
 		t.Errorf("unexpected add-dataset result: %+v", ds)
 	}
-	wg := run("add-writer-group", "--connection", conn, "--name", "wg", "--writer-group-id", "1", "--interval", "50ms", "-q")
-	w := run("add-writer", "--group", wg, "--name", "w", "--writer-id", "1", "--dataset", "pds", "-q")
+	wg := run("add-writer-group", "--yes", "--connection", conn, "--name", "wg", "--writer-group-id", "1", "--interval", "50ms", "-q")
+	w := run("add-writer", "--yes", "--group", wg, "--name", "w", "--writer-id", "1", "--dataset", "pds", "-q")
 	b := startBroker(t)
-	mq := run("add-connection", "--name", "mq", "--url", b.url(), "--encoding", "json", "--publisher-id", "str:srv", "-q")
-	out = run("add-writer-group", "--connection", mq, "--name", "wg2", "--writer-group-id", "2", "--encoding", "json",
+	mq := run("add-connection", "--yes", "--name", "mq", "--url", b.url(), "--encoding", "json", "--publisher-id", "str:srv", "-q")
+	out = run("add-writer-group", "--yes", "--connection", mq, "--name", "wg2", "--writer-group-id", "2", "--encoding", "json",
 		"--queue", "q", "--keep-alive", "1s")
 	wantContains(t, out, `added writer-group "wg2"`)
 	// A UADP group needs a connection with a UADP profile (Part 14 §6.2.7.2).
-	if out, errOut, err := ctl.run(t, append([]string{"pubsub", "config", "add-writer-group", "--connection", mq, "--name", "wrong", "--queue", "q"}, ep...)...); err == nil {
+	if out, errOut, err := ctl.run(t, append([]string{"pubsub", "config", "add-writer-group", "--yes", "--connection", mq, "--name", "wrong", "--queue", "q"}, ep...)...); err == nil {
 		t.Errorf("a UADP WriterGroup on a JSON connection was added: %s%s", out, errOut)
 	}
-	mqu := run("add-connection", "--name", "mqu", "--url", b.url(), "--publisher-id", "7", "-q")
-	wg3 := run("add-writer-group", "--connection", mqu, "--name", "wg3", "--writer-group-id", "3", "--queue", "q3", "-q")
-	run("add-writer", "--group", wg3, "--name", "w3", "--writer-id", "3", "--dataset", "pds", "--queue", "q",
+	mqu := run("add-connection", "--yes", "--name", "mqu", "--url", b.url(), "--publisher-id", "7", "-q")
+	wg3 := run("add-writer-group", "--yes", "--connection", mqu, "--name", "wg3", "--writer-group-id", "3", "--queue", "q3", "-q")
+	run("add-writer", "--yes", "--group", wg3, "--name", "w3", "--writer-id", "3", "--dataset", "pds", "--queue", "q",
 		"--metadata-queue", "m", "--key-frame-count", "5", "--field-encoding", "rawdata")
-	run("remove", "connection", "--node", mq)
-	run("remove", "connection", "--node", mqu)
-	mq5 := run("add-connection", "--name", "mq5", "--url", b.url(), "--mqtt-version", "5.0", "--publisher-id", "5",
+	run("remove", "--yes", "connection", "--node", mq)
+	run("remove", "--yes", "connection", "--node", mqu)
+	mq5 := run("add-connection", "--yes", "--name", "mq5", "--url", b.url(), "--mqtt-version", "5.0", "--publisher-id", "5",
 		"--transport-property", "connection-Session Expiry Interval=60", "-q")
-	run("remove", "connection", "--node", mq5)
-	amqp := run("add-connection", "--name", "amqp", "--url", "amqp://127.0.0.1:1", "--encoding", "json", "--publisher-id", "6",
+	run("remove", "--yes", "connection", "--node", mq5)
+	amqp := run("add-connection", "--yes", "--name", "amqp", "--url", "amqp://127.0.0.1:1", "--encoding", "json", "--publisher-id", "6",
 		"--transport-property", "target-capabilities=queue", "-q")
-	run("remove", "connection", "--node", amqp)
+	run("remove", "--yes", "connection", "--node", amqp)
 
 	out = run("show")
 	wantContains(t, out, "connection", "pub", conn, "PublisherId=9", "pubsub-udp-uadp",
@@ -871,9 +871,9 @@ func TestE2E_PubSubConfig(t *testing.T) {
 	wantContains(t, sub, "pub=9 wg=1 writer=1", "Value=7")
 
 	// A reader that writes what the writer publishes to Dst.
-	subConn := run("add-connection", "--name", "sub", "--url", url, "-q")
-	rg := run("add-reader-group", "--connection", subConn, "--name", "rg", "-q")
-	rd := run("add-reader", "--group", rg, "--name", "r", "--publisher-id", "9", "--writer-group-id", "1",
+	subConn := run("add-connection", "--yes", "--name", "sub", "--url", url, "-q")
+	rg := run("add-reader-group", "--yes", "--connection", subConn, "--name", "rg", "-q")
+	rd := run("add-reader", "--yes", "--group", rg, "--name", "r", "--publisher-id", "9", "--writer-group-id", "1",
 		"--writer-id", "1", "--field", "Value:Int32", "--target", dst.ID().String(), "--message-receive-timeout", "2s", "-q")
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -908,7 +908,7 @@ func TestE2E_PubSubConfig(t *testing.T) {
 		t.Errorf("writer group diagnostics: %+v", wgDiag)
 	}
 	var reset model.PubSubDiagnostics
-	if err := json.Unmarshal([]byte(run("diagnostics", "--node", wg, "--reset", "--format", "json")), &reset); err != nil {
+	if err := json.Unmarshal([]byte(run("diagnostics", "--yes", "--node", wg, "--reset", "--format", "json")), &reset); err != nil {
 		t.Fatal(err)
 	}
 	before, _ := sent(wgDiag)
@@ -925,48 +925,48 @@ func TestE2E_PubSubConfig(t *testing.T) {
 	}
 
 	// Enable and disable.
-	wantContains(t, run("disable", "--node", wg), "Disabled")
-	wantContains(t, run("enable", "--node", wg, "--format", "json"), `"state":"Operational"`)
-	wantContains(t, run("disable"), "i=14443", "Disabled")
-	wantContains(t, run("enable", "-q"), "Operational")
-	if _, _, err := ctl.run(t, "pubsub", "config", "enable", "--node", wg, "-e", s.url); err == nil {
+	wantContains(t, run("disable", "--yes", "--node", wg), "Disabled")
+	wantContains(t, run("enable", "--yes", "--node", wg, "--format", "json"), `"state":"Operational"`)
+	wantContains(t, run("disable", "--yes"), "i=14443", "Disabled")
+	wantContains(t, run("enable", "--yes", "-q"), "Operational")
+	if _, _, err := ctl.run(t, "pubsub", "config", "enable", "--yes", "--node", wg, "-e", s.url); err == nil {
 		t.Error("enabling an enabled group succeeded")
 	}
 
 	// Errors.
 	for _, args := range [][]string{
-		{"remove", "group", "--node", wg},
-		{"remove", "thing", "--node", wg},
-		{"remove", "connection"},
-		{"add-writer", "--group", wg, "--name", "w2", "--writer-id", "2", "--dataset", "nosuch"},
-		{"add-writer", "--group", wg, "--name", "w2"},
-		{"add-writer", "--name", "w2", "--dataset", "pds"},
-		{"add-writer", "--group", "bogus", "--name", "w2", "--dataset", "pds"},
-		{"add-writer", "--group", wg, "--name", "w2", "--dataset", "pds", "--field-encoding", "x"},
-		{"add-connection", "--name", "x"},
-		{"add-connection", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--encoding", "json"},
-		{"add-connection", "--name", "x", "--url", "opc.eth://01-00-5E-00-00-01"},
-		{"add-connection", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--mqtt-version", "5.0"},
-		{"add-connection", "--name", "x", "--url", "mqtt://127.0.0.1:1", "--mqtt-version", "4"},
-		{"add-connection", "--name", "x", "--url", "mqtt://127.0.0.1:1", "--transport-property", "=1"},
-		{"add-connection", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--publisher-id", "u8:999"},
-		{"add-connection", "--name", "pub", "--url", url},
-		{"add-dataset", "--name", "x"},
-		{"add-dataset", "--name", "x", "--var", "nonodeid"},
-		{"add-dataset", "--name", "x", "--var", "a=bogus"},
-		{"add-writer-group", "--connection", conn},
-		{"add-writer-group", "--connection", conn, "--name", "x", "--message-security", "sign"},
-		{"add-writer-group", "--connection", conn, "--name", "x", "--message-security", "x"},
-		{"add-writer-group", "--connection", conn, "--name", "x", "--encoding", "x"},
-		{"add-reader-group", "--connection", conn},
-		{"add-reader-group", "--name", "x"},
-		{"add-reader-group", "--connection", conn, "--name", "x", "--message-security", "sign"},
-		{"add-reader", "--group", rg},
-		{"add-reader", "--name", "x"},
-		{"add-reader", "--group", rg, "--name", "x", "--publisher-id", "u8:999"},
-		{"add-reader", "--group", rg, "--name", "x", "--field", "bad"},
-		{"add-reader", "--group", rg, "--name", "x", "--target", "bogus"},
-		{"enable", "--node", "bogus"},
+		{"remove", "--yes", "group", "--node", wg},
+		{"remove", "--yes", "thing", "--node", wg},
+		{"remove", "--yes", "connection"},
+		{"add-writer", "--yes", "--group", wg, "--name", "w2", "--writer-id", "2", "--dataset", "nosuch"},
+		{"add-writer", "--yes", "--group", wg, "--name", "w2"},
+		{"add-writer", "--yes", "--name", "w2", "--dataset", "pds"},
+		{"add-writer", "--yes", "--group", "bogus", "--name", "w2", "--dataset", "pds"},
+		{"add-writer", "--yes", "--group", wg, "--name", "w2", "--dataset", "pds", "--field-encoding", "x"},
+		{"add-connection", "--yes", "--name", "x"},
+		{"add-connection", "--yes", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--encoding", "json"},
+		{"add-connection", "--yes", "--name", "x", "--url", "opc.eth://01-00-5E-00-00-01"},
+		{"add-connection", "--yes", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--mqtt-version", "5.0"},
+		{"add-connection", "--yes", "--name", "x", "--url", "mqtt://127.0.0.1:1", "--mqtt-version", "4"},
+		{"add-connection", "--yes", "--name", "x", "--url", "mqtt://127.0.0.1:1", "--transport-property", "=1"},
+		{"add-connection", "--yes", "--name", "x", "--url", "opc.udp://127.0.0.1:1", "--publisher-id", "u8:999"},
+		{"add-connection", "--yes", "--name", "pub", "--url", url},
+		{"add-dataset", "--yes", "--name", "x"},
+		{"add-dataset", "--yes", "--name", "x", "--var", "nonodeid"},
+		{"add-dataset", "--yes", "--name", "x", "--var", "a=bogus"},
+		{"add-writer-group", "--yes", "--connection", conn},
+		{"add-writer-group", "--yes", "--connection", conn, "--name", "x", "--message-security", "sign"},
+		{"add-writer-group", "--yes", "--connection", conn, "--name", "x", "--message-security", "x"},
+		{"add-writer-group", "--yes", "--connection", conn, "--name", "x", "--encoding", "x"},
+		{"add-reader-group", "--yes", "--connection", conn},
+		{"add-reader-group", "--yes", "--name", "x"},
+		{"add-reader-group", "--yes", "--connection", conn, "--name", "x", "--message-security", "sign"},
+		{"add-reader", "--yes", "--group", rg},
+		{"add-reader", "--yes", "--name", "x"},
+		{"add-reader", "--yes", "--group", rg, "--name", "x", "--publisher-id", "u8:999"},
+		{"add-reader", "--yes", "--group", rg, "--name", "x", "--field", "bad"},
+		{"add-reader", "--yes", "--group", rg, "--name", "x", "--target", "bogus"},
+		{"enable", "--yes", "--node", "bogus"},
 	} {
 		if _, _, err := ctl.run(t, append(append([]string{"pubsub", "config"}, args...), ep...)...); err == nil {
 			t.Errorf("config %v: expected an error", args)
@@ -977,16 +977,16 @@ func TestE2E_PubSubConfig(t *testing.T) {
 	}
 
 	// Secured groups are accepted by the server.
-	run("add-reader-group", "--connection", subConn, "--name", "srg", "--message-security", "sign", "--security-group", "sg")
-	run("add-writer-group", "--connection", conn, "--name", "swg", "--writer-group-id", "3", "--message-security", "sign-and-encrypt", "--security-group", "sg")
+	run("add-reader-group", "--yes", "--connection", subConn, "--name", "srg", "--message-security", "sign", "--security-group", "sg")
+	run("add-writer-group", "--yes", "--connection", conn, "--name", "swg", "--writer-group-id", "3", "--message-security", "sign-and-encrypt", "--security-group", "sg")
 
 	// Removal.
-	wantContains(t, run("remove", "reader", "--node", rd, "--parent", rg), "removed reader")
-	run("remove", "writer", "--node", w, "--parent", wg)
-	run("remove", "group", "--node", rg, "--parent", subConn)
-	run("remove", "connection", "--node", subConn)
-	run("remove", "connection", "--node", conn)
-	run("remove", "dataset", "--node", ds.NodeID, "-q")
+	wantContains(t, run("remove", "--yes", "reader", "--node", rd, "--parent", rg), "removed reader")
+	run("remove", "--yes", "writer", "--node", w, "--parent", wg)
+	run("remove", "--yes", "group", "--node", rg, "--parent", subConn)
+	run("remove", "--yes", "connection", "--node", subConn)
+	run("remove", "--yes", "connection", "--node", conn)
+	run("remove", "--yes", "dataset", "--node", ds.NodeID, "-q")
 	out = run("show", "--format", "json")
 	var empty model.PubSubComponent
 	if err := json.Unmarshal([]byte(out), &empty); err != nil || len(empty.Children) != 0 {

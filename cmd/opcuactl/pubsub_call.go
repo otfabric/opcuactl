@@ -28,6 +28,7 @@ func newPubSubCallCmd() *cobra.Command {
 		inputSpecs      []string
 		outputSpecs     []string
 		resend          time.Duration
+		yes             bool
 	)
 
 	cmd := &cobra.Command{
@@ -63,19 +64,22 @@ encrypted (sign-and-encrypt) with the keys of --security-group (pulled from
 the SKS at --endpoint) or --keys-file; the Responder answers with the
 security of its writer group. The JSON mapping has no message security.
 
+The Responder runs the Action: the command asks on a terminal, and needs --yes
+without one (exit 13).
+
 The result is printed as text, or with --format json|yaml. Exit codes: 0 Good
 result, 2 no response within --timeout or a transport failure, 3 a Bad result
 of the Action. --diagnostics prints the Action counters on stderr.
 
 Examples:
   opcuactl pubsub call --url mqtt://broker:1883 --publisher-id 1 --writer-id 1 --target-id 1 \
-      --input A:Int32=2 --input B:Int32=3 --output Sum:Int32
+      --input A:Int32=2 --input B:Int32=3 --output Sum:Int32 --yes
   opcuactl pubsub call --url mqtt://broker:1883 --encoding json --publisher-id responder-1 \
-      --request-address opcua/json/action-request/responder-1/Actions --input Name:String=pump --format json
+      --request-address opcua/json/action-request/responder-1/Actions --input Name:String=pump --format json --yes
   opcuactl pubsub call --url opc.udp://127.0.0.1:4841 --request-address opc.udp://127.0.0.1:4840 \
-      --input A:Int32=2 --input B:Int32=3 --resend-interval 200ms
+      --input A:Int32=2 --input B:Int32=3 --resend-interval 200ms --yes
   opcuactl pubsub call --url opc.udp://239.0.0.1:4840 --input A:Int32=2 \
-      --message-security sign-and-encrypt --keys-file keys.json`,
+      --message-security sign-and-encrypt --keys-file keys.json --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -105,7 +109,15 @@ Examples:
 			if err != nil {
 				return exitCode(exitUsage, err)
 			}
-			s, closeKeys, err := af.setup(ctx)
+			s, err := af.prepare()
+			if err != nil {
+				return err
+			}
+			question := fmt.Sprintf("Call the Action target %d of writer %d of publisher %s on %s?", targetID, af.writerID, s.responder, af.tf.url)
+			if ok, err := confirmChange(yes, question); !ok {
+				return err
+			}
+			closeKeys, err := af.openKeys(ctx, s)
 			if err != nil {
 				return err
 			}
@@ -181,6 +193,7 @@ Examples:
 	fs.StringArrayVar(&inputSpecs, "input", nil, "Input Name:Type=Value (repeatable, in the order of the request DataSetMetaData)")
 	fs.StringArrayVar(&outputSpecs, "output", nil, "Output Name:Type (repeatable, in the order of the response DataSetMetaData)")
 	fs.DurationVar(&resend, "resend-interval", 0, "UDP: resend the request while no response arrives within this interval (0 = no resends)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

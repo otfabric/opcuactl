@@ -56,7 +56,7 @@ func TestE2E_WriteStructure(t *testing.T) {
 	} {
 		refused(t, c.code, write(c.value, c.args...), c.want)
 	}
-	refused(t, exitUsage, []string{"write", "value", "-n", node, "-e", s.url, "--value", "x", "--data-type", "Range"}, "--type struct")
+	refused(t, exitUsage, []string{"write", "value", "--yes", "-n", node, "-e", s.url, "--value", "x", "--data-type", "Range"}, "--type struct")
 }
 
 // TestE2E_CallStructure calls a Method with structures from plain JSON.
@@ -94,7 +94,7 @@ func TestE2E_CallStructure(t *testing.T) {
 		return nil, ua.StatusOK
 	})
 	call := func(args string) []string {
-		return []string{"call", "method", "-e", s.url, "--object", s.ns.Objects().ID().String(), "--method", method.ID().String(), "--arg-json", args}
+		return []string{"call", "method", "--yes", "-e", s.url, "--object", s.ns.Objects().ID().String(), "--method", method.ID().String(), "--arg-json", args}
 	}
 	const rng = `{"UaTypeId":"i=884","Low":1,"High":9}`
 	wantContains(t, mustRun(t, call(`[{"Name":"P-1","Speed":{"Low":1,"High":2}},[{"Name":"P-2"},{"Name":"P-3"}],`+rng+`,2]`)...), "Good")

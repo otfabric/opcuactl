@@ -120,10 +120,10 @@ func TestE2E_File(t *testing.T) {
 		want string
 		args []string
 	}{
-		{exitUsage, "--yes", []string{"put", local, "y"}},
-		{exitUsage, "--yes", []string{"rm", "x"}},
-		{exitUsage, "--yes", []string{"mkdir", "y"}},
-		{exitUsage, "--yes", []string{"mv", "x", "y"}},
+		{exitSafety, "--yes", []string{"put", local, "y"}},
+		{exitSafety, "--yes", []string{"rm", "x"}},
+		{exitSafety, "--yes", []string{"mkdir", "y"}},
+		{exitSafety, "--yes", []string{"mv", "x", "y"}},
 		{exitUsage, "below --root", []string{"rm", "/", "--yes"}},
 		{exitUsage, "below --root", []string{"mv", file, "y", "--yes"}},
 		{exitUsage, "a path with a name", []string{"mkdir", "/", "--yes"}},

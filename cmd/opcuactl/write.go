@@ -3,18 +3,14 @@
 package opcuactl
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"os"
-	"strings"
 
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/format"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/otfabric/opcuactl/internal/parse"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 func newWriteCmd() *cobra.Command {
@@ -24,8 +20,8 @@ func newWriteCmd() *cobra.Command {
 		Long: `Write values and attributes to OPC UA server nodes.
 
 Examples:
-  opcuactl write value --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temperature" --value 42.5 --type double
-  opcuactl write attr --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temperature" --attr DisplayName --value "en:Tank temperature"`,
+  opcuactl write value --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temperature" --value 42.5 --type double --yes
+  opcuactl write attr --endpoint opc.tcp://localhost:4840 --node "ns=2;s=Temperature" --attr DisplayName --value "en:Tank temperature" --yes`,
 	}
 	cmd.AddCommand(newWriteValueCmd(), newWriteAttrCmd())
 	return cmd
@@ -64,16 +60,16 @@ a field the structure does not have is an error.
 
 Use --dry-run to validate parsing without sending the write to the server.
 Use --index-range for writing to specific array elements (e.g. "0:2").
-Use --yes to skip the safety confirmation prompt.
+The command asks on a terminal, and needs --yes without one.
 
 Examples:
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --value 42.5 --type double
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Active" --value true --type bool
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --value 42.5 --type double --yes
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Active" --value true --type bool --yes
   opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --value 42.5 --type double --dry-run
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value 42 --type int32 --index-range 0
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value '{"UaType":6,"Value":[1,2,3]}' --type ua-json
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Label" --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json
-  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Pump1" --value '{"Name":"P-101","Speed":{"Low":10,"High":1450}}' --type struct`,
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value 42 --type int32 --index-range 0 --yes
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Arr" --value '{"UaType":6,"Value":[1,2,3]}' --type ua-json --yes
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Label" --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json --yes
+  opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Pump1" --value '{"Name":"P-101","Speed":{"Low":10,"High":1450}}' --type struct --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if nodeStr == "" {
 				return exitCodef(exitUsage, "--node is required")
@@ -109,15 +105,8 @@ Examples:
 				}
 			}
 
-			// TTY safety confirmation
-			if !dryRun && !yes && term.IsTerminal(int(os.Stdin.Fd())) {
-				fmt.Fprintf(os.Stderr, "Write %v (%s) to %s on %s? [y/N] ", goVal, typeName, nodeID, connCfg.Endpoint)
-				reader := bufio.NewReader(os.Stdin)
-				line, _ := reader.ReadString('\n')
-				if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y") {
-					fmt.Fprintln(os.Stderr, "Write cancelled.")
-					return nil
-				}
+			if ok, err := confirmChange(yes || dryRun, fmt.Sprintf("Write %v (%s) to %s on %s?", goVal, typeName, nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 
 			if dryRun {
@@ -252,7 +241,7 @@ Examples:
 	cmd.Flags().StringVar(&dataType, "data-type", "", "DataType of --type struct: a NodeId or a standard name (default: the DataType of the node)")
 	cmd.Flags().StringVar(&indexRange, "index-range", "", "OPC UA index range for array writes (e.g. \"0:2\")")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate and parse only, do not send to server")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip write confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(writeTypeValues))
 	return cmd
 }

@@ -3,6 +3,7 @@
 package opcuactl
 
 import (
+	"cmp"
 	"context"
 	"crypto"
 	"crypto/ecdsa"
@@ -54,11 +55,15 @@ requests a certificate, waits until the GDS issues it and writes the
 certificate, the private key and the trust list to files that --cert,
 --key and --trusted-cert of opcuactl (or a server) take.
 
+The commands that register, change, request, collect (finish and wait: the GDS
+issues the certificate) or revoke something ask on a terminal, and need --yes
+without one (exit 13).
+
 Examples:
   SEC="--security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert app.pem --key app.key --trusted-cert gds.der --auth username --username gdsadmin --password-file gdsadmin.txt"
   opcuactl gds pull find -e opc.tcp://gds:4840 urn:plant:line4
-  opcuactl gds pull register -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --name "Line 4" --discovery-url opc.tcp://line4:4840
-  opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --cert-out line4.pem --key-out line4.key --trust-out ./pki`,
+  opcuactl gds pull register -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --name "Line 4" --discovery-url opc.tcp://line4:4840 --yes
+  opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --cert-out line4.pem --key-out line4.key --trust-out ./pki --yes`,
 	}
 	cmd.AddCommand(
 		newGDSPullFindCmd(),
@@ -503,7 +508,10 @@ func isLocale(s string) bool {
 }
 
 func newGDSPullRegisterCmd() *cobra.Command {
-	var rf recordFlags
+	var (
+		rf  recordFlags
+		yes bool
+	)
 	cmd := &cobra.Command{
 		Use:   "register",
 		Short: "Register an application",
@@ -514,11 +522,14 @@ least one --discovery-url.
 
 Examples:
   opcuactl gds pull register -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --name "Line 4 PLC" \
-    --discovery-url opc.tcp://line4:4840 --capability DA --product-uri urn:vendor:plc`,
+    --discovery-url opc.tcp://line4:4840 --capability DA --product-uri urn:vendor:plc --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r := &gds.ApplicationRecord{}
 			if err := rf.apply(cmd, r); err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Register %s with %s?", r.ApplicationURI, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withPull(func(ctx context.Context, p *gds.PullClient) error {
@@ -541,11 +552,15 @@ Examples:
 		},
 	}
 	rf.register(cmd)
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
 func newGDSPullUpdateCmd() *cobra.Command {
-	var rf recordFlags
+	var (
+		rf  recordFlags
+		yes bool
+	)
 	cmd := &cobra.Command{
 		Use:   "update <applicationId>",
 		Short: "Change the record of a registered application",
@@ -554,11 +569,14 @@ func newGDSPullUpdateCmd() *cobra.Command {
 command line; repeatable flags replace the whole list.
 
 Examples:
-  opcuactl gds pull update -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --discovery-url opc.tcp://line4.plant:4840`,
+  opcuactl gds pull update -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --discovery-url opc.tcp://line4.plant:4840 --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			appID, err := nodeIDArg(args[0], "ApplicationId")
 			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Change the record of %s at %s?", appID, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withPull(func(ctx context.Context, p *gds.PullClient) error {
@@ -585,6 +603,7 @@ Examples:
 		},
 	}
 	rf.register(cmd)
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -594,8 +613,8 @@ func newGDSPullUnregisterCmd() *cobra.Command {
 		Use:   "unregister <applicationId>",
 		Short: "Unregister an application (and revoke its certificates)",
 		Long: `Unregister an application (UnregisterApplication, Part 12 §6.6.8). The GDS
-revokes the certificates it issued to the application. Asks for
-confirmation on a terminal (--yes skips it).
+revokes the certificates it issued to the application. Asks on a terminal, and
+needs --yes without one.
 
 Examples:
   opcuactl gds pull unregister -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --yes`,
@@ -605,8 +624,8 @@ Examples:
 			if err != nil {
 				return err
 			}
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Unregister %s from %s and revoke its certificates?", appID, connCfg.Endpoint)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Unregister %s from %s and revoke its certificates?", appID, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withPull(func(ctx context.Context, p *gds.PullClient) error {
 				if err := p.UnregisterApplication(ctx, appID); err != nil {
@@ -616,7 +635,7 @@ Examples:
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -682,6 +701,7 @@ func newGDSPullRequestCmd() *cobra.Command {
 		csrFile     string
 		keyFile     string
 		keyPassword string
+		yes         bool
 	)
 	cmd := &cobra.Command{
 		Use:   "request <applicationId>",
@@ -703,9 +723,9 @@ RequestId, which gds pull finish and gds pull wait take.
 type. A GDS may hold the request until an administrator approves it.
 
 Examples:
-  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --csr line4.csr
-  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --type ecc-p256 --dns line4.plant
-  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --private-key line4.key -q`,
+  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --csr line4.csr --yes
+  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --type ecc-p256 --dns line4.plant --yes
+  opcuactl gds pull request -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." --private-key line4.key -q --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			appID, err := nodeIDArg(args[0], "ApplicationId")
@@ -739,6 +759,9 @@ Examples:
 				if err := resolveSecret(cmd.Flags(), "key-password", "OPCUACTL_KEY_PASSWORD", &keyPassword); err != nil {
 					return err
 				}
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Request a certificate for %s from %s?", appID, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withPull(func(ctx context.Context, p *gds.PullClient) error {
 				res := model.GDSRequest{ApplicationID: appID.String(), Kind: "signing-request"}
@@ -784,6 +807,7 @@ Examples:
 	cmd.Flags().StringVar(&keyFile, "private-key", "", "Private key to make the certificate request from")
 	cmd.Flags().StringVar(&keyPassword, "key-password", "", "Password that encrypts the private key the GDS generates; visible in the process list: prefer --key-password-file or OPCUACTL_KEY_PASSWORD")
 	cmd.Flags().String("key-password-file", "", "File with the password that encrypts the private key the GDS generates, - for stdin (or OPCUACTL_KEY_PASSWORD_FILE)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -897,6 +921,7 @@ func newGDSPullFinishCmd(wait bool) *cobra.Command {
 		files    issuedFiles
 		poll     time.Duration
 		waitTime time.Duration
+		yes      bool
 	)
 	use, short, long := "finish", "Collect the certificate of a request (FinishRequest)", `Collect the certificate of a request (FinishRequest, Part 12 §7.9.6). A
 request that waits for approval fails with Bad_NothingToDo; gds pull wait
@@ -933,6 +958,9 @@ Examples:
 			if wait {
 				timeout = waitTime
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Complete the request %s for %s at %s?", reqID, appID, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClientTimeout(timeout, func(ctx context.Context, c *opcua.Client) error {
 				p := gds.NewPullClient(c)
 				var res *gds.IssuedCertificate
@@ -957,6 +985,7 @@ Examples:
 		cmd.Flags().DurationVar(&poll, "poll", 5*time.Second, "Interval of the FinishRequest calls")
 		cmd.Flags().DurationVar(&waitTime, "wait-timeout", 10*time.Minute, "How long to wait for the certificate (0: forever)")
 	}
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -1176,8 +1205,8 @@ func newGDSPullRevokeCmd() *cobra.Command {
 		Long: `Revoke a certificate the GDS issued to the application
 (RevokeCertificate, Part 12 §7.9.9; the CertificateAuthorityAdmin role).
 The GDS adds it to the CRL of its CA, which the trust lists then carry.
-<cert> is a PEM or DER file. Asks for confirmation on a terminal (--yes
-skips it).
+<cert> is a PEM or DER file. Asks on a terminal, and needs --yes without
+one.
 
 Examples:
   opcuactl gds pull revoke -e opc.tcp://gds:4840 $SEC "ns=2;g=5f0c..." line4.pem --yes`,
@@ -1192,8 +1221,8 @@ Examples:
 				return exitCode(exitUsage, err)
 			}
 			e := describe("certificate", certs[0])
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Revoke %s (%s)?", e.Thumbprint, e.Subject)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Revoke %s (%s)?", e.Thumbprint, e.Subject)); !ok {
+				return err
 			}
 			return withPull(func(ctx context.Context, p *gds.PullClient) error {
 				if err := p.RevokeCertificate(ctx, appID, certs[0]); err != nil {
@@ -1210,7 +1239,7 @@ Examples:
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -1280,6 +1309,7 @@ func newGDSPullEnrollCmd() *cobra.Command {
 		trustOut string
 		poll     time.Duration
 		waitTime time.Duration
+		yes      bool
 	)
 	cmd := &cobra.Command{
 		Use:   "enroll",
@@ -1302,9 +1332,9 @@ PKI layout (trusted/certs, trusted/crl, issuer/certs, issuer/crl).
 
 Examples:
   opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --name "Line 4" \
-    --discovery-url opc.tcp://line4:4840 --cert-out line4.pem --trust-out ./pki
+    --discovery-url opc.tcp://line4:4840 --cert-out line4.pem --trust-out ./pki --yes
   opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:hmi --type client \
-    --new-key ecc-p256 --cert-out hmi.pem --key-out hmi.key
+    --new-key ecc-p256 --cert-out hmi.pem --key-out hmi.key --yes
   opcuactl --cert hmi.pem --key hmi.key --trusted-cert ./pki/trusted/certs/... get value ...`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -1338,6 +1368,9 @@ Examples:
 				if r.Key, err = generateKey(newKey); err != nil {
 					return exitCodef(exitUsage, "invalid --new-key: %v", err)
 				}
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Enroll %s with %s?", cmp.Or(appIDArg, rf.uri), connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withClientTimeout(waitTime, func(ctx context.Context, c *opcua.Client) error {
 				e, err := gds.NewPullClient(c).Enroll(ctx, r)
@@ -1377,6 +1410,7 @@ Examples:
 	cmd.Flags().DurationVar(&poll, "poll", 5*time.Second, "Interval of the FinishRequest calls while the request waits for approval")
 	cmd.Flags().DurationVar(&waitTime, "wait-timeout", 10*time.Minute, "How long enrolling may take (0: forever)")
 	_ = cmd.RegisterFlagCompletionFunc("new-key", fixedCompletion([]string{"rsa", "ecc-p256", "ecc-p384", "ed25519"}))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

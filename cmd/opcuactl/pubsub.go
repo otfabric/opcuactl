@@ -77,7 +77,7 @@ Examples:
   opcuactl pubsub subscribe --url amqp://rabbitmq:5672 --topic /queues/opcua
   opcuactl pubsub publish --url opc.udp://224.0.0.22:4840 --field Counter:UInt32=42
   opcuactl pubsub respond --url mqtt://broker:1883 --input A:Int32 --input B:Int32
-  opcuactl pubsub call --url mqtt://broker:1883 --input A:Int32=2 --input B:Int32=3
+  opcuactl pubsub call --url mqtt://broker:1883 --input A:Int32=2 --input B:Int32=3 --yes
   opcuactl pubsub discover --url opc.udp://224.0.0.22:4840
   opcuactl pubsub decode capture.bin --field Counter:UInt32
   opcuactl pubsub sks get-keys -e opc.tcp://sks:4840 --security-group sg ...

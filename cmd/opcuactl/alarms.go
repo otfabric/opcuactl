@@ -52,14 +52,17 @@ BranchId, and alarms ack/confirm/comment --branch refer to its latest event.
 the condition methods reports it as the ClientAuditEntryId of its audit
 events (alarms audit).
 
+The commands that change a condition ask on a terminal, and need --yes without
+one (exit 13); list, watch, audit, groups and metrics get do not.
+
 Examples:
   opcuactl alarms list -e opc.tcp://localhost:4840
   opcuactl alarms list -e opc.tcp://localhost:4840 --state unacked --severity-min 500
-  opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "operator on site"
-  opcuactl alarms confirm -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
-  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 1h -m "sensor work"
-  opcuactl alarms suppress -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "line stopped"
-  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Tank.Dialog" Yes
+  opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "operator on site" --yes
+  opcuactl alarms confirm -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --yes
+  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 1h -m "sensor work" --yes
+  opcuactl alarms suppress -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "line stopped" --yes
+  opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Tank.Dialog" Yes --yes
   opcuactl alarms watch -e opc.tcp://localhost:4840 --format json
   opcuactl alarms audit -e opc.tcp://localhost:4840`,
 	}
@@ -709,6 +712,7 @@ func newAlarmsEventMethodCmd(use, short, action string, commentRequired bool) *c
 		eventID string
 		comment string
 		branch  string
+		yes     bool
 	)
 	cmd := &cobra.Command{
 		Use:   use + " <conditionId>",
@@ -753,6 +757,9 @@ Examples:
 			if _, err := nf.notifier(); err != nil {
 				return err
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s: %s on %s?", short, conditionID, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				if latest {
 					if eid, err = latestEventID(ctx, c, &nf, conditionID, branch); err != nil {
@@ -786,6 +793,7 @@ Examples:
 	cmd.Flags().StringVar(&eventID, "event-id", "latest", "EventId of the event (base64 or 0x hex), or latest")
 	cmd.Flags().StringVar(&branch, "branch", "", "BranchId of a condition branch: take the latest event of the branch")
 	commentFlag(cmd, &comment, "Comment")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -794,7 +802,8 @@ func newAlarmsEnableCmd(enable bool) *cobra.Command {
 	if enable {
 		use, action, short = "enable", "enable", "Enable a condition"
 	}
-	return &cobra.Command{
+	var yes bool
+	cmd := &cobra.Command{
 		Use:   use + " <conditionId>",
 		Short: short,
 		Long: short + ` (Part 9 §5.5.4, §5.5.5).
@@ -810,6 +819,9 @@ Examples:
 			if err != nil {
 				return err
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s: %s on %s?", short, conditionID, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				call := c.DisableCondition
 				if enable {
@@ -822,6 +834,8 @@ Examples:
 			})
 		},
 	}
+	yesFlag(cmd, &yes)
+	return cmd
 }
 
 func newAlarmsShelveCmd() *cobra.Command {
@@ -829,6 +843,7 @@ func newAlarmsShelveCmd() *cobra.Command {
 		forDur  time.Duration
 		oneShot bool
 		comment string
+		yes     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "shelve <conditionId> (--for <duration> | --one-shot)",
@@ -841,8 +856,8 @@ calls TimedShelve2 / OneShotShelve2, which store the comment with the
 shelving (Part 9 1.05).
 
 Examples:
-  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 30m
-  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --one-shot -m "sensor replaced today"`,
+  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 30m --yes
+  opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --one-shot -m "sensor replaced today" --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			conditionID, err := conditionArg(args)
@@ -854,6 +869,9 @@ Examples:
 				return exitCodef(exitUsage, "--for and --one-shot exclude each other")
 			case !oneShot && forDur <= 0:
 				return exitCodef(exitUsage, "--for <duration> (> 0) or --one-shot is required")
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Shelve the alarm %s on %s?", conditionID, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				a := model.AlarmAction{ConditionID: conditionID.String(), Comment: comment, Status: ua.StatusOK.Symbol()}
@@ -883,11 +901,15 @@ Examples:
 	cmd.Flags().DurationVar(&forDur, "for", 0, "Shelve for this long (TimedShelve)")
 	cmd.Flags().BoolVar(&oneShot, "one-shot", false, "Shelve until the alarm goes inactive (OneShotShelve)")
 	commentFlag(cmd, &comment, "Comment (TimedShelve2 / OneShotShelve2)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
 func newAlarmsUnshelveCmd() *cobra.Command {
-	var comment string
+	var (
+		comment string
+		yes     bool
+	)
 	cmd := &cobra.Command{
 		Use:   "unshelve <conditionId>",
 		Short: "Unshelve an alarm",
@@ -895,12 +917,15 @@ func newAlarmsUnshelveCmd() *cobra.Command {
 calls Unshelve2, which stores the comment.
 
 Examples:
-  opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
-  opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "back in operation"`,
+  opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --yes
+  opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "back in operation" --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			conditionID, err := conditionArg(args)
 			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Unshelve the alarm %s on %s?", conditionID, connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
@@ -917,6 +942,7 @@ Examples:
 		},
 	}
 	commentFlag(cmd, &comment, "Comment (Unshelve2)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

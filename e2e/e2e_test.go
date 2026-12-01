@@ -164,7 +164,7 @@ func TestUnreachableServerIsATransportError(t *testing.T) {
 // A Bad status of the service is a protocol failure: exit code 6.
 func TestBadStatusIsAProtocolError(t *testing.T) {
 	url := serve(t)
-	output, code := run(t, "write", "value", "-e", url, "--insecure-no-security", "-n", "ns=1;s=NoSuchNode",
+	output, code := run(t, "write", "value", "--yes", "-e", url, "--insecure-no-security", "-n", "ns=1;s=NoSuchNode",
 		"--value", "1", "--type", "int32", "--yes", "--timeout", "10s")
 	if code != 6 {
 		t.Fatalf("exit code %d, want 6\n%s", code, output)

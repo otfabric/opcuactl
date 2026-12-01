@@ -1,5 +1,31 @@
 # opcuactl Releases
 
+## v0.25.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.24.1
+
+Every command that changes a server now asks on a terminal and needs `--yes` without one. Scripts are affected in two ways, see below.
+
+Changes that need attention when upgrading:
+
+- **Exit 13 instead of 2.** A change without `--yes` where there is no terminal to ask on (a script, a pipe, cron, CI) exits 13 (safety); it was 2 (usage) for the commands that required `--yes` in v0.24: `nodes`, `roles`, `file`, `gds keycredential`, `diagnostics request-state`, `history annotate` and `delete-annotations`, `fx vars set` and `clear`, `pubsub config import` and `pubsub sks`. Exit 2 is now an invalid flag, argument or value only. The message starts with `nothing was sent: confirm the change with --yes`.
+- **The older commands need `--yes` too.** Without a terminal and without `--yes` these now exit 13 and send nothing, where they went ahead before; on a terminal the second and third group newly ask. Add `--yes` to scripts that use them:
+  - asked on a terminal before, and went ahead without one: `write value`, `write attr`, `history update-events`, `delete-events`, `update-values` and `delete-values`, `gds trustlist set`, `gds update-cert`, `self-signed`, `delete-cert` and `reset`, `gds pull unregister` and `revoke`;
+  - never asked before: `call method`; `alarms ack`, `confirm`, `comment`, `enable`, `disable`, `shelve`, `unshelve`, `suppress`, `unsuppress`, `remove-from-service`, `place-in-service`, `silence`, `reset`, `respond` and `metrics reset`; `diagnostics enable` and `disable`; `discover register`; `pubsub call`; `pubsub config add-connection`, `add-dataset`, `add-writer-group`, `add-writer`, `add-reader-group`, `add-reader`, `add-action`, `remove`, `enable`, `disable` and `diagnostics --reset`;
+  - never asked before, of the management of certificates and OPC UA FX: `gds trustlist add` and `remove`, `gds csr --regenerate`, `gds apply` and `cancel`; `gds pull register`, `update`, `request`, `finish`, `wait` and `enroll`; `fx connect` (not for a request that only verifies), `fx close`, `fx cm process`, `edit` and `import`.
+
+### Changed
+
+- One confirmation for all of them: the question names the change and where it goes, comes after the arguments are checked and before opcuactl connects, and an answer other than yes prints `Cancelled.`, sends nothing and exits 0, as before. `--dry-run`, `call method --introspect` and reads do not ask. [README.md](README.md#confirmation-of-changes) lists the commands.
+- `pubsub config add-reader` asks before it reads `--metadata-node` from the server; without a terminal and `--yes` an invalid `--field` or `--metadata` is therefore exit 13.
+- `--yes` is described the same way everywhere, and the examples of the help, README, EXAMPLES and RECIPES have it.
+
+### Fixed
+
+- Ctrl+C at the question of a change ends the command with 130; it was not noticed until the question was answered.
+
+---
 ## v0.24.1
 
 **Date:** 2026-12-01

@@ -3,7 +3,6 @@
 package opcuactl
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -331,17 +330,6 @@ func historyEventValue(v *ua.Variant) interface{} {
 	}
 }
 
-// confirmHistoryChange asks on a terminal whether to go on; without a
-// terminal it goes on. The history commands and write attr use it.
-func confirmHistoryChange(prompt string) bool {
-	if !stdinIsTerminal() {
-		return true
-	}
-	fmt.Fprintf(os.Stderr, "%s [y/N] ", prompt)
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y")
-}
-
 // historyUpdateExit is the exit of a history update: 0 when every
 // operation succeeded, 7 when some failed, 6 when all failed.
 func historyUpdateExit(results []model.HistoryEventUpdate, what string) error {
@@ -442,8 +430,8 @@ Insert and update send a SourceName or Message that is missing as null, for
 which the server chooses the value (Part 11 §6.9.4.2). Events with the same
 fields go into one UpdateEventDetails.
 
-Use --dry-run to print the events without sending them, --yes to skip the
-confirmation on a terminal.
+Use --dry-run to print the events without sending them. The command asks on a
+terminal, and needs --yes without one.
 
 Exit codes: 6 when the HistoryUpdate fails or every event failed, 7 when
 some events failed; the table lists the result of each event.
@@ -554,9 +542,8 @@ Examples:
 				}
 				return writeHistoryEventUpdates(results, true)
 			}
-			if !yes && !confirmHistoryChange(fmt.Sprintf("%s %d event(s) in the history of %s on %s?", strings.ToUpper(mode[:1])+mode[1:], len(events), nodeID, connCfg.Endpoint)) {
-				fmt.Fprintln(os.Stderr, "Update cancelled.")
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s %d event(s) in the history of %s on %s?", strings.ToUpper(mode[:1])+mode[1:], len(events), nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 
 			// One UpdateEventDetails per set of fields, in the order of
@@ -628,7 +615,7 @@ Examples:
 	cmd.Flags().StringArrayVar(&eventJSON, "event", nil, "Event as a JSON object of fields, or an array of them (repeatable)")
 	cmd.Flags().StringVar(&eventsFile, "events-file", "", "JSON file with an event or an array of events (- for stdin)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the events, do not send them")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("mode", fixedCompletion(historyEventModeValues))
 	return cmd
 }
@@ -651,8 +638,8 @@ the HistoryWrite bit of its EventNotifier.
 --event-id takes the EventId in base64, as history event prints it, or hex
 with 0x (repeatable). An EventId the history does not have is Bad_NoData.
 
-Use --dry-run to print what would be deleted, --yes to skip the confirmation
-on a terminal.
+Use --dry-run to print what would be deleted. The command asks on a terminal,
+and needs --yes without one.
 
 Exit codes: 6 when the HistoryUpdate fails or no event was deleted, 7 when
 some of the EventIds failed.
@@ -690,9 +677,8 @@ Examples:
 				}
 				return writeHistoryEventUpdates(results, false)
 			}
-			if !yes && !confirmHistoryChange(fmt.Sprintf("Delete %d event(s) from the history of %s on %s?", len(ids), nodeID, connCfg.Endpoint)) {
-				fmt.Fprintln(os.Stderr, "Delete cancelled.")
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Delete %d event(s) from the history of %s on %s?", len(ids), nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 
 			ctx, stop := signalContext()
@@ -730,6 +716,6 @@ Examples:
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Event notifier node ID (required)")
 	cmd.Flags().StringArrayVar(&eventIDs, "event-id", nil, "EventId to delete, base64 or 0x hex (repeatable, required)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print what would be deleted, do not send it")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	return cmd
 }

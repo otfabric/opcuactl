@@ -162,26 +162,6 @@ func captureStdout(t *testing.T, fn func()) string {
 	return <-done
 }
 
-func TestConfirmed(t *testing.T) {
-	saved := stdinIsTerminal
-	defer func() { stdinIsTerminal = saved }()
-
-	stdinIsTerminal = func() bool { return false }
-	if !confirmed(false, strings.NewReader(""), "q?") {
-		t.Error("no terminal: not confirmed")
-	}
-	stdinIsTerminal = func() bool { return true }
-	if !confirmed(true, strings.NewReader(""), "q?") {
-		t.Error("--yes: not confirmed")
-	}
-	if !confirmed(false, strings.NewReader("y\n"), "q?") {
-		t.Error("y: not confirmed")
-	}
-	if confirmed(false, strings.NewReader("no\n"), "q?") {
-		t.Error("no: confirmed")
-	}
-}
-
 func TestThumbprintArg(t *testing.T) {
 	const h = "0123456789abcdef0123456789ABCDEF01234567"
 	got, err := thumbprintArg(" 01:23:45:67:89:ab:cd:ef:01:23:45:67:89:AB:CD:EF:01:23:45:67 ")

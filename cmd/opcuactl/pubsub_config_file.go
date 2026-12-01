@@ -158,6 +158,7 @@ func newPubSubAddActionCmd() *cobra.Command {
 	var (
 		name                                    string
 		targetSpecs, methodSpecs, request, resp []string
+		yes                                     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add-action",
@@ -173,10 +174,10 @@ server the Responder; "pubsub call" calls it.
 
 Examples:
   opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc \
-      --request A:Int32 --request B:Int32 --response Sum:Int32 --target 1:Add
+      --request A:Int32 --request B:Int32 --response Sum:Int32 --target 1:Add --yes
   opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Square \
       --request n:Int32 --response result:Int32 --target 1:Square \
-      --method '1=ns=1;s=Methods@ns=1;s=Square'`,
+      --method '1=ns=1;s=Methods@ns=1;s=Square' --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if name == "" || len(targetSpecs) == 0 {
@@ -227,6 +228,9 @@ Examples:
 				}
 				pds = pubsub.PublishedActionMethods(name, reqFields, respFields, targets, methods)
 			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add the published Action %s on %s?", name, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withRemote(func(ctx context.Context, _ *opcua.Client, r *remote.Client) error {
 				res, err := r.UpdateConfiguration(ctx, &ua.PubSubConfiguration2DataType{PublishedDataSets: []*ua.PublishedDataSetDataType{pds}},
 					[]*ua.PubSubConfigurationRefDataType{remote.Ref(ua.PubSubConfigurationRefMaskElementAdd, ua.PubSubConfigurationRefMaskReferencePubDataset, 0, 0, 0)}, true)
@@ -253,5 +257,6 @@ Examples:
 	f.StringArrayVar(&resp, "response", nil, "Response field Name:Type (repeatable)")
 	f.StringArrayVar(&targetSpecs, "target", nil, "Action target ID:NAME (repeatable)")
 	f.StringArrayVar(&methodSpecs, "method", nil, "Method of a target ID=OBJECT@METHOD (repeatable; one per target or none)")
+	yesFlag(cmd, &yes)
 	return cmd
 }

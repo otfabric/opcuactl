@@ -29,7 +29,7 @@ func TestE2E_HistoryAnnotations(t *testing.T) {
 		return runJSON[[]model.Annotation](t, append([]string{"history", "annotations", "-e", ep, "-n", sine}, args...)...)
 	}
 
-	fail(exitUsage, sine, []string{"annotate", "--at", t1, "--message", "x"}, "--yes")
+	fail(exitSafety, sine, []string{"annotate", "--at", t1, "--message", "x"}, "--yes")
 	wantContains(t, run("annotate", "--at", t1, "--at", t2, "--message", "sensor replaced", "--annotation-user", "joe", "--yes"), "annotate", "GoodEntryInserted")
 	got := read("--at", t1, "--at", "2021-01-01T00:00:00Z")
 	if len(got) != 2 || got[0].Message != "sensor replaced" || got[0].UserName != "joe" || got[0].AnnotationTime == "" || got[1].Status != "BadNoData" {
@@ -45,7 +45,7 @@ func TestE2E_HistoryAnnotations(t *testing.T) {
 	wantContains(t, run("annotations", "--at", t1), "MESSAGE", "sensor replaced", "joe")
 	fail(exitProtocol, sine, []string{"annotate", "--at", t1, "--message", "again", "--yes"}, "every change failed")
 	fail(exitPartial, sine, []string{"annotate", "--mode", "replace", "--at", t1, "--at", "2022-01-01T00:00:00Z", "--message", "x", "--yes"}, "1 of 2")
-	fail(exitUsage, sine, []string{"delete-annotations", "--at", t1}, "--yes")
+	fail(exitSafety, sine, []string{"delete-annotations", "--at", t1}, "--yes")
 	wantContains(t, run("delete-annotations", "--at", t1, "--yes"), "delete-annotation", "Good")
 	if got = read("--at", t1); got[0].Status != "BadNoData" {
 		t.Errorf("after the delete: %+v", got)

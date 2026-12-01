@@ -90,6 +90,7 @@ opcuactl alarms ack <conditionId> [flags]
 | `--message`, `-m` | `string` | Comment |
 | `--node`, `-n` | `string` | Event notifier to take the condition events from (default "i=2253") |
 | `--queue-size` | `uint32` | Queue size of the event monitored item (the retained conditions of a refresh must fit) (default 1000) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms audit
 
@@ -125,6 +126,7 @@ opcuactl alarms comment <conditionId> [flags]
 | `--message`, `-m` | `string` | Comment |
 | `--node`, `-n` | `string` | Event notifier to take the condition events from (default "i=2253") |
 | `--queue-size` | `uint32` | Queue size of the event monitored item (the retained conditions of a refresh must fit) (default 1000) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms confirm
 
@@ -142,6 +144,7 @@ opcuactl alarms confirm <conditionId> [flags]
 | `--message`, `-m` | `string` | Comment |
 | `--node`, `-n` | `string` | Event notifier to take the condition events from (default "i=2253") |
 | `--queue-size` | `uint32` | Queue size of the event monitored item (the retained conditions of a refresh must fit) (default 1000) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms disable
 
@@ -151,7 +154,9 @@ Disable a condition.
 opcuactl alarms disable <conditionId> [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms enable
 
@@ -161,7 +166,9 @@ Enable a condition.
 opcuactl alarms enable <conditionId> [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms groups
 
@@ -221,7 +228,9 @@ Reset an AlarmMetrics object.
 opcuactl alarms metrics reset <metricsNodeId> [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms place-in-service
 
@@ -236,6 +245,7 @@ opcuactl alarms place-in-service <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (the *2 variant of the method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms remove-from-service
 
@@ -250,6 +260,7 @@ opcuactl alarms remove-from-service <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (the *2 variant of the method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms reset
 
@@ -262,6 +273,7 @@ opcuactl alarms reset <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (the *2 variant of the method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms respond
 
@@ -274,6 +286,7 @@ opcuactl alarms respond <conditionId> <option> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (Respond2) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms shelve
 
@@ -288,6 +301,7 @@ opcuactl alarms shelve <conditionId> (--for <duration> | --one-shot) [flags]
 | `--for` | `duration` | Shelve for this long (TimedShelve) |
 | `--message`, `-m` | `string` | Comment (TimedShelve2 / OneShotShelve2) |
 | `--one-shot` |  | Shelve until the alarm goes inactive (OneShotShelve) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms silence
 
@@ -297,7 +311,9 @@ Silence an alarm.
 opcuactl alarms silence <conditionId> [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms suppress
 
@@ -310,6 +326,7 @@ opcuactl alarms suppress <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (the *2 variant of the method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms unshelve
 
@@ -322,6 +339,7 @@ opcuactl alarms unshelve <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (Unshelve2) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms unsuppress
 
@@ -334,6 +352,7 @@ opcuactl alarms unsuppress <conditionId> [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--message`, `-m` | `string` | Comment (the *2 variant of the method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl alarms watch
 
@@ -462,6 +481,7 @@ opcuactl call method [flags]
 | `--method` | `string` | Method node ID (required) |
 | `--object` | `string` | Object node ID (required) |
 | `--types` | `string` | Comma-separated type names for argument coercion |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl completion
 
@@ -493,7 +513,9 @@ Stop the collection of server diagnostics.
 opcuactl diagnostics disable [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl diagnostics enable
 
@@ -503,7 +525,9 @@ Start the collection of server diagnostics (resets the counters).
 opcuactl diagnostics enable [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl diagnostics request-state
 
@@ -639,6 +663,7 @@ opcuactl discover register [flags]
 | `--server-name` | `stringArray` | Name of the server, [locale:]text (repeatable; default: --server-uri) |
 | `--server-type` | `string` | ApplicationType of the server (server\|clientandserver\|discoveryserver) (default "server") |
 | `--server-uri` | `string` | ServerUri to register (default: the ApplicationUri of --cert) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl discover servers
 
@@ -933,6 +958,7 @@ opcuactl fx close <connection endpoint>... [flags]
 |---|---|---|
 | `--ac` | `string` | NodeId of the AutomationComponent (ns=&lt;index&gt;;... or nsu=&lt;uri&gt;;...) |
 | `--remove` |  | Also remove the endpoint and what EstablishConnections created for it |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl fx cm
 
@@ -955,6 +981,7 @@ opcuactl fx cm edit <set> --write <path>=<value>... [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--write` | `stringArray` | &lt;path&gt;=&lt;value&gt;: a Variable below the set and its new value (repeatable) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl fx cm export
 
@@ -981,6 +1008,7 @@ opcuactl fx cm import [flags]
 | `--file` | `string` | ConnectionConfigurationSet file (F.2) to apply |
 | `--op` | `strings` | Operation per set: add, remove or replace (one for all, or one per set) |
 | `--require-complete` |  | Apply all operations or none (RequireCompleteUpdate) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl fx cm list
 
@@ -1004,6 +1032,7 @@ opcuactl fx cm process <set>... [flags]
 |---|---|---|
 | `--action` | `string` | What to do: disable, enable, establish, establish-disabled, establish-enabled, remove |
 | `--wait` | `duration` | Wait up to this long for each set to leave Processing (0: do not wait) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl fx connect
 
@@ -1017,6 +1046,7 @@ opcuactl fx connect [flags]
 |---|---|---|
 | `--ac` | `string` | NodeId of the AutomationComponent (ns=&lt;index&gt;;... or nsu=&lt;uri&gt;;...) |
 | `--request` | `string` | The request: a JSON or YAML file |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl fx inspect
 
@@ -1098,7 +1128,9 @@ Apply the pending certificate changes (ApplyChanges).
 opcuactl gds apply [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds cancel
 
@@ -1108,7 +1140,9 @@ Drop the pending certificate changes (CancelChanges).
 opcuactl gds cancel [flags]
 ```
 
-No flags of its own; the global flags apply.
+| Flag | Value | Meaning |
+|---|---|---|
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds certs
 
@@ -1140,6 +1174,7 @@ opcuactl gds csr [flags]
 | `--regenerate` |  | Let the server generate a new private key |
 | `--subject` | `string` | Subject of the request (CN=App/O=Company); default the current subject |
 | `--type` | `string` | Certificate type (rsa\|rsa-min\|ecc-p256\|ecc-p384\|ecc-brainpool-p256\|ecc-brainpool-p384\|ed25519\|ed448 or a NodeId) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds delete-cert
 
@@ -1156,7 +1191,7 @@ opcuactl gds delete-cert [flags]
 | `--group` | `string` | Certificate group of the certificate: default\|https\|usertoken or a NodeId (default: the DefaultApplicationGroup) |
 | `--no-apply` |  | Do not call ApplyChanges |
 | `--type` | `string` | Certificate type to delete (required) |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds groups
 
@@ -1317,6 +1352,7 @@ opcuactl gds pull enroll [flags]
 | `--type` | `string` | Application type: server\|client\|clientandserver\|discoveryserver (default server) |
 | `--uri` | `string` | ApplicationUri |
 | `--wait-timeout` | `duration` | How long enrolling may take (0: forever) (default 10m0s) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull find
 
@@ -1341,6 +1377,7 @@ opcuactl gds pull finish <applicationId> <requestId> [flags]
 | `--cert-out` | `string` | Write the certificate to this file (PEM; DER for .der) |
 | `--issuers-out` | `string` | Write the issuer (CA) certificates to this file (PEM) |
 | `--key-out` | `string` | Write the private key the GDS generated to this file (PEM, mode 0600) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull get
 
@@ -1415,6 +1452,7 @@ opcuactl gds pull register [flags]
 | `--product-uri` | `string` | ProductUri (default: the ApplicationUri) |
 | `--type` | `string` | Application type: server\|client\|clientandserver\|discoveryserver (default server) |
 | `--uri` | `string` | ApplicationUri |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull request
 
@@ -1434,6 +1472,7 @@ opcuactl gds pull request <applicationId> [flags]
 | `--private-key` | `string` | Private key to make the certificate request from |
 | `--subject` | `string` | Subject (CN=App/O=Company; default chosen by the GDS) |
 | `--type` | `string` | Certificate type (rsa\|ecc-p256\|...\|ed448 or a NodeId; default the first type of the group) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull revoke
 
@@ -1445,7 +1484,7 @@ opcuactl gds pull revoke <applicationId> <cert> [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull status
 
@@ -1483,7 +1522,7 @@ opcuactl gds pull unregister <applicationId> [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull update
 
@@ -1501,6 +1540,7 @@ opcuactl gds pull update <applicationId> [flags]
 | `--product-uri` | `string` | ProductUri (default: the ApplicationUri) |
 | `--type` | `string` | Application type: server\|client\|clientandserver\|discoveryserver (default server) |
 | `--uri` | `string` | ApplicationUri |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds pull wait
 
@@ -1517,6 +1557,7 @@ opcuactl gds pull wait <applicationId> <requestId> [flags]
 | `--key-out` | `string` | Write the private key the GDS generated to this file (PEM, mode 0600) |
 | `--poll` | `duration` | Interval of the FinishRequest calls (default 5s) |
 | `--wait-timeout` | `duration` | How long to wait for the certificate (0: forever) (default 10m0s) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds rejected
 
@@ -1542,7 +1583,7 @@ opcuactl gds reset [flags]
 
 | Flag | Value | Meaning |
 |---|---|---|
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds self-signed
 
@@ -1566,7 +1607,7 @@ opcuactl gds self-signed [flags]
 | `--replace` |  | Delete the certificate of the type first (needs --type) |
 | `--subject` | `string` | Subject (CN=App/O=Company); default one the server makes |
 | `--type` | `string` | Certificate type (rsa\|rsa-min\|ecc-p256\|...\|https or a NodeId) |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds transaction
 
@@ -1605,6 +1646,7 @@ opcuactl gds trustlist add <crl|cert>... [flags]
 | `--group` | `string` | Certificate group whose trust list to change: default\|https\|usertoken or a NodeId (default: the DefaultApplicationGroup) |
 | `--issuer` |  | Add to the issuer certificates and CRLs instead of the trusted ones |
 | `--no-apply` |  | Do not call ApplyChanges |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds trustlist get
 
@@ -1633,6 +1675,7 @@ opcuactl gds trustlist remove <thumbprint|cert>... [flags]
 | `--group` | `string` | Certificate group whose trust list to change: default\|https\|usertoken or a NodeId (default: the DefaultApplicationGroup) |
 | `--issuer` |  | Remove from the issuer certificates instead of the trusted certificates |
 | `--no-apply` |  | Do not call ApplyChanges |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds trustlist set
 
@@ -1648,7 +1691,7 @@ opcuactl gds trustlist set <file|dir>... [flags]
 | `--issuer` | `stringArray` | Issuer certificate or CRL file (repeatable) |
 | `--masks` | `strings` | Lists to replace: trusted, trusted-crls, issuers, issuer-crls, all (default all) |
 | `--no-apply` |  | Do not call ApplyChanges |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl gds update-cert
 
@@ -1668,7 +1711,7 @@ opcuactl gds update-cert <cert> [flags]
 | `--pfx-password-file` | `string` | File with the password of the PFX key, - for stdin (or OPCUACTL_PFX_PASSWORD_FILE) |
 | `--private-key` | `string` | Private key of the certificate, if the server did not make it (PEM, DER or PKCS #12) |
 | `--type` | `string` | Certificate type to replace (default: the type of the certificate's key) |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl get
 
@@ -1866,7 +1909,7 @@ opcuactl history delete-events [flags]
 | `--dry-run` |  | Print what would be deleted, do not send it |
 | `--event-id` | `stringArray` | EventId to delete, base64 or 0x hex (repeatable, required) |
 | `--node`, `-n` | `string` | Event notifier node ID (required) |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl history delete-values
 
@@ -1884,7 +1927,7 @@ opcuactl history delete-values [flags]
 | `--modified` |  | With --start/--end: delete the modified values of the range, not the samples |
 | `--node`, `-n` | `string` | Variable node ID (required) |
 | `--start` | `string` | Start of the range to delete, RFC 3339 |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl history event
 
@@ -1924,7 +1967,7 @@ opcuactl history update-events [flags]
 | `--events-file` | `string` | JSON file with an event or an array of events (- for stdin) |
 | `--mode` | `string` | PerformUpdateType (insert\|replace\|update) (default "insert") |
 | `--node`, `-n` | `string` | Event notifier node ID (required) |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl history update-values
 
@@ -1942,7 +1985,7 @@ opcuactl history update-values [flags]
 | `--sample` | `stringArray` | Sample TIME=VALUE, TIME in RFC 3339 or now (repeatable) |
 | `--samples-file` | `string` | JSON file with an array of {"time": ..., "value": ...} (- for stdin) |
 | `--type` | `string` | Value type, as write value --type (default "double") |
-| `--yes` |  | Skip the confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl history value
 
@@ -2212,6 +2255,7 @@ opcuactl pubsub call [flags]
 | `--url` | `string` | Transport address: opc.udp://host:port (unicast or multicast group), opc.eth://MAC[:VID[.PCP]], mqtt(s)://host:port or amqp(s)://host:port |
 | `--writer-group-name` | `string` | Name of the Responder's writer group (broker: part of the default request queue) (default "Actions") |
 | `--writer-id` | `uint16` | DataSetWriterId of the Action writer of the Responder (default 1) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config
 
@@ -2238,6 +2282,7 @@ opcuactl pubsub config add-action [flags]
 | `--request` | `stringArray` | Request field Name:Type (repeatable) |
 | `--response` | `stringArray` | Response field Name:Type (repeatable) |
 | `--target` | `stringArray` | Action target ID:NAME (repeatable) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-connection
 
@@ -2257,6 +2302,7 @@ opcuactl pubsub config add-connection [flags]
 | `--publisher-id` | `string` | PublisherId of the connection |
 | `--transport-property` | `stringArray` | Connection property key=value (repeatable) |
 | `--url` | `string` | Transport address (opc.udp://, opc.eth://, mqtt://, mqtts://, amqp:// or amqps://) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-dataset
 
@@ -2270,6 +2316,7 @@ opcuactl pubsub config add-dataset [flags]
 |---|---|---|
 | `--name` | `string` | Data set name |
 | `--var` | `stringArray` | Published variable Field=NodeId (repeatable) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-reader
 
@@ -2293,6 +2340,7 @@ opcuactl pubsub config add-reader [flags]
 | `--target` | `stringArray` | Target variable NodeId for the next field (repeatable) |
 | `--writer-group-id` | `uint16` | WriterGroupId to read (0: any) |
 | `--writer-id` | `uint16` | DataSetWriterId to read (0: any) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-reader-group
 
@@ -2308,6 +2356,7 @@ opcuactl pubsub config add-reader-group [flags]
 | `--message-security` | `string` | Message security (none\|sign\|sign-and-encrypt) (default "none") |
 | `--name` | `string` | ReaderGroup name |
 | `--security-group` | `string` | SecurityGroupId of the keys |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-writer
 
@@ -2327,6 +2376,7 @@ opcuactl pubsub config add-writer [flags]
 | `--name` | `string` | DataSetWriter name |
 | `--queue` | `string` | Broker queue of the writer (MQTT topic, AMQP address) |
 | `--writer-id` | `uint16` | DataSetWriterId (default 1) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config add-writer-group
 
@@ -2347,6 +2397,7 @@ opcuactl pubsub config add-writer-group [flags]
 | `--queue` | `string` | Broker queue of the group (MQTT topic, AMQP address) |
 | `--security-group` | `string` | SecurityGroupId of the keys |
 | `--writer-group-id` | `uint16` | WriterGroupId (default 1) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config diagnostics
 
@@ -2360,6 +2411,7 @@ opcuactl pubsub config diagnostics [flags]
 |---|---|---|
 | `--node` | `string` | NodeId of the component (default: the PublishSubscribe object) |
 | `--reset` |  | Reset the counters first (the Reset method) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config disable
 
@@ -2372,6 +2424,7 @@ opcuactl pubsub config disable [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--node` | `string` | NodeId of the component (default: the PublishSubscribe object) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config enable
 
@@ -2384,6 +2437,7 @@ opcuactl pubsub config enable [flags]
 | Flag | Value | Meaning |
 |---|---|---|
 | `--node` | `string` | NodeId of the component (default: the PublishSubscribe object) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config export
 
@@ -2426,6 +2480,7 @@ opcuactl pubsub config remove connection|group|writer|reader|dataset [flags]
 |---|---|---|
 | `--node` | `string` | NodeId of the component to remove |
 | `--parent` | `string` | NodeId of its connection (group) or group (writer, reader) |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl pubsub config reserve-ids
 
@@ -2961,7 +3016,7 @@ opcuactl write attr [flags]
 | `--node`, `-n` | `string` | Target node ID (required) |
 | `--type` | `string` | Value type (auto\|bool\|byte\|uint16\|int32\|uint32\|double\|string\|localizedtext\|qualifiedname\|nodeid\|uint32-array\|role-permissions\|ua-json\|ua-xml); auto: the data type of the attribute (default "auto") |
 | `--value` | `string` | Value to write (required) |
-| `--yes` |  | Skip write confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl write value
 
@@ -2979,4 +3034,4 @@ opcuactl write value [flags]
 | `--node`, `-n` | `string` | Target node ID (required) |
 | `--type` | `string` | Value type (bool\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json\|struct\|ua-json\|ua-xml) (default "string") |
 | `--value` | `string` | Value to write (required) |
-| `--yes` |  | Skip write confirmation prompt |
+| `--yes` |  | Make the change without asking (required without a terminal) |
