@@ -72,7 +72,10 @@ func TestExitCodesWithoutServer(t *testing.T) {
 		{"subscribe, bad mode", []string{"pubsub", "subscribe", "--message-security", "x"}, exitUsage, "message security"},
 		{"discover, bad mode", []string{"pubsub", "discover", "--url", datagramURL, "--probe", "applications", "--message-security", "x"}, exitUsage, "message security"},
 		{"call, bad mode", []string{"pubsub", "call", "--yes", "--url", datagramURL, "--message-security", "x"}, exitUsage, "message security"},
+		{"call, bad compression", []string{"pubsub", "call", "--yes", "--url", datagramURL, "--publisher-id", "7", "--writer-id", "1", "--input", "A:Int32=1", "--json-compression", "zstd"}, exitUsage, "--json-compression"},
 		{"call, dead broker", []string{"pubsub", "call", "--yes", "--url", deadBroker, "--request-address", "t", "--publisher-id", "7", "--writer-id", "1", "--input", "A:Int32=1"}, exitTransport, ""},
+		{"gds trustlist add, bad group", []string{"gds", "trustlist", "add", "--yes", e, dead, "--group", "x y", newTestCA(t).certFile}, exitUsage, "invalid --group"},
+		{"gds trustlist remove, bad group", []string{"gds", "trustlist", "remove", "--yes", e, dead, "--group", "x y", strings.Repeat("AB", 20)}, exitUsage, "invalid --group"},
 		{"gds request, no key file", []string{"gds", "pull", "request", "--yes", "ns=1;i=1", e, dead, "--private-key", missing}, exitInvalidInput, "missing"},
 		{"gds enroll, no key file", []string{"gds", "pull", "enroll", "--yes", e, dead, "--uri", "urn:x", "--private-key", missing, "--cert-out", filepath.Join(dir, "cert")}, exitInvalidInput, "missing"},
 	} {
