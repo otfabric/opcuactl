@@ -25,6 +25,7 @@ This repository follows **otfabric/engineering policy 1.6**, profile **cli** (`.
 2. Never lower the coverage gates (`COVER_MIN` and `COVER_PKG_MIN` in the Makefile, gated by the `coverage-merged` and `package-coverage` jobs of ci.yml), add lint suppressions, or skip or delete tests to make CI pass.
 3. go-opcua is pinned to a released tag; no `replace` directives.
 4. Tests live next to the commands in `cmd/opcuactl`; the end-to-end tests there run against the in-process server, so keep `cmd/` in CI: it runs in the `cli` jobs of ci.yml (race with a 10-minute timeout) and in `coverage-merged`.
+5. A change of a server that nobody confirmed (no `--yes` and no terminal to ask on) is exit 13 and nothing is sent. This differs from the organisation table (`standards/api-design.md#cli-exit-codes`), where a missing confirmation is 2 for a command line that does not tell a live target from a virtual one: opcuactl takes every server for a live one (docs/exitcodes.md).
 
 ## Commands
 
