@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -15,8 +16,8 @@ import (
 
 // testBroker is a minimal MQTT 3.1.1 and 5.0 broker for the PubSub tests:
 // CONNECT, PUBLISH (QoS 0, 1 and 2, retain), SUBSCRIBE / UNSUBSCRIBE with
-// wildcards, PINGREQ and DISCONNECT. Subscribers receive everything at QoS 0;
-// 5.0 subscribers get the properties of the PUBLISH (Content Type, User
+// wildcards, PINGREQ and DISCONNECT. Subscribers get the QoS they ask for, up to
+// maxQoS; 5.0 subscribers get the properties of the PUBLISH (Content Type, User
 // Properties, ...), 3.1.1 subscribers the bare message.
 type testBroker struct {
 	ln net.Listener
@@ -25,19 +26,37 @@ type testBroker struct {
 	mu       sync.Mutex
 	clients  map[*brokerClient]struct{}
 	retained map[string]brokerMessage
+	maxQoS   byte // the highest QoS granted
 }
 
 // brokerMessage is a payload with the encoded MQTT 5.0 properties of its
 // PUBLISH (nil from a 3.1.1 client).
 type brokerMessage struct {
 	payload, props []byte
+	qos            byte
 }
 
 type brokerClient struct {
 	conn    net.Conn
 	wmu     sync.Mutex
 	version byte // 4: 3.1.1, 5: 5.0
-	filters []string
+	subs    []brokerSub
+	nextID  uint16 // the last packet identifier sent; mu of the broker
+}
+
+type brokerSub struct {
+	filter string
+	qos    byte
+}
+
+// qos returns the highest QoS of the subscriptions that match topic.
+func (c *brokerClient) qos(topic string) (qos byte, ok bool) {
+	for _, s := range c.subs {
+		if topicMatches(s.filter, topic) {
+			qos, ok = max(qos, s.qos), true
+		}
+	}
+	return qos, ok
 }
 
 const mqtt5 = 5
@@ -48,7 +67,7 @@ func startBroker(t *testing.T) *testBroker {
 	if err != nil {
 		t.Fatalf("broker listen: %v", err)
 	}
-	b := &testBroker{ln: ln, clients: map[*brokerClient]struct{}{}, retained: map[string]brokerMessage{}}
+	b := &testBroker{ln: ln, clients: map[*brokerClient]struct{}{}, retained: map[string]brokerMessage{}, maxQoS: 2}
 	b.wg.Add(1)
 	go b.serve()
 	t.Cleanup(b.close)
@@ -231,7 +250,12 @@ func (b *testBroker) handle(c *brokerClient) {
 			case 2:
 				c.write(0x50, id) // PUBREC; PUBCOMP follows the PUBREL
 			}
-			b.publish(topic, brokerMessage{payload: rest, props: props}, h&1 == 1)
+			b.publish(topic, brokerMessage{payload: rest, props: props, qos: qos}, h&1 == 1)
+		case 5: // PUBREC
+			if len(body) < 2 {
+				return
+			}
+			c.write(0x62, body[:2]) // PUBREL
 		case 6: // PUBREL
 			if len(body) < 2 {
 				return
@@ -250,31 +274,36 @@ func (b *testBroker) handle(c *brokerClient) {
 				}
 				ack = append(ack, 0)
 			}
-			var filters []string
+			b.mu.Lock()
+			maxQoS := b.maxQoS
+			b.mu.Unlock()
+			var subs []brokerSub
 			for len(rest) > 0 {
 				f, r2, ok := mqttString(rest)
 				if !ok || len(r2) < 1 {
 					return
 				}
-				filters = append(filters, f)
+				qos := min(r2[0]&3, maxQoS)
+				subs = append(subs, brokerSub{f, qos})
 				rest = r2[1:]
-				ack = append(ack, 0)
+				ack = append(ack, qos)
 			}
 			b.mu.Lock()
-			c.filters = append(c.filters, filters...)
-			retained := map[string]brokerMessage{}
+			for _, s := range subs {
+				c.subs = slices.DeleteFunc(c.subs, func(have brokerSub) bool { return have.filter == s.filter })
+				c.subs = append(c.subs, s)
+			}
+			asked := brokerClient{subs: subs}
+			var retained []func()
 			for topic, m := range b.retained {
-				for _, f := range filters {
-					if topicMatches(f, topic) {
-						retained[topic] = m
-						break
-					}
+				if qos, ok := asked.qos(topic); ok {
+					retained = append(retained, c.delivery(topic, m, qos, 1))
 				}
 			}
 			b.mu.Unlock()
 			c.write(0x90, ack)
-			for topic, m := range retained {
-				c.write(0x31, c.publishBody(topic, m))
+			for _, send := range retained {
+				send()
 			}
 		case 10: // UNSUBSCRIBE
 			if len(body) < 2 {
@@ -299,12 +328,7 @@ func (b *testBroker) handle(c *brokerClient) {
 				if c.version == mqtt5 {
 					ack = append(ack, 0)
 				}
-				for i, have := range c.filters {
-					if have == f {
-						c.filters = append(c.filters[:i], c.filters[i+1:]...)
-						break
-					}
-				}
+				c.subs = slices.DeleteFunc(c.subs, func(have brokerSub) bool { return have.filter == f })
 			}
 			b.mu.Unlock()
 			c.write(0xb0, ack)
@@ -316,13 +340,21 @@ func (b *testBroker) handle(c *brokerClient) {
 	}
 }
 
-// publishBody is the body of a QoS 0 PUBLISH of m to the client.
-func (c *brokerClient) publishBody(topic string, m brokerMessage) []byte {
+// delivery returns the send of m to a subscription of the client with qos: at
+// the lower of it and that of the message. mu of the broker is held, not by the
+// send.
+func (c *brokerClient) delivery(topic string, m brokerMessage, qos, retain byte) func() {
+	qos = min(qos, m.qos)
 	body := appendMQTTString(nil, topic)
+	if qos > 0 {
+		c.nextID = max(1, c.nextID+1)
+		body = binary.BigEndian.AppendUint16(body, c.nextID)
+	}
 	if c.version == mqtt5 {
 		body = append(appendVarint(body, len(m.props)), m.props...)
 	}
-	return append(body, m.payload...)
+	body = append(body, m.payload...)
+	return func() { c.write(0x30|qos<<1|retain, body) }
 }
 
 func (b *testBroker) publish(topic string, m brokerMessage, retain bool) {
@@ -331,21 +363,18 @@ func (b *testBroker) publish(topic string, m brokerMessage, retain bool) {
 		if len(m.payload) == 0 {
 			delete(b.retained, topic)
 		} else {
-			b.retained[topic] = brokerMessage{payload: append([]byte(nil), m.payload...), props: append([]byte(nil), m.props...)}
+			b.retained[topic] = brokerMessage{payload: append([]byte(nil), m.payload...), props: append([]byte(nil), m.props...), qos: m.qos}
 		}
 	}
-	var targets []*brokerClient
+	var sends []func()
 	for c := range b.clients {
-		for _, f := range c.filters {
-			if topicMatches(f, topic) {
-				targets = append(targets, c)
-				break
-			}
+		if qos, ok := c.qos(topic); ok {
+			sends = append(sends, c.delivery(topic, m, qos, 0))
 		}
 	}
 	b.mu.Unlock()
-	for _, c := range targets {
-		c.write(0x30, c.publishBody(topic, m))
+	for _, send := range sends {
+		send()
 	}
 }
 
