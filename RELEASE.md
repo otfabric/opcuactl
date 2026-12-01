@@ -1,5 +1,19 @@
 # opcuactl Releases
 
+## v0.27.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.26.0
+
+Moves to go-opcua v1.46.0 (was v1.45.0): PubSub over MQTT never lowers a delivery guarantee.
+
+### Changed
+
+- `pubsub respond` exits 8 when the broker does not have the delivery guarantee it needs: that of `--qos`, and at least once for the requests (OPC 10000-14 §6.4.2.3.4, Table 85). On a broker that grants a subscription QoS 0 only it answered before.
+- `pubsub publish --qos` above the Maximum QoS of an MQTT 5.0 broker is an error; nothing is sent.
+- Built on go-opcua v1.46.0 ([upgrading](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1460)).
+
+---
 ## v0.26.0
 
 **Date:** 2026-12-01

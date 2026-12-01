@@ -470,6 +470,19 @@ func TestE2E_PubSubRespondInProcess(t *testing.T) {
 	}
 }
 
+// TestE2E_PubSubRespondQoS: a Responder of a broker that does not have the QoS of
+// the requests ends instead of waiting for requests it does not answer.
+func TestE2E_PubSubRespondQoS(t *testing.T) {
+	b := startBroker(t)
+	b.mu.Lock()
+	b.maxQoS = 0
+	b.mu.Unlock()
+	_, _, err := runCLI(t, "pubsub", "respond", "--url", b.url(), "--target", "3:Greet")
+	if ExitCode(err) != exitUnsupported || !strings.Contains(err.Error(), "the broker has QoS 0") {
+		t.Errorf("respond: exit code %d (%v), want %d", ExitCode(err), err, exitUnsupported)
+	}
+}
+
 func TestPubSubActionFlagErrors(t *testing.T) {
 	udp := "opc.udp://127.0.0.1:1"
 	for _, args := range [][]string{

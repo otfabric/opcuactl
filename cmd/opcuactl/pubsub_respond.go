@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -251,6 +252,8 @@ Examples:
 			opts := append(s.options(), pubsub.WithActionOptions(pubsub.ActionOptions{
 				MaxConcurrent: maxConcurrent, Rate: rate, Burst: burst, MaxTimeout: maxTimeout,
 			}))
+			failed := make(chan error, 1)
+			opts = append(opts, pubsub.WithEventHandler(func(e pubsub.Event) { notSupported(failed, e) }))
 			for _, t := range targets {
 				opts = append(opts, pubsub.WithActionHandler(dataSetName, t.ActionTargetID, handler))
 			}
@@ -281,6 +284,8 @@ Examples:
 			select {
 			case <-ctx.Done():
 			case <-deadline:
+			case err := <-failed:
+				return exitCodef(exitUnsupported, "responding on %s: %w", af.tf.url, err)
 			case <-done:
 				// Let the runtime send the last response.
 				mu.Lock()
@@ -311,6 +316,19 @@ Examples:
 	fs.IntVar(&burst, "burst", 0, "Burst of new requests above --rate (0 = 50)")
 	fs.DurationVar(&maxTimeout, "max-timeout", 0, "Cap of the TimeoutHint of a request (0 = 60s)")
 	return cmd
+}
+
+// notSupported gives failed the reason of a component that is in the Error state
+// because the transport does not have what it needs, such as the delivery
+// guarantee of a broker: no request would be answered.
+func notSupported(failed chan<- error, e pubsub.Event) {
+	if e.Type != pubsub.EventStateChanged || e.Component.State != ua.PubSubStateError || !errors.Is(e.Err, ua.StatusBadNotSupported) {
+		return
+	}
+	select {
+	case failed <- e.Err:
+	default:
+	}
 }
 
 // brokerQoS maps --qos to the delivery guarantee of a writer group.
