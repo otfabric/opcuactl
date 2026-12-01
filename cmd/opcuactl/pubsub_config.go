@@ -4,6 +4,7 @@ package opcuactl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -44,12 +45,15 @@ Examples:
   opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=1;i=50010" --name W --writer-id 1 --dataset Plant --yes
   opcuactl pubsub config disable -e opc.tcp://localhost:4840 --node "ns=1;i=50010" --yes
   opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=1;i=50000" --yes
-  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --response R:Int32 --target 1:Run --yes
-  opcuactl pubsub config export -e opc.tcp://localhost:4840
-  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --dry-run
+  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --name Calc --request A:Int32 --response R:Int32 --target 1:Run --yes
+  opcuactl pubsub config export -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der
+  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --mode update --dry-run
 
 export, import, reserve-ids and add-action use the PubSubConfiguration file of the
-server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later).
+server (Part 14 §9.1.3.7; go-opcua v1.11.0 and later). go-opcua v1.45.0 and later
+give and take the file over an encrypted channel only (--security-mode
+SignAndEncrypt), and so opcuactl sends the credentials of a broker in
+--transport-property.
 
 The commands that change the configuration ask on a terminal, and need --yes
 without one (exit 13); reserve-ids and the reads do not.`,
@@ -74,6 +78,9 @@ without one (exit 13); reserve-ids and the reads do not.`,
 	return cmd
 }
 
+// encryptedHint explains Bad_SecurityModeInsufficient of a Method.
+const encryptedHint = "this needs an encrypted channel: --security-mode SignAndEncrypt with --security-policy, --cert and --key"
+
 // withRemote connects to --endpoint and runs fn with a PubSub configuration
 // client. Errors of fn are reported with exit code 3.
 func withRemote(fn func(ctx context.Context, c *opcua.Client, r *remote.Client) error) error {
@@ -91,6 +98,9 @@ func withRemote(fn func(ctx context.Context, c *opcua.Client, r *remote.Client) 
 	if err := fn(opCtx, c, remote.New(c)); err != nil {
 		if _, ok := err.(*exitError); ok {
 			return err
+		}
+		if errors.Is(err, ua.StatusBadSecurityModeInsufficient) {
+			err = fmt.Errorf("%w (%s)", err, encryptedHint)
 		}
 		return exitCode(exitProtocol, err)
 	}

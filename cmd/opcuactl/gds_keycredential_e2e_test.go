@@ -71,5 +71,7 @@ func TestE2E_KeyCredential(t *testing.T) {
 	refused(t, exitProtocol, args("update", list[0].NodeID, "--id", "x", "--secret-file", secret, "--yes"), "updating the KeyCredential")
 
 	plain := startServer(t)
-	refused(t, exitPermission, []string{"gds", "keycredential", "create", "x", "--resource", "urn:x", "--yes", "-e", plain.url})
+	refused(t, exitProtocol, []string{"gds", "keycredential", "create", "x", "--resource", "urn:x", "--yes", "-e", plain.url}, "SignAndEncrypt")
+	_, user := adminServer(t, server.WithPubSub(nil), withRoles())
+	refused(t, exitPermission, append([]string{"gds", "keycredential", "create", "x", "--resource", "urn:x", "--yes"}, user...))
 }

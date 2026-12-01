@@ -12,7 +12,7 @@ import (
 )
 
 func TestE2E_GetLog(t *testing.T) {
-	s := startFxCMServerLog(t, true, true, &fxserver.LogOptions{MaxReturnRecords: 2})
+	s := startFxCMServerLog(t, true, true, &fxserver.LogOptions{MaxReturnRecords: 2}, withRoles(ua.RoleSecurityAdmin))
 	log := s.cm.Log()
 	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	for i, msg := range []string{"one", "two", "three"} {
@@ -48,4 +48,6 @@ func TestE2E_GetLog(t *testing.T) {
 	}
 	refused(t, exitProtocol, []string{"get", "log", "-e", s.url, "--component", "i=85"}, "finding the log")
 	refused(t, exitProtocol, []string{"get", "log", "-e", s.url, "--node", "i=85"}, "reading the log")
+	anyone := startFxCMServerLog(t, true, true, &fxserver.LogOptions{})
+	refused(t, exitPermission, []string{"get", "log", "-e", anyone.url, "--connection-manager"}, "reading the log", "ConnectionAdmin")
 }

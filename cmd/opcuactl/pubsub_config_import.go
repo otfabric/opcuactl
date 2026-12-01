@@ -258,8 +258,8 @@ take more or less.
 
 Examples:
   opcuactl pubsub config import pubsub.json --validate
-  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --dry-run
-  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --yes`,
+  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --mode update --dry-run
+  opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --mode update --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if !slices.Contains(importModes, mode) {

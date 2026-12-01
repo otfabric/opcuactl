@@ -50,14 +50,14 @@ func startFxCMServerWith(t *testing.T, editable, file bool) *fxCMServer {
 
 // startFxCMServerLog starts the server with a ConnectionManagerLog, unless log
 // is nil.
-func startFxCMServerLog(t *testing.T, editable, file bool, log *fxserver.LogOptions) *fxCMServer {
+func startFxCMServerLog(t *testing.T, editable, file bool, log *fxserver.LogOptions, opts ...server.Option) *fxCMServer {
 	t.Helper()
-	srv, err := server.New(
+	srv, err := server.New(append([]server.Option{
 		server.EndPoint("localhost", 0),
 		server.InsecureNoSecurity(),
 		server.EnableAuthMode(ua.UserTokenTypeAnonymous),
 		server.ApplicationURI(cmAppURI),
-	)
+	}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

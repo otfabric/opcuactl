@@ -33,8 +33,8 @@ printed in the OPC UA JSON encoding (--ua-encoding json-reversible by
 default) or written to --out.
 
 Examples:
-  opcuactl pubsub config export -e opc.tcp://localhost:4840
-  opcuactl pubsub config export -e opc.tcp://localhost:4840 --out pubsub.json`,
+  opcuactl pubsub config export -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der
+  opcuactl pubsub config export -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --out pubsub.json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			enc, err := parse.ParseUAEncoding(encoding)
@@ -173,9 +173,9 @@ A DataSetWriter of the data set in a WriterGroup (add-writer) makes the
 server the Responder; "pubsub call" calls it.
 
 Examples:
-  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc \
+  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --name Calc \
       --request A:Int32 --request B:Int32 --response Sum:Int32 --target 1:Add --yes
-  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Square \
+  opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert client.pem --key client.key --trusted-cert server.der --name Square \
       --request n:Int32 --response result:Int32 --target 1:Square \
       --method '1=ns=1;s=Methods@ns=1;s=Square' --yes`,
 		Args: cobra.NoArgs,

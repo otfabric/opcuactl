@@ -1,5 +1,25 @@
 # opcuactl Releases
 
+## v0.26.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.25.0
+
+Moves to go-opcua v1.45.0 (was v1.44.0), a security release. Upgrading is recommended to everybody. Commands, flags and output do not change; some commands need an encrypted channel or another role now.
+
+Changes that need attention when upgrading:
+
+- **An encrypted channel for PubSub configurations with secrets.** A server of go-opcua v1.45.0, `serve` too, gives and takes its PubSubConfiguration file over an encrypted channel only: use `--security-mode SignAndEncrypt` with `pubsub config export`, `import` and `add-action`. Over one that is not encrypted they exit 6. opcuactl does not send the credentials of a broker (`--transport-property` and the configurations of `pubsub config` and `fx` commands) over such a channel to any server.
+- **An encrypted channel for `gds` requests.** `gds csr`, `update-cert`, `keycredential create` and `update` and `gds pull request`, `wait` and `enroll` send nothing over a channel that is not encrypted and exit 6, where the answer of the server decided before.
+- **`get log` of OPC UA FX.** The logs of a server of go-opcua v1.45.0 need the role SecurityAdmin, ConfigureAdmin or ConnectionAdmin (exit 9 without one). `get log` of more than 100000 records is an error: use `--start` and `--end`.
+- **`serve` bounds what clients may hold**, such as 1000 connections and 16 MiB of history for each variable.
+
+### Changed
+
+- Built on go-opcua v1.45.0 ([upgrading](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1450)).
+- The errors say which of these is missing.
+
+---
 ## v0.25.0
 
 **Date:** 2026-12-01
