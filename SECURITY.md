@@ -50,7 +50,7 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 
 ### Changes to a Server
 
-- `roles`, `nodes`, `file`, `gds keycredential`, `history annotate`, `delete-annotations` and `diagnostics request-state` ask on a terminal before they change a server, and need `--yes` without one
+- Every command that changes a server asks on a terminal before it connects, and needs `--yes` without one; otherwise it sends nothing and exits 13 ([README.md](README.md#confirmation-of-changes) lists the commands). `--yes` in a script confirms whatever its arguments say: check the arguments that come from elsewhere
 - `roles grant --identity anonymous` gives a role to everyone who can connect, `trusted-application` and `authenticated` to every such client or user
 - File names and paths of `file ls` come from the server: check them before a script creates local files with them. `file get` writes to `--out` (or stdout) only
 

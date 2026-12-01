@@ -158,13 +158,13 @@ func TestE2E_Alarms(t *testing.T) {
 	})
 
 	t.Run("acknowledge and confirm", func(t *testing.T) {
-		out := run(t, "alarms", "ack", level, "-m", "on my way")
+		out := run(t, "alarms", "ack", "--yes", level, "-m", "on my way")
 		wantContains(t, out, "acknowledge", "Good", "EVENT ID")
 		st := a.level.State()
 		if !st.Acked || st.Confirmed || st.Comment == nil || st.Comment.Text != "on my way" {
 			t.Fatalf("after ack: %+v", st)
 		}
-		fail(t, "already acknowledged", "alarms", "ack", level)
+		fail(t, "already acknowledged", "alarms", "ack", "--yes", level)
 
 		if conds := listConditions(t, ctl, append(ep, "--state", "unconfirmed")...); len(conds) != 1 {
 			t.Errorf("--state unconfirmed after ack = %+v", conds)
@@ -172,7 +172,7 @@ func TestE2E_Alarms(t *testing.T) {
 
 		// An explicit EventId: the latest one, as alarms list printed it.
 		c := findCondition(listConditions(t, ctl, ep...), level)
-		out = run(t, "alarms", "confirm", level, "--event-id", c.EventID, "--format", "json")
+		out = run(t, "alarms", "confirm", "--yes", level, "--event-id", c.EventID, "--format", "json")
 		var res model.AlarmAction
 		if err := json.Unmarshal([]byte(out), &res); err != nil {
 			t.Fatalf("json: %v\n%s", err, out)
@@ -183,37 +183,37 @@ func TestE2E_Alarms(t *testing.T) {
 		if !a.level.State().Confirmed {
 			t.Error("not confirmed")
 		}
-		fail(t, "already confirmed", "alarms", "confirm", level)
+		fail(t, "already confirmed", "alarms", "confirm", "--yes", level)
 	})
 
 	t.Run("comment", func(t *testing.T) {
-		run(t, "alarms", "comment", level, "-m", "sensor replaced")
+		run(t, "alarms", "comment", "--yes", level, "-m", "sensor replaced")
 		if st := a.level.State(); st.Comment == nil || st.Comment.Text != "sensor replaced" {
 			t.Errorf("comment = %+v", st.Comment)
 		}
-		fail(t, "-m/--message is required", "alarms", "comment", level)
-		fail(t, "not one of the recent events", "alarms", "comment", level, "-m", "x", "--event-id", "0x0102")
-		fail(t, "invalid --event-id", "alarms", "comment", level, "-m", "x", "--event-id", "!!")
+		fail(t, "-m/--message is required", "alarms", "comment", "--yes", level)
+		fail(t, "not one of the recent events", "alarms", "comment", "--yes", level, "-m", "x", "--event-id", "0x0102")
+		fail(t, "invalid --event-id", "alarms", "comment", "--yes", level, "-m", "x", "--event-id", "!!")
 	})
 
 	t.Run("not retained", func(t *testing.T) {
-		fail(t, "not retained", "alarms", "ack", a.id(a.quiet))
-		fail(t, "invalid ConditionId", "alarms", "ack", "garbage")
-		if _, _, err := ctl.run(t, append([]string{"alarms", "ack"}, ep...)...); err == nil {
+		fail(t, "not retained", "alarms", "ack", "--yes", a.id(a.quiet))
+		fail(t, "invalid ConditionId", "alarms", "ack", "--yes", "garbage")
+		if _, _, err := ctl.run(t, append([]string{"alarms", "ack", "--yes"}, ep...)...); err == nil {
 			t.Error("alarms ack without a ConditionId succeeded")
 		}
 	})
 
 	t.Run("method a ConditionType does not have", func(t *testing.T) {
-		_, _, err := ctl.run(t, append([]string{"alarms", "ack", a.id(a.info)}, ep...)...)
+		_, _, err := ctl.run(t, append([]string{"alarms", "ack", "--yes", a.id(a.info)}, ep...)...)
 		if err == nil || ExitCode(err) != 6 {
 			t.Errorf("ack of a ConditionType: %v (exit %d)", err, ExitCode(err))
 		}
-		fail(t, "cannot be shelved", "alarms", "shelve", a.id(a.info), "--one-shot")
+		fail(t, "cannot be shelved", "alarms", "shelve", "--yes", a.id(a.info), "--one-shot")
 	})
 
 	t.Run("shelve", func(t *testing.T) {
-		out := run(t, "alarms", "shelve", level, "--for", "1h")
+		out := run(t, "alarms", "shelve", "--yes", level, "--for", "1h")
 		wantContains(t, out, "timed-shelve", "Good")
 		if st := a.level.State(); st.Shelving != server.TimedShelved {
 			t.Fatalf("shelving = %v", st.Shelving)
@@ -222,42 +222,42 @@ func TestE2E_Alarms(t *testing.T) {
 			t.Errorf("--state shelved = %+v", conds)
 		}
 		wantContains(t, run(t, "alarms", "list"), "timed")
-		fail(t, "already shelved", "alarms", "shelve", level, "--for", "30m")
+		fail(t, "already shelved", "alarms", "shelve", "--yes", level, "--for", "30m")
 
-		run(t, "alarms", "unshelve", level)
+		run(t, "alarms", "unshelve", "--yes", level)
 		if st := a.level.State(); st.Shelving != server.Unshelved {
 			t.Fatalf("after unshelve: %v", st.Shelving)
 		}
-		fail(t, "not shelved", "alarms", "unshelve", level)
+		fail(t, "not shelved", "alarms", "unshelve", "--yes", level)
 
-		run(t, "alarms", "shelve", level, "--one-shot")
+		run(t, "alarms", "shelve", "--yes", level, "--one-shot")
 		if st := a.level.State(); st.Shelving != server.OneShotShelved {
 			t.Fatalf("one-shot: %v", st.Shelving)
 		}
 		wantContains(t, run(t, "alarms", "list"), "one-shot")
-		run(t, "alarms", "unshelve", level)
+		run(t, "alarms", "unshelve", "--yes", level)
 
-		fail(t, "MaxTimeShelved", "alarms", "shelve", level, "--for", "3h")
-		fail(t, "exclude each other", "alarms", "shelve", level, "--for", "1h", "--one-shot")
-		fail(t, "--for <duration>", "alarms", "shelve", level)
+		fail(t, "MaxTimeShelved", "alarms", "shelve", "--yes", level, "--for", "3h")
+		fail(t, "exclude each other", "alarms", "shelve", "--yes", level, "--for", "1h", "--one-shot")
+		fail(t, "--for <duration>", "alarms", "shelve", "--yes", level)
 	})
 
 	t.Run("disable and enable", func(t *testing.T) {
-		run(t, "alarms", "disable", level)
+		run(t, "alarms", "disable", "--yes", level)
 		if a.level.State().Enabled {
 			t.Fatal("still enabled")
 		}
 		if findCondition(listConditions(t, ctl, ep...), level) != nil {
 			t.Error("a disabled condition is listed")
 		}
-		fail(t, "already disabled", "alarms", "disable", level)
-		fail(t, "disabled", "alarms", "comment", level, "-m", "x", "--event-id", "AQID")
+		fail(t, "already disabled", "alarms", "disable", "--yes", level)
+		fail(t, "disabled", "alarms", "comment", "--yes", level, "-m", "x", "--event-id", "AQID")
 
-		run(t, "alarms", "enable", level)
+		run(t, "alarms", "enable", "--yes", level)
 		if !a.level.State().Enabled {
 			t.Fatal("not enabled")
 		}
-		fail(t, "already enabled", "alarms", "enable", level)
+		fail(t, "already enabled", "alarms", "enable", "--yes", level)
 	})
 
 	t.Run("access denied", func(t *testing.T) {

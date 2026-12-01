@@ -309,8 +309,8 @@ func TestE2E_TrustListRefused(t *testing.T) {
 	admin := append(append([]string{"gds"}, secure...), "--auth", "username", "--username", gdsAdmin, "--password", gdsAdminPwd)
 	with := func(base []string, args ...string) []string { return append(append([]string{}, base...), args...) }
 
-	refused(t, exitPermission, with(nobody, "trustlist", "add", ca.certFile), "reading the trust list")
-	refused(t, exitPermission, with(nobody, "trustlist", "add", cli.certFile), "adding")
+	refused(t, exitPermission, with(nobody, "trustlist", "add", "--yes", ca.certFile), "reading the trust list")
+	refused(t, exitPermission, with(nobody, "trustlist", "add", "--yes", cli.certFile), "adding")
 	refused(t, exitPermission, with(nobody, "self-signed", "--type", "rsa", "--replace", "--yes"), "DeleteCertificate")
 
 	c, err := opcua.NewClient(s.url, opcua.SecurityPolicy("Basic256Sha256"), opcua.SecurityMode(ua.MessageSecurityModeSignAndEncrypt),
@@ -332,7 +332,7 @@ func TestE2E_TrustListRefused(t *testing.T) {
 	if err != nil || res.StatusCode != ua.StatusOK {
 		t.Fatalf("Open: %v %+v", err, res)
 	}
-	refused(t, exitProtocol, with(admin, "trustlist", "add", ca.certFile), "writing the trust list")
+	refused(t, exitProtocol, with(admin, "trustlist", "add", "--yes", ca.certFile), "writing the trust list")
 }
 
 // TestServeTrustListUnreadable refuses a CRL file that is none.

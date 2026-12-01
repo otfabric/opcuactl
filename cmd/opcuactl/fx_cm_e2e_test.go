@@ -180,7 +180,7 @@ func TestE2E_FxCM(t *testing.T) {
 	file := writeSetFile(t, cmSetConf("Line1"), cmSetConf("Line2"))
 
 	// import: add both sets.
-	out, stderr, err := w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add", "--require-complete", "--format", "json")
+	out, stderr, err := w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add", "--require-complete", "--format", "json")
 	if err != nil {
 		t.Fatalf("import: %v\n%s", err, stderr)
 	}
@@ -189,7 +189,7 @@ func TestE2E_FxCM(t *testing.T) {
 		t.Fatalf("import: %+v", imp)
 	}
 	// The same sets again: their Names are taken.
-	_, _, err = w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add", "--format", "json")
+	_, _, err = w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add", "--format", "json")
 	if code := ExitCode(err); code != exitProtocol {
 		t.Fatalf("re-import: exit %d (%v)", code, err)
 	}
@@ -238,7 +238,7 @@ func TestE2E_FxCM(t *testing.T) {
 	}
 
 	// edit: a new PublishingInterval becomes Version 2.
-	out, stderr, err = w.run(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=250", "--format", "json")
+	out, stderr, err = w.run(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=250", "--format", "json")
 	if err != nil {
 		t.Fatalf("edit: %v\n%s", err, stderr)
 	}
@@ -254,7 +254,7 @@ func TestE2E_FxCM(t *testing.T) {
 		t.Fatalf("PublishingInterval %v", pi)
 	}
 	// An unknown Variable: usage, and the edit is discarded.
-	out, _, err = w.run(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "Flow/Nope=1", "--format", "json")
+	out, _, err = w.run(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "Flow/Nope=1", "--format", "json")
 	if code := ExitCode(err); code != exitUsage {
 		t.Fatalf("edit unknown: exit %d (%v)", code, err)
 	}
@@ -263,14 +263,14 @@ func TestE2E_FxCM(t *testing.T) {
 	}
 	// A value the Variable does not take: the write fails, the edit is
 	// discarded, the Version stays.
-	out, _, err = w.run(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=fast", "--format", "json")
+	out, _, err = w.run(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=fast", "--format", "json")
 	if code := ExitCode(err); code != exitUsage {
 		t.Fatalf("edit bad value: exit %d (%v)", code, err)
 	}
 	if ed := cmJSON[model.FxCMEdit](t, out); !ed.Discarded {
 		t.Fatalf("edit bad value: %+v", ed)
 	}
-	out, _, err = w.run(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=300")
+	out, _, err = w.run(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=300")
 	if err != nil || !strings.Contains(out, "PublishingInterval") {
 		t.Fatalf("edit table: %v\n%s", err, out)
 	}
@@ -278,7 +278,7 @@ func TestE2E_FxCM(t *testing.T) {
 	// process: the AutomationComponents are not running, so the run ends in
 	// Error: exit 6 with --wait.
 	setID := imp.Operations[0].NodeID
-	out, stderr, err = w.run(t, "fx", "cm", "process", "-e", s.url, "--action", "establish-enabled", setID, "--wait", "30s", "--format", "json")
+	out, stderr, err = w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", "establish-enabled", setID, "--wait", "30s", "--format", "json")
 	if code := ExitCode(err); code != exitProtocol {
 		t.Fatalf("process: exit %d (%v)\n%s", code, err, stderr)
 	}
@@ -299,12 +299,12 @@ func TestE2E_FxCM(t *testing.T) {
 	}
 
 	// remove: nothing was established, the set goes back to Ready.
-	out, stderr, err = w.run(t, "fx", "cm", "process", "-e", s.url, "--action", "remove", "Plant/Line1", "--wait", "30s")
+	out, stderr, err = w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", "remove", "Plant/Line1", "--wait", "30s")
 	if err != nil || !strings.Contains(out, "Ready") {
 		t.Fatalf("remove: %v\n%s%s", err, out, stderr)
 	}
 	// Without --wait the call result alone.
-	out, stderr, err = w.run(t, "fx", "cm", "process", "-e", s.url, "--action", "remove", "Plant/Line2", "--format", "json")
+	out, stderr, err = w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", "remove", "Plant/Line2", "--format", "json")
 	if err != nil {
 		t.Fatalf("process without --wait: %v\n%s", err, stderr)
 	}
@@ -313,7 +313,7 @@ func TestE2E_FxCM(t *testing.T) {
 	}
 
 	// import remove: both sets go.
-	out, stderr, err = w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "remove,remove", "--format", "json")
+	out, stderr, err = w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "remove,remove", "--format", "json")
 	if err != nil {
 		t.Fatalf("import remove: %v\n%s", err, stderr)
 	}
@@ -332,7 +332,7 @@ func TestE2E_FxCMErrors(t *testing.T) {
 	w := startCLIWorker(t)
 	s := startFxCMServer(t)
 	file := writeSetFile(t, cmSetConf("Line1"))
-	if _, _, err := w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add"); err != nil {
+	if _, _, err := w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add"); err != nil {
 		t.Fatal(err)
 	}
 	bad := filepath.Join(t.TempDir(), "bad.bin")
@@ -340,7 +340,7 @@ func TestE2E_FxCMErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A file that decodes but holds no set.
-	if _, stderr, err := w.run(t, "fx", "cm", "import", "-e", s.url, "--file", writeSetFile(t), "--op", "add"); ExitCode(err) != exitInvalidInput || !strings.Contains(stderr+fmt.Sprint(err), "no ConnectionConfigurationSet") {
+	if _, stderr, err := w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", writeSetFile(t), "--op", "add"); ExitCode(err) != exitInvalidInput || !strings.Contains(stderr+fmt.Sprint(err), "no ConnectionConfigurationSet") {
 		t.Fatalf("import of a file with no set: exit %d (%v): %s", ExitCode(err), err, stderr)
 	}
 	other := startFxConnServer(t) // a UAFX server without a ConnectionManager
@@ -350,18 +350,18 @@ func TestE2E_FxCMErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"unknown action", []string{"process", "--action", "nope", "Plant/Line1"}, exitUsage},
-		{"negative wait", []string{"process", "--action", "remove", "--wait", "-1s", "Plant/Line1"}, exitUsage},
-		{"unknown set", []string{"process", "--action", "remove", "Plant/None"}, exitUsage},
-		{"bad NodeId", []string{"process", "--action", "remove", "ns=x;i=1"}, exitUsage},
-		{"unknown NodeId", []string{"process", "--action", "remove", "ns=1;i=424242"}, exitProtocol},
-		{"edit without write", []string{"edit", "Plant/Line1"}, exitUsage},
-		{"edit bad write", []string{"edit", "Plant/Line1", "--write", "novalue"}, exitUsage},
-		{"edit unknown NodeId", []string{"edit", "ns=1;i=424242", "--write", "Flow/PublishingInterval=1"}, exitProtocol},
-		{"import missing file", []string{"import", "--file", filepath.Join(t.TempDir(), "none"), "--op", "add"}, exitInvalidInput},
-		{"import bad file", []string{"import", "--file", bad, "--op", "add"}, exitInvalidInput},
-		{"import op count", []string{"import", "--file", file, "--op", "add,add"}, exitUsage},
-		{"import bad op", []string{"import", "--file", file, "--op", "merge"}, exitUsage},
+		{"unknown action", []string{"process", "--yes", "--action", "nope", "Plant/Line1"}, exitUsage},
+		{"negative wait", []string{"process", "--yes", "--action", "remove", "--wait", "-1s", "Plant/Line1"}, exitUsage},
+		{"unknown set", []string{"process", "--yes", "--action", "remove", "Plant/None"}, exitUsage},
+		{"bad NodeId", []string{"process", "--yes", "--action", "remove", "ns=x;i=1"}, exitUsage},
+		{"unknown NodeId", []string{"process", "--yes", "--action", "remove", "ns=1;i=424242"}, exitProtocol},
+		{"edit without write", []string{"edit", "--yes", "Plant/Line1"}, exitUsage},
+		{"edit bad write", []string{"edit", "--yes", "Plant/Line1", "--write", "novalue"}, exitUsage},
+		{"edit unknown NodeId", []string{"edit", "--yes", "ns=1;i=424242", "--write", "Flow/PublishingInterval=1"}, exitProtocol},
+		{"import missing file", []string{"import", "--yes", "--file", filepath.Join(t.TempDir(), "none"), "--op", "add"}, exitInvalidInput},
+		{"import bad file", []string{"import", "--yes", "--file", bad, "--op", "add"}, exitInvalidInput},
+		{"import op count", []string{"import", "--yes", "--file", file, "--op", "add,add"}, exitUsage},
+		{"import bad op", []string{"import", "--yes", "--file", file, "--op", "merge"}, exitUsage},
 		{"export unwritable", []string{"export", "--out", filepath.Join(t.TempDir(), "no", "dir", "x.bin")}, exitInvalidInput},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -385,9 +385,9 @@ func TestE2E_FxCMErrors(t *testing.T) {
 		s.deny.Store(true)
 		defer s.deny.Store(false)
 		for _, args := range [][]string{
-			{"process", "--action", "remove", "Plant/Line1"},
-			{"edit", "Plant/Line1", "--write", "Flow/PublishingInterval=1"},
-			{"import", "--file", file, "--op", "replace"},
+			{"process", "--yes", "--action", "remove", "Plant/Line1"},
+			{"edit", "--yes", "Plant/Line1", "--write", "Flow/PublishingInterval=1"},
+			{"import", "--yes", "--file", file, "--op", "replace"},
 		} {
 			_, _, err := w.run(t, append(append([]string{"fx", "cm"}, args...), "-e", s.url)...)
 			if code := ExitCode(err); code != exitPermission {
@@ -428,10 +428,10 @@ func TestE2E_FxCMWaitTimeout(t *testing.T) {
 	port := ln.Addr().(*net.TCPAddr).Port
 	s := startFxCMServer(t)
 	file := writeSetFile(t, cmSetConfAt("Slow", port, port))
-	if _, _, err := w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add"); err != nil {
+	if _, _, err := w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add"); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := w.run(t, "fx", "cm", "process", "-e", s.url, "--action", "establish", "Plant/Slow", "--wait", "100ms", "--format", "json")
+	out, _, err := w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", "establish", "Plant/Slow", "--wait", "100ms", "--format", "json")
 	if code := ExitCode(err); code != exitTimeout {
 		t.Fatalf("exit %d (%v)\n%s", code, err, out)
 	}
@@ -439,7 +439,7 @@ func TestE2E_FxCMWaitTimeout(t *testing.T) {
 		t.Fatalf("%+v", pr)
 	}
 	// A second run while the first is Processing is refused (Bad_InvalidState).
-	_, _, err = w.run(t, "fx", "cm", "process", "-e", s.url, "--action", "establish", "Plant/Slow")
+	_, _, err = w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", "establish", "Plant/Slow")
 	if code := ExitCode(err); code != exitProtocol {
 		t.Fatalf("second run: exit %d (%v)", code, err)
 	}
@@ -467,14 +467,14 @@ func TestE2E_FxCMWithoutFileOrEdit(t *testing.T) {
 	file := writeSetFile(t, cmSetConf("Line2"))
 	for _, args := range [][]string{
 		{"export"},
-		{"import", "--file", file, "--op", "add"},
+		{"import", "--yes", "--file", file, "--op", "add"},
 	} {
 		_, _, err := w.run(t, append(append([]string{"fx", "cm"}, args...), "-e", s.url)...)
 		if code := ExitCode(err); code != exitUnsupported {
 			t.Fatalf("%v: exit %d (%v)", args, code, err)
 		}
 	}
-	out, _, err := w.run(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=1", "--format", "json")
+	out, _, err := w.run(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "Flow/PublishingInterval=1", "--format", "json")
 	if code := ExitCode(err); code != exitProtocol {
 		t.Fatalf("edit: exit %d (%v)", code, err)
 	}
@@ -499,7 +499,7 @@ func TestE2E_FxCMBounds(t *testing.T) {
 	t.Cleanup(func() { cmChunk, cmMaxSets, cmMaxDepth, cmMaxFileSize = prevChunk, prevSets, prevDepth, prevSize })
 
 	cmChunk = 100 // the file is a few KiB: many Write and Read calls
-	if _, stderr, err := runCLI(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add"); err != nil {
+	if _, stderr, err := runCLI(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add"); err != nil {
 		t.Fatalf("import: %v\n%s", err, stderr)
 	}
 	out, _, err := runCLI(t, "fx", "cm", "export", "-e", s.url, "--format", "json")
@@ -537,19 +537,19 @@ func TestE2E_FxCMBounds(t *testing.T) {
 	cmMaxDepth = prevDepth
 
 	// A value as an OPC UA JSON Variant (Double, UaType 11), and a bad one.
-	out, stderr, err := runCLI(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", `Flow/PublishingInterval={"UaType":11,"Value":75}`, "--format", "json")
+	out, stderr, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", `Flow/PublishingInterval={"UaType":11,"Value":75}`, "--format", "json")
 	if err != nil {
 		t.Fatalf("edit json: %v\n%s", err, stderr)
 	}
 	if ed := cmJSON[model.FxCMEdit](t, out); !ed.Committed {
 		t.Fatalf("edit json: %+v", ed)
 	}
-	if _, _, err := runCLI(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", `Flow/PublishingInterval={bad`); ExitCode(err) != exitUsage {
+	if _, _, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", `Flow/PublishingInterval={bad`); ExitCode(err) != exitUsage {
 		t.Fatalf("edit bad json: exit %d (%v)", ExitCode(err), err)
 	}
 	// A Variable whose type opcuactl does not convert: the ServerAddress
 	// is a structure.
-	if _, _, err := runCLI(t, "fx", "cm", "edit", "-e", s.url, "Plant/Line1", "--write", "PLC1=x"); ExitCode(err) != exitUsage {
+	if _, _, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", s.url, "Plant/Line1", "--write", "PLC1=x"); ExitCode(err) != exitUsage {
 		t.Fatalf("edit structure: exit %d (%v)", ExitCode(err), err)
 	}
 }
@@ -581,7 +581,7 @@ func TestE2E_FxCMModelOnly(t *testing.T) {
 	if _, _, err = w.run(t, "fx", "cm", "export", "-e", url); ExitCode(err) != exitUnsupported {
 		t.Fatalf("export: exit %d (%v)", ExitCode(err), err)
 	}
-	if _, _, err = w.run(t, "fx", "cm", "process", "-e", url, "--action", "remove", "Plant/X"); ExitCode(err) != exitUsage {
+	if _, _, err = w.run(t, "fx", "cm", "process", "--yes", "-e", url, "--action", "remove", "Plant/X"); ExitCode(err) != exitUsage {
 		t.Fatalf("process: exit %d (%v)", ExitCode(err), err)
 	}
 }
@@ -651,7 +651,7 @@ func TestE2E_FxCMFileFaults(t *testing.T) {
 	}
 	cases := []fault{
 		{"open refused", "Open", fail(ua.StatusBadInvalidState), []string{"export"}, exitProtocol},
-		{"open denied", "Open", fail(ua.StatusBadUserAccessDenied), []string{"import", "--file", file, "--op", "add"}, exitPermission},
+		{"open denied", "Open", fail(ua.StatusBadUserAccessDenied), []string{"import", "--yes", "--file", file, "--op", "add"}, exitPermission},
 		{"open no handle", "Open", answer(), []string{"export"}, exitProtocol},
 		{"open string handle", "Open", answer("h"), []string{"export"}, exitProtocol},
 		{"read fails", "Read", fail(ua.StatusBadInvalidArgument), []string{"export"}, exitProtocol},
@@ -660,14 +660,14 @@ func TestE2E_FxCMFileFaults(t *testing.T) {
 		{"read no data", "Read", answer(), []string{"export"}, exitProtocol},
 		{"read wrong type", "Read", answer(int32(7)), []string{"export"}, exitProtocol},
 		{"close fails", "Close", fail(ua.StatusBadInvalidArgument), []string{"export"}, exitProtocol},
-		{"write fails", "Write", fail(ua.StatusBadResourceUnavailable), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update outputs", "CloseAndUpdate", answer(true), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update results", "CloseAndUpdate", answer(true, []ua.StatusCode{}, []*ua.NodeID{}), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update not decoded", "CloseAndUpdate", typeMismatch, []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update byte string", "CloseAndUpdate", byteString, []string{"import", "--file", file, "--op", "add"}, exitOK},
-		{"update applied type", "CloseAndUpdate", answer("yes", []ua.StatusCode{ua.StatusOK}, []*ua.NodeID{}), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update contradiction", "CloseAndUpdate", answer(true, []ua.StatusCode{ua.StatusBadInvalidArgument}, []*ua.NodeID{}), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
-		{"update objects", "CloseAndUpdate", answer(true, []ua.StatusCode{ua.StatusOK}, []*ua.NodeID{ua.NewNumericNodeID(1, 1), ua.NewNumericNodeID(1, 2)}), []string{"import", "--file", file, "--op", "add"}, exitProtocol},
+		{"write fails", "Write", fail(ua.StatusBadResourceUnavailable), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update outputs", "CloseAndUpdate", answer(true), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update results", "CloseAndUpdate", answer(true, []ua.StatusCode{}, []*ua.NodeID{}), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update not decoded", "CloseAndUpdate", typeMismatch, []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update byte string", "CloseAndUpdate", byteString, []string{"import", "--yes", "--file", file, "--op", "add"}, exitOK},
+		{"update applied type", "CloseAndUpdate", answer("yes", []ua.StatusCode{ua.StatusOK}, []*ua.NodeID{}), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update contradiction", "CloseAndUpdate", answer(true, []ua.StatusCode{ua.StatusBadInvalidArgument}, []*ua.NodeID{}), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
+		{"update objects", "CloseAndUpdate", answer(true, []ua.StatusCode{ua.StatusOK}, []*ua.NodeID{ua.NewNumericNodeID(1, 1), ua.NewNumericNodeID(1, 2)}), []string{"import", "--yes", "--file", file, "--op", "add"}, exitProtocol},
 	}
 	// The cases of one Method share a server and a CLI worker and run one
 	// after another, the Method answered by the handler of the running
@@ -751,7 +751,7 @@ func TestE2E_FxCMFileBounds(t *testing.T) {
 	cmMaxFileSize = 100
 	t.Cleanup(func() { cmMaxFileSize = prev })
 	s := startFxCMServer(t)
-	if _, _, err := runCLI(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add"); ExitCode(err) != exitInvalidInput {
+	if _, _, err := runCLI(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add"); ExitCode(err) != exitInvalidInput {
 		t.Fatalf("large import: exit %d (%v)", ExitCode(err), err)
 	}
 }

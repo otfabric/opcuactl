@@ -142,12 +142,12 @@ func TestE2E_FxCMLifecycle(t *testing.T) {
 	b.set(t, fxActual, 17.0)
 	s := startFxCMServer(t)
 	file := writeSetFile(t, cmLifecycleConf(t, "Line", a, b))
-	if out, stderr, err := w.run(t, "fx", "cm", "import", "-e", s.url, "--file", file, "--op", "add"); err != nil {
+	if out, stderr, err := w.run(t, "fx", "cm", "import", "--yes", "-e", s.url, "--file", file, "--op", "add"); err != nil {
 		t.Fatalf("import: %v\n%s%s", err, out, stderr)
 	}
 	process := func(action string) {
 		t.Helper()
-		out, stderr, err := w.run(t, "fx", "cm", "process", "-e", s.url, "--action", action, "Plant/Line", "--wait", "30s", "--format", "json")
+		out, stderr, err := w.run(t, "fx", "cm", "process", "--yes", "-e", s.url, "--action", action, "Plant/Line", "--wait", "30s", "--format", "json")
 		if err != nil {
 			t.Fatalf("%s: %v\n%s%s", action, err, out, stderr)
 		}

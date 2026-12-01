@@ -125,12 +125,12 @@ func TestE2E_GDSPull(t *testing.T) {
 	dir := t.TempDir()
 
 	t.Run("register", func(t *testing.T) {
-		fail(t, 6, "SignAndEncrypt", append([]string{"gds", "pull", "register", "--uri", appURI}, open...)...)
-		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "register", "--uri", appURI}, anon...)...)
-		fail(t, 2, "--uri is required", append([]string{"gds", "pull", "register"}, admin...)...)
-		fail(t, 2, "invalid --type", append([]string{"gds", "pull", "register", "--uri", appURI, "--type", "plc"}, admin...)...)
+		fail(t, 6, "SignAndEncrypt", append([]string{"gds", "pull", "register", "--yes", "--uri", appURI}, open...)...)
+		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "register", "--yes", "--uri", appURI}, anon...)...)
+		fail(t, 2, "--uri is required", append([]string{"gds", "pull", "register", "--yes"}, admin...)...)
+		fail(t, 2, "invalid --type", append([]string{"gds", "pull", "register", "--yes", "--uri", appURI, "--type", "plc"}, admin...)...)
 		var a model.GDSApplication
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "register", "--uri", appURI, "--name", "en:Line 4", "--name", "Linie 4",
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "register", "--yes", "--uri", appURI, "--name", "en:Line 4", "--name", "Linie 4",
 			"--discovery-url", "opc.tcp://line4:4840", "--capability", "DA", "--product-uri", "urn:vendor:plc", "--format", "json")), &a); err != nil {
 			t.Fatal(err)
 		}
@@ -138,8 +138,8 @@ func TestE2E_GDSPull(t *testing.T) {
 			t.Fatalf("registered = %+v", a)
 		}
 		appID = a.ApplicationID
-		wantContains(t, run(t, "gds", "pull", "register", "--uri", "urn:otfabric:opcuactl:test:hmi", "--type", "client"), "Registered urn:otfabric:opcuactl:test:hmi: ApplicationId")
-		if out := strings.TrimSpace(run(t, "gds", "pull", "register", "--uri", "urn:otfabric:opcuactl:test:q", "--type", "client", "-q")); !strings.Contains(out, "ns=") {
+		wantContains(t, run(t, "gds", "pull", "register", "--yes", "--uri", "urn:otfabric:opcuactl:test:hmi", "--type", "client"), "Registered urn:otfabric:opcuactl:test:hmi: ApplicationId")
+		if out := strings.TrimSpace(run(t, "gds", "pull", "register", "--yes", "--uri", "urn:otfabric:opcuactl:test:q", "--type", "client", "-q")); !strings.Contains(out, "ns=") {
 			t.Errorf("quiet register = %q", out)
 		}
 	})
@@ -192,7 +192,7 @@ func TestE2E_GDSPull(t *testing.T) {
 	})
 
 	t.Run("update", func(t *testing.T) {
-		wantContains(t, run(t, "gds", "pull", "update", appID, "--discovery-url", "opc.tcp://line4.plant:4840"), "Updated "+appID)
+		wantContains(t, run(t, "gds", "pull", "update", "--yes", appID, "--discovery-url", "opc.tcp://line4.plant:4840"), "Updated "+appID)
 		var a model.GDSApplication
 		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "get", appID, "--format", "json")), &a); err != nil {
 			t.Fatal(err)
@@ -201,10 +201,10 @@ func TestE2E_GDSPull(t *testing.T) {
 			t.Errorf("updated = %+v", a)
 		}
 		var b model.GDSApplication
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "update", appID, "--product-uri", "urn:vendor:plc2", "--format", "json")), &b); err != nil || b.ProductURI != "urn:vendor:plc2" {
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "update", "--yes", appID, "--product-uri", "urn:vendor:plc2", "--format", "json")), &b); err != nil || b.ProductURI != "urn:vendor:plc2" {
 			t.Errorf("update json = %+v %v", b, err)
 		}
-		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "update", appID, "--uri", "urn:other"}, anon...)...)
+		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "update", "--yes", appID, "--uri", "urn:other"}, anon...)...)
 	})
 
 	var issuedFile string
@@ -218,18 +218,18 @@ func TestE2E_GDSPull(t *testing.T) {
 		csrFile := filepath.Join(dir, "line4.csr")
 		writePEM(t, csrFile, "CERTIFICATE REQUEST", csrDER)
 		var req model.GDSRequest
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "request", appID, "--csr", csrFile, "--type", "rsa", "--format", "json")), &req); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "request", "--yes", appID, "--csr", csrFile, "--type", "rsa", "--format", "json")), &req); err != nil {
 			t.Fatal(err)
 		}
 		if req.RequestID == "" || req.Kind != "signing-request" || req.ApplicationID != appID {
 			t.Fatalf("request = %+v", req)
 		}
-		fail(t, 6, "waits for approval", append([]string{"gds", "pull", "finish", appID, req.RequestID}, admin...)...)
+		fail(t, 6, "waits for approval", append([]string{"gds", "pull", "finish", "--yes", appID, req.RequestID}, admin...)...)
 		if err := s.gds.ApproveRequest(context.Background(), s.gds.RequestID(mustNodeID(t, req.RequestID)), true); err != nil {
 			t.Fatal(err)
 		}
 		issuedFile = filepath.Join(dir, "line4.pem")
-		out := run(t, "gds", "pull", "finish", appID, req.RequestID, "--cert-out", issuedFile, "--issuers-out", filepath.Join(dir, "ca.pem"))
+		out := run(t, "gds", "pull", "finish", "--yes", appID, req.RequestID, "--cert-out", issuedFile, "--issuers-out", filepath.Join(dir, "ca.pem"))
 		wantContains(t, out, "Certificate issued", "CN=Line 4", "Certificate file:", "Issuers file:")
 		certs, err := readCerts(issuedFile)
 		if err != nil || !uapolicyKeyMatches(key, certs[0]) {
@@ -238,17 +238,17 @@ func TestE2E_GDSPull(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "line4.key")); err == nil {
 			t.Error("a key file was written for a signing request")
 		}
-		fail(t, 6, "FinishRequest", append([]string{"gds", "pull", "finish", appID, req.RequestID}, admin...)...)
-		fail(t, 2, "invalid RequestId", append([]string{"gds", "pull", "finish", appID, "x y"}, admin...)...)
+		fail(t, 6, "FinishRequest", append([]string{"gds", "pull", "finish", "--yes", appID, req.RequestID}, admin...)...)
+		fail(t, 2, "invalid RequestId", append([]string{"gds", "pull", "finish", "--yes", appID, "x y"}, admin...)...)
 	})
 
 	s.approve.Store(true)
 
 	t.Run("new key pair, wait", func(t *testing.T) {
-		reqID := strings.TrimSpace(run(t, "gds", "pull", "request", appID, "--subject", "CN=Line 4 new", "--dns", "line4", "-q"))
+		reqID := strings.TrimSpace(run(t, "gds", "pull", "request", "--yes", appID, "--subject", "CN=Line 4 new", "--dns", "line4", "-q"))
 		certFile := filepath.Join(dir, "new.der")
 		var res model.GDSIssued
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "wait", appID, reqID, "--cert-out", certFile, "--poll", "50ms", "--format", "json")), &res); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "wait", "--yes", appID, reqID, "--cert-out", certFile, "--poll", "50ms", "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if res.KeyFile != filepath.Join(dir, "new.key") || res.CertFile != certFile || res.Certificate.Subject != "CN=Line 4 new" || len(res.Issuers) != 1 {
@@ -265,33 +265,33 @@ func TestE2E_GDSPull(t *testing.T) {
 		}
 
 		// Without --cert-out the certificate and key are printed.
-		reqID = strings.TrimSpace(run(t, "gds", "pull", "request", appID, "-q"))
-		out, errOut, err := ctl.run(t, append([]string{"gds", "pull", "wait", appID, reqID, "--poll", "50ms"}, admin...)...)
+		reqID = strings.TrimSpace(run(t, "gds", "pull", "request", "--yes", appID, "-q"))
+		out, errOut, err := ctl.run(t, append([]string{"gds", "pull", "wait", "--yes", appID, reqID, "--poll", "50ms"}, admin...)...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		wantContains(t, out, "BEGIN CERTIFICATE", "PRIVATE KEY")
 		wantContains(t, errOut, "--key-out")
 
-		fail(t, 2, "--key-password is for a key pair", append([]string{"gds", "pull", "request", appID, "--csr", filepath.Join(dir, "line4.csr"), "--key-password", "x"}, admin...)...)
-		fail(t, 2, "exclude each other", append([]string{"gds", "pull", "request", appID, "--csr", "a", "--private-key", "b"}, admin...)...)
-		fail(t, 3, "no such file", append([]string{"gds", "pull", "request", appID, "--csr", filepath.Join(dir, "missing.csr")}, admin...)...)
-		fail(t, 2, "invalid --group", append([]string{"gds", "pull", "request", appID, "--group", "x y"}, admin...)...)
-		fail(t, 2, "invalid --type", append([]string{"gds", "pull", "request", appID, "--type", "dsa"}, admin...)...)
-		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "request", appID}, anon...)...)
+		fail(t, 2, "--key-password is for a key pair", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", filepath.Join(dir, "line4.csr"), "--key-password", "x"}, admin...)...)
+		fail(t, 2, "exclude each other", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", "a", "--private-key", "b"}, admin...)...)
+		fail(t, 3, "no such file", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", filepath.Join(dir, "missing.csr")}, admin...)...)
+		fail(t, 2, "invalid --group", append([]string{"gds", "pull", "request", "--yes", appID, "--group", "x y"}, admin...)...)
+		fail(t, 2, "invalid --type", append([]string{"gds", "pull", "request", "--yes", appID, "--type", "dsa"}, admin...)...)
+		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "request", "--yes", appID}, anon...)...)
 	})
 
 	t.Run("request from a key", func(t *testing.T) {
 		keyFile := cli.keyFile
 		var req model.GDSRequest
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "request", appID, "--private-key", keyFile, "--subject", "CN=From key", "--format", "json")), &req); err != nil {
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "request", "--yes", appID, "--private-key", keyFile, "--subject", "CN=From key", "--format", "json")), &req); err != nil {
 			t.Fatal(err)
 		}
-		out := run(t, "gds", "pull", "wait", appID, req.RequestID, "--poll", "50ms", "--cert-out", filepath.Join(dir, "fromkey.pem"), "-q")
+		out := run(t, "gds", "pull", "wait", "--yes", appID, req.RequestID, "--poll", "50ms", "--cert-out", filepath.Join(dir, "fromkey.pem"), "-q")
 		if len(strings.TrimSpace(out)) != 40 {
 			t.Errorf("wait -q = %q", out)
 		}
-		wantContains(t, run(t, "gds", "pull", "request", appID, "--private-key", keyFile), "gds pull wait")
+		wantContains(t, run(t, "gds", "pull", "request", "--yes", appID, "--private-key", keyFile), "gds pull wait")
 	})
 
 	t.Run("trust list, groups, certs, status", func(t *testing.T) {
@@ -351,7 +351,7 @@ func TestE2E_GDSPull(t *testing.T) {
 	t.Run("enroll", func(t *testing.T) {
 		certFile := filepath.Join(dir, "hmi.pem")
 		trust := filepath.Join(dir, "hmi-pki")
-		out := run(t, "gds", "pull", "enroll", "--uri", "urn:otfabric:opcuactl:test:panel", "--type", "client", "--name", "Panel",
+		out := run(t, "gds", "pull", "enroll", "--yes", "--uri", "urn:otfabric:opcuactl:test:panel", "--type", "client", "--name", "Panel",
 			"--new-key", "ecc-p256", "--cert-type", "ecc-p256", "--cert-out", certFile, "--trust-out", trust, "--poll", "50ms")
 		wantContains(t, out, "Enrolled", "Key file:", "Trust list entries:")
 		key, err := readSigner(filepath.Join(dir, "hmi.key"))
@@ -372,14 +372,14 @@ func TestE2E_GDSPull(t *testing.T) {
 		// An application the GDS knows, with a key of its own; the GDS
 		// generates the key for an enrollment without one.
 		var res model.GDSIssued
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "enroll", "--application-id", appID, "--private-key", cli.keyFile,
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "enroll", "--yes", "--application-id", appID, "--private-key", cli.keyFile,
 			"--cert-out", filepath.Join(dir, "again.der"), "--poll", "50ms", "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
 		if res.ApplicationID != appID || res.KeyFile != "" || len(res.TrustList) == 0 {
 			t.Errorf("enroll --application-id = %+v", res)
 		}
-		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "enroll", "--uri", appURI, "--cert-out", filepath.Join(dir, "gen.pem"),
+		if err := json.Unmarshal([]byte(run(t, "gds", "pull", "enroll", "--yes", "--uri", appURI, "--cert-out", filepath.Join(dir, "gen.pem"),
 			"--key-out", filepath.Join(dir, "gen-key.pem"), "--poll", "50ms", "--format", "json")), &res); err != nil {
 			t.Fatal(err)
 		}
@@ -387,12 +387,12 @@ func TestE2E_GDSPull(t *testing.T) {
 			t.Errorf("enroll --uri of a registered application = %+v", res)
 		}
 
-		fail(t, 2, "--cert-out is required", append([]string{"gds", "pull", "enroll", "--uri", appURI}, admin...)...)
-		fail(t, 2, "exclude each other", append([]string{"gds", "pull", "enroll", "--uri", appURI, "--cert-out", "x", "--private-key", "a", "--new-key", "rsa"}, admin...)...)
-		fail(t, 2, "invalid --new-key", append([]string{"gds", "pull", "enroll", "--uri", appURI, "--cert-out", "x", "--new-key", "dsa"}, admin...)...)
-		fail(t, 2, "--uri is required", append([]string{"gds", "pull", "enroll", "--cert-out", "x"}, admin...)...)
-		fail(t, 2, "invalid --application-id", append([]string{"gds", "pull", "enroll", "--application-id", "x y", "--cert-out", "x"}, admin...)...)
-		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "enroll", "--uri", "urn:new", "--cert-out", filepath.Join(dir, "x.pem")}, anon...)...)
+		fail(t, 2, "--cert-out is required", append([]string{"gds", "pull", "enroll", "--yes", "--uri", appURI}, admin...)...)
+		fail(t, 2, "exclude each other", append([]string{"gds", "pull", "enroll", "--yes", "--uri", appURI, "--cert-out", "x", "--private-key", "a", "--new-key", "rsa"}, admin...)...)
+		fail(t, 2, "invalid --new-key", append([]string{"gds", "pull", "enroll", "--yes", "--uri", appURI, "--cert-out", "x", "--new-key", "dsa"}, admin...)...)
+		fail(t, 2, "--uri is required", append([]string{"gds", "pull", "enroll", "--yes", "--cert-out", "x"}, admin...)...)
+		fail(t, 2, "invalid --application-id", append([]string{"gds", "pull", "enroll", "--yes", "--application-id", "x y", "--cert-out", "x"}, admin...)...)
+		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "enroll", "--yes", "--uri", "urn:new", "--cert-out", filepath.Join(dir, "x.pem")}, anon...)...)
 	})
 
 	t.Run("unregister", func(t *testing.T) {

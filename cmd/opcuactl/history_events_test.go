@@ -66,10 +66,3 @@ func TestHistoryUpdateExit(t *testing.T) {
 		}
 	}
 }
-
-// Without a terminal on stdin the change goes ahead (as with --yes).
-func TestConfirmHistoryChangeNoTerminal(t *testing.T) {
-	if !confirmHistoryChange("go?") {
-		t.Error("no terminal: not confirmed")
-	}
-}

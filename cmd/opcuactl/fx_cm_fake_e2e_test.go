@@ -290,7 +290,7 @@ func TestE2E_FxCMFakeWait(t *testing.T) {
 			if c.get != nil {
 				f.setState("A", c.get)
 			}
-			out, stderr, err := runCLI(t, "fx", "cm", "process", "-e", f.url, "--action", "establish", c.set, "--wait", c.wait, "--format", "json")
+			out, stderr, err := runCLI(t, "fx", "cm", "process", "--yes", "-e", f.url, "--action", "establish", c.set, "--wait", c.wait, "--format", "json")
 			if code := ExitCode(err); code != c.want {
 				t.Fatalf("exit %d, want %d (%v)\n%s%s", code, c.want, err, out, stderr)
 			}
@@ -313,7 +313,7 @@ func TestE2E_FxCMFakeWait(t *testing.T) {
 			return f.stateID(fxcmid.ConnectionConfigurationSetStateMachineTypeReady)()
 		})
 		start := time.Now()
-		_, _, err := runCLI(t, "fx", "cm", "process", "-e", f.url, "--action", "establish", "Plant/A", "--wait", "300ms")
+		_, _, err := runCLI(t, "fx", "cm", "process", "--yes", "-e", f.url, "--action", "establish", "Plant/A", "--wait", "300ms")
 		if code := ExitCode(err); code != exitTimeout {
 			t.Fatalf("exit %d (%v)", code, err)
 		}
@@ -346,10 +346,10 @@ func TestE2E_FxCMFakeMethods(t *testing.T) {
 			}
 			f.onProcess(h)
 			f.onEdit(h)
-			if _, _, err := w.run(t, "fx", "cm", "process", "-e", f.url, "--action", "establish", "A"); ExitCode(err) != c.want {
+			if _, _, err := w.run(t, "fx", "cm", "process", "--yes", "-e", f.url, "--action", "establish", "A"); ExitCode(err) != c.want {
 				t.Fatalf("process: exit %d, want %d (%v)", ExitCode(err), c.want, err)
 			}
-			if _, _, err := w.run(t, "fx", "cm", "edit", "-e", f.url, "A", "--write", "X=1"); ExitCode(err) != c.want {
+			if _, _, err := w.run(t, "fx", "cm", "edit", "--yes", "-e", f.url, "A", "--write", "X=1"); ExitCode(err) != c.want {
 				t.Fatalf("edit: exit %d, want %d (%v)", ExitCode(err), c.want, err)
 			}
 		})
@@ -389,13 +389,13 @@ func TestE2E_FxCMFakeResolve(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"shared path", []string{"process", "--action", "establish", "Plant/Dup"}, exitUsage},
-		{"ambiguous name", []string{"edit", "Plant/E", "--write", "Flow/X=5"}, exitUsage},
-		{"not a Variable", []string{"edit", "Plant/E", "--write", "Obj=5"}, exitUsage},
-		{"non-hierarchical", []string{"edit", "Plant/E", "--write", "Hidden=5"}, exitUsage},
-		{"qualified name", []string{"edit", "Plant/E", "--write", fmt.Sprintf("Flow/%d:X=5", f.ns)}, exitOK},
-		{"qualified other namespace", []string{"edit", "Plant/E", "--write", "Flow/0:X=6"}, exitOK},
-		{"unique name", []string{"edit", "Plant/E", "--write", "Flow/Y=7"}, exitOK},
+		{"shared path", []string{"process", "--yes", "--action", "establish", "Plant/Dup"}, exitUsage},
+		{"ambiguous name", []string{"edit", "--yes", "Plant/E", "--write", "Flow/X=5"}, exitUsage},
+		{"not a Variable", []string{"edit", "--yes", "Plant/E", "--write", "Obj=5"}, exitUsage},
+		{"non-hierarchical", []string{"edit", "--yes", "Plant/E", "--write", "Hidden=5"}, exitUsage},
+		{"qualified name", []string{"edit", "--yes", "Plant/E", "--write", fmt.Sprintf("Flow/%d:X=5", f.ns)}, exitOK},
+		{"qualified other namespace", []string{"edit", "--yes", "Plant/E", "--write", "Flow/0:X=6"}, exitOK},
+		{"unique name", []string{"edit", "--yes", "Plant/E", "--write", "Flow/Y=7"}, exitOK},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out, stderr, err := runCLI(t, append(append([]string{"fx", "cm"}, c.args...), "-e", f.url)...)
@@ -417,11 +417,11 @@ func TestE2E_FxCMFakeResolve(t *testing.T) {
 		prev := cmMaxSets
 		cmMaxSets = 1
 		t.Cleanup(func() { cmMaxSets = prev })
-		if _, _, err := runCLI(t, "fx", "cm", "process", "-e", f.url, "--action", "establish", "Plant/E"); ExitCode(err) != exitPartial {
+		if _, _, err := runCLI(t, "fx", "cm", "process", "--yes", "-e", f.url, "--action", "establish", "Plant/E"); ExitCode(err) != exitPartial {
 			t.Fatalf("exit %d (%v)", ExitCode(err), err)
 		}
 		// By NodeId it needs no listing.
-		if _, _, err := runCLI(t, "fx", "cm", "process", "-e", f.url, "--action", "establish", fmt.Sprintf("ns=%d;s=E", f.ns)); err != nil {
+		if _, _, err := runCLI(t, "fx", "cm", "process", "--yes", "-e", f.url, "--action", "establish", fmt.Sprintf("ns=%d;s=E", f.ns)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -550,7 +550,7 @@ func TestE2E_FxCMFakeEdit(t *testing.T) {
 			renewStatus.Store(c.renew)
 			renewals.Store(0)
 			cmRenewAfter = 0
-			out, stderr, err := runCLI(t, "fx", "cm", "edit", "-e", f.url, "E", "--write", "X=2", "--timeout", c.timeout, "--format", "json")
+			out, stderr, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", f.url, "E", "--write", "X=2", "--timeout", c.timeout, "--format", "json")
 			if code := ExitCode(err); code != c.want {
 				t.Fatalf("exit %d, want %d (%v)\n%s%s", code, c.want, err, out, stderr)
 			}
@@ -586,7 +586,7 @@ func TestE2E_FxCMFakeEdit(t *testing.T) {
 	mu.Lock()
 	steps = map[uafx.FxEdit]step{}
 	mu.Unlock()
-	if _, _, err := runCLI(t, "fx", "cm", "edit", "-e", f.url, "E", "--write", "X=3"); err != nil {
+	if _, _, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", f.url, "E", "--write", "X=3"); err != nil {
 		t.Fatal(err)
 	}
 	if renewals.Load() != 0 {
@@ -675,7 +675,7 @@ func TestE2E_FxCMFakeEditFaults(t *testing.T) {
 			badVersion.Store(c.badVersion)
 			badValue.Store(c.badValue)
 			t.Cleanup(func() { _ = x.SetAttribute(ua.AttributeIDValue, server.DataValueFromValue(1.0)) })
-			out, stderr, err := runCLI(t, "fx", "cm", "edit", "-e", f.url, "F", "--write", c.write, "--format", "json")
+			out, stderr, err := runCLI(t, "fx", "cm", "edit", "--yes", "-e", f.url, "F", "--write", c.write, "--format", "json")
 			if code := ExitCode(err); code != c.want {
 				t.Fatalf("exit %d, want %d (%v)\n%s%s", code, c.want, err, out, stderr)
 			}
@@ -741,7 +741,7 @@ func TestE2E_FxCMFakeRefused(t *testing.T) {
 		t.Fatalf("list: %v: ConnectionsDiagnostics not unread: %s", err, out)
 	}
 	hid := ua.NewStringNodeID(f.ns, "H").String()
-	if _, stderr, err := w.run(t, "fx", "cm", "edit", hid, "--write", "X=2", "-e", f.url); ExitCode(err) != exitProtocol || !strings.Contains(stderr, "more than one child") {
+	if _, stderr, err := w.run(t, "fx", "cm", "edit", "--yes", hid, "--write", "X=2", "-e", f.url); ExitCode(err) != exitProtocol || !strings.Contains(stderr, "more than one child") {
 		t.Fatalf("edit with two Locks: exit %d: %s", ExitCode(err), stderr)
 	}
 	gid := ua.NewStringNodeID(f.ns, "G").String()
@@ -752,17 +752,17 @@ func TestE2E_FxCMFakeRefused(t *testing.T) {
 		args         []string
 	}{
 		{"list: the sets", []string{"ConnectionConfigurationSets"}, nil, []string{"list"}},
-		{"process: the sets", []string{"ConnectionConfigurationSets"}, nil, []string{"process", "--action", "establish", "G"}},
+		{"process: the sets", []string{"ConnectionConfigurationSets"}, nil, []string{"process", "--yes", "--action", "establish", "G"}},
 		{"list: a set", []string{"G"}, nil, []string{"list"}},
 		{"list: AggregatedCurrentState", nil, []string{"AggregatedCurrentState"}, []string{"list"}},
 		{"list: the ConnectionManager", nil, []string{"ConnectionManager"}, []string{"list"}},
 		{"list: the state machine", []string{"ConnectionConfigurationSetStateMachine"}, nil, []string{"list"}},
-		{"edit: the Lock", []string{"Lock"}, nil, []string{"edit", gid, "--write", "X=2"}},
-		{"edit: the path", []string{"G"}, nil, []string{"edit", gid, "--write", "X=2"}},
-		{"edit: a path below the set", []string{"Sub"}, nil, []string{"edit", gid, "--write", "Sub/X=2"}},
+		{"edit: the Lock", []string{"Lock"}, nil, []string{"edit", "--yes", gid, "--write", "X=2"}},
+		{"edit: the path", []string{"G"}, nil, []string{"edit", "--yes", gid, "--write", "X=2"}},
+		{"edit: a path below the set", []string{"Sub"}, nil, []string{"edit", "--yes", gid, "--write", "Sub/X=2"}},
 		{"list: CurrentState", []string{"CurrentState"}, nil, []string{"list"}},
 		{"list: the type of a Folder", []string{"FolderType"}, nil, []string{"list"}},
-		{"process --wait: the state machine", []string{"ConnectionConfigurationSetStateMachine"}, nil, []string{"process", "--action", "establish", "--wait", "5s", gid}},
+		{"process --wait: the state machine", []string{"ConnectionConfigurationSetStateMachine"}, nil, []string{"process", "--yes", "--action", "establish", "--wait", "5s", gid}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f.acl.refuse(c.browse, c.read)

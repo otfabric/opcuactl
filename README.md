@@ -13,7 +13,7 @@ It is built for commissioning, troubleshooting and integration work on PLCs, gat
 
 **Quick links:** [Install](#install) · [Quick start](#quick-start) · [Features](#features) · [Commands](#command-reference) · [Examples](#usage-examples) · [Security](#security) · [FAQ](#faq)
 
-> **Responsible use:** opcuactl talks to real control systems. Only use it on servers and networks you own or are authorized to test. `write value` changes process values and `call method` runs server-side logic: know what a node controls before you write to it (`--dry-run` validates a write without sending it). `roles`, `nodes`, `file`, `gds` and `diagnostics request-state` change the configuration of a server; they ask first, or need `--yes`. Subscriptions and large browse or export runs add load to a server that may have limited sessions and resources.
+> **Responsible use:** opcuactl talks to real control systems. Only use it on servers and networks you own or are authorized to test. `write value` changes process values and `call method` runs server-side logic: know what a node controls before you write to it (`--dry-run` validates a write without sending it). Every command that changes a server asks first on a terminal, and needs `--yes` without one: without it nothing is sent (exit 13). Subscriptions and large browse or export runs add load to a server that may have limited sessions and resources.
 
 ## Install
 
@@ -58,7 +58,7 @@ opcuactl completion powershell | Out-String | Invoke-Expression
 - **Find what is there** — `discover servers`, `discover lds` and `discover endpoints` list the servers on a host, the ones registered with a Local Discovery Server or announced with mDNS, and every endpoint with its security policy, mode and user-token types; `--best` picks the most secure one. `discover mdns` finds servers without a discovery server, `discover watch-servers` and `watch-endpoints` report what appears and changes.
 - **Explore the address space** — `browse children`, `browse tree`, `browse refs` and `browse path` walk the node hierarchy, in a View with `--view` (`browse views` lists them); `find node`, `find type` and `find namespace` search it.
 - **Read anything** — values (with timestamps and array index ranges), full node summaries, any attribute, server status, every variable under an object in one batch, the records of a log object (`get log`), or who may do what with a node (`get permissions`). `--decode-types` decodes structures opcuactl has no type for with the DataTypeDefinition of the server.
-- **Write and call, carefully** — typed writes of values and of attributes (DisplayName, Description, AccessLevel, …: `write attr`) with a confirmation prompt and `--dry-run`; method calls with argument introspection. `write value --type struct` and the JSON arguments of `call method` take structures as plain JSON, encoded by the DataTypeDefinition of the server; `write attr --attr RolePermissions` sets what each role may do with a node. `nodes add|delete|add-ref|delete-ref` change the address space of servers that allow it.
+- **Write and call, carefully** — typed writes of values and of attributes (DisplayName, Description, AccessLevel, …: `write attr`) with `--dry-run`; method calls with argument introspection. Every command that changes a server asks first, or takes `--yes`. `write value --type struct` and the JSON arguments of `call method` take structures as plain JSON, encoded by the DataTypeDefinition of the server; `write attr --attr RolePermissions` sets what each role may do with a node. `nodes add|delete|add-ref|delete-ref` change the address space of servers that allow it.
 - **Watch a server live** — `monitor value`, `monitor event` and `monitor alarm` stay subscribed and print every change as it arrives, with queue size, sampling interval, deadband and trigger filters and event filters under your control; `--aggregate` lets the server calculate a Part 13 aggregate. `monitor watch` also works with a server without subscriptions, and `monitor server` follows the server state and leaves when it announces a shutdown.
 - **Alarms and conditions** — `alarms list` shows the retained conditions of a server (ConditionRefresh) with their states, branches and EventIds; `alarms ack`, `confirm`, `comment`, `enable`, `disable`, `shelve`, `unshelve`, `suppress`, `unsuppress`, `remove-from-service`, `place-in-service`, `silence`, `reset` and `respond` call the Part 9 methods (with a comment where Part 9 1.05 allows one), `alarms groups` and `alarms metrics` read alarm groups and metrics, `alarms watch` streams the condition events and `alarms audit` the audit events of who did what.
 - **Server diagnostics** — `diagnostics summary|sessions|subscriptions|sampling` read what the server counts about its sessions and subscriptions; `diagnostics enable|disable` switch it and `diagnostics request-state` asks for a shutdown or restart (administrators); `--return-diagnostics` prints the DiagnosticInfos the server returns for a failed request.
@@ -153,6 +153,7 @@ More workflows: [RECIPES.md](RECIPES.md). Captured outputs: [EXAMPLES.md](EXAMPL
 - [Usage Examples](#usage-examples)
 - [Global Flags](#global-flags)
 - [Output Formats](#output-formats)
+- [Confirmation of Changes](#confirmation-of-changes)
 - [Exit Codes](#exit-codes)
 - [Security](#security)
   - [Trust](#trust)
@@ -394,9 +395,9 @@ opcuactl discover endpoints -e opc.tcp://localhost:4840 --best --cert client-ecc
 # the server's own certificate (its ApplicationUri is the ServerUri), and remove it again
 opcuactl discover register -e opc.tcp://lds:4840 --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
   --cert server.pem --key server.key --trusted-cert lds.pem \
-  --discovery-url opc.tcp://myhost:4841 --server-name "en:Line 2 gateway" --capability DA
+  --discovery-url opc.tcp://myhost:4841 --server-name "en:Line 2 gateway" --capability DA --yes
 opcuactl discover register -e opc.tcp://lds:4840 --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
-  --cert server.pem --key server.key --trusted-cert lds.pem --discovery-url opc.tcp://myhost:4841 --offline
+  --cert server.pem --key server.key --trusted-cert lds.pem --discovery-url opc.tcp://myhost:4841 --offline --yes
 
 # Servers that announce themselves on this network, without a discovery server to ask
 opcuactl discover mdns --duration 10s
@@ -493,31 +494,31 @@ opcuactl get log -e opc.tcp://localhost:4840 -n "ns=2;s=Log" --min-severity 500 
 
 ```sh
 # Write a double value
-opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --value 42.5 --type double
+opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --value 42.5 --type double --yes
 
 # Write a boolean
-opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Active" --value true --type bool
+opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Active" --value true --type bool --yes
 
 # Write to an array element using index range
-opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=ArrayNode" --value 99 --type int32 --index-range "0"
+opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=ArrayNode" --value 99 --type int32 --index-range "0" --yes
 
-# Skip confirmation prompt
-opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --value 42.5 --type double --yes
+# Without --yes it asks first; where there is no terminal to ask on it exits 13 and sends nothing
+opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --value 42.5 --type double
 
 # Validate without writing
 opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --value 42.5 --type double --dry-run
 
 # Attributes other than Value, converted to the attribute's data type
-opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --attr DisplayName --value "en:Tank 1 temperature"
+opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --attr DisplayName --value "en:Tank 1 temperature" --yes
 opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temperature" --attr Historizing --value true --dry-run
 
 # Any data type as a Variant in the OPC UA JSON encoding: a whole array ...
 opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=ArrayNode" \
-  --value '{"UaType":6,"Value":[1,2,3]}' --type ua-json
+  --value '{"UaType":6,"Value":[1,2,3]}' --type ua-json --yes
 
 # ... or a LocalizedText
 opcuactl write value -e opc.tcp://localhost:4840 -n "ns=2;s=Label" \
-  --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json
+  --value '{"UaType":21,"Value":{"Locale":"en","Text":"Tank 1"}}' --type ua-json --yes
 ```
 
 ### OPC UA JSON and XML Encodings
@@ -543,15 +544,15 @@ opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;i=1" --method "n
 
 # Call a method with typed arguments
 opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;i=1" --method "ns=2;i=2" \
-  --arg 42 --arg hello --types int32,string
+  --arg 42 --arg hello --types int32,string --yes
 
 # Call a method with arguments as JSON
 opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;i=1" --method "ns=2;i=2" \
-  --arg-json '[42, "hello"]'
+  --arg-json '[42, "hello"]' --yes
 
 # Call a method with arguments from a file
 opcuactl call method -e opc.tcp://localhost:4840 --object "ns=2;i=1" --method "ns=2;i=2" \
-  --arg-file args.json
+  --arg-file args.json --yes
 ```
 
 The values of `--arg-json` and `--arg-file` are converted to the DataType and ValueRank of the method's InputArguments (the signature `--introspect` prints): `[2, 40]` calls a method of two Int32 arguments with two Int32, `[[1, 2]]` passes a UInt16 array to a UInt16 array argument. Integer types (SByte to UInt64) take integral numbers in their range, or a string holding one (an Int64 beyond 2^53); Float and Double take numbers and `"NaN"`, `"Infinity"`, `"-Infinity"`; DateTime an RFC 3339 string; ByteString base64; NodeId and ExpandedNodeId their text form; QualifiedName `"ns:Name"`; LocalizedText a string or `{"Locale": "en", "Text": "..."}`. A value that does not fit its argument (`2.5` or `3000000000` for an Int32, a string for a Boolean) is a usage error (exit 2) and the method is not called. When the method has no InputArguments, and for arguments of a structure type or BaseDataType, a JSON number is sent as a Double, a string as a String and `true`/`false` as a Boolean; `--arg` with `--types` sets the types explicitly.
@@ -625,43 +626,43 @@ opcuactl alarms list -e opc.tcp://localhost:4840
 opcuactl alarms list -e opc.tcp://localhost:4840 --state unacked --severity-min 500 -v
 
 # Acknowledge (the EventId of the latest event is looked up), then confirm, with comments
-opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "checking the level sensor"
-opcuactl alarms confirm -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "sensor replaced"
+opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "checking the level sensor" --yes
+opcuactl alarms confirm -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" -m "sensor replaced" --yes
 
 # Refer to a specific event by its EventId (base64 as printed, or 0x hex)
-opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --event-id +LbyRwxcuik8Tz1iutx3ug==
+opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --event-id +LbyRwxcuik8Tz1iutx3ug== --yes
 
 # Shelve for an hour or until the alarm goes inactive; unshelve; disable and enable
-opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 1h
-opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --one-shot
-opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
-opcuactl alarms disable -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
+opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 1h --yes
+opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --one-shot --yes
+opcuactl alarms unshelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --yes
+opcuactl alarms disable -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --yes
 
 # Stream the condition events: the refresh first, then every change (JSON Lines)
 opcuactl alarms watch -e opc.tcp://localhost:4840 --jsonl
 
 # Shelve with a comment (TimedShelve2); the -m of unshelve calls Unshelve2
-opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 8h -m "sensor on order"
+opcuactl alarms shelve -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --for 8h -m "sensor on order" --yes
 
 # Maintenance: take an alarm out of service and back; suppress, silence, reset a latched alarm
-opcuactl alarms remove-from-service -e opc.tcp://localhost:4840 "ns=2;s=Pump3.Overload" -m "pump 3 in repair"
-opcuactl alarms place-in-service -e opc.tcp://localhost:4840 "ns=2;s=Pump3.Overload" -m "repaired"
-opcuactl alarms suppress -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
-opcuactl alarms silence -e opc.tcp://localhost:4840 "ns=2;s=Tank.HornAlarm"
-opcuactl alarms reset -e opc.tcp://localhost:4840 "ns=2;s=Press.GuardOpen" -m "guard closed"
+opcuactl alarms remove-from-service -e opc.tcp://localhost:4840 "ns=2;s=Pump3.Overload" -m "pump 3 in repair" --yes
+opcuactl alarms place-in-service -e opc.tcp://localhost:4840 "ns=2;s=Pump3.Overload" -m "repaired" --yes
+opcuactl alarms suppress -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --yes
+opcuactl alarms silence -e opc.tcp://localhost:4840 "ns=2;s=Tank.HornAlarm" --yes
+opcuactl alarms reset -e opc.tcp://localhost:4840 "ns=2;s=Press.GuardOpen" -m "guard closed" --yes
 
 # Branches (previous states that still need an acknowledgement) and the optional states
 opcuactl alarms list -e opc.tcp://localhost:4840 --state branch -v
-opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --branch "ns=1;g=..." -m "seen"
+opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --branch "ns=1;g=..." -m "seen" --yes
 
 # Answer a dialog by option text or index; alarm groups; alarm metrics
-opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" Yes -m "guard checked"
+opcuactl alarms respond -e opc.tcp://localhost:4840 "ns=2;s=Line1.StartDialog" Yes -m "guard checked" --yes
 opcuactl alarms groups -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm"
 opcuactl alarms metrics get -e opc.tcp://localhost:4840 "ns=2;s=Plant.AlarmMetrics"
-opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=Plant.AlarmMetrics"
+opcuactl alarms metrics reset -e opc.tcp://localhost:4840 "ns=2;s=Plant.AlarmMetrics" --yes
 
 # Tag the requests with an AuditEntryId; follow the audit events of the condition methods
-opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --audit-entry-id ticket-4711
+opcuactl alarms ack -e opc.tcp://localhost:4840 "ns=2;s=Tank.LevelAlarm" --audit-entry-id ticket-4711 --yes
 opcuactl alarms audit -e opc.tcp://localhost:4840 --entry-id ticket-4711 --jsonl
 ```
 
@@ -688,8 +689,8 @@ opcuactl diagnostics subscriptions -e opc.tcp://localhost:4840
 opcuactl diagnostics sampling -e opc.tcp://localhost:4840
 
 # Switch the collection off and on (resets the counters); needs an administrator
-opcuactl diagnostics disable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt
-opcuactl diagnostics enable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt
+opcuactl diagnostics disable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt --yes
+opcuactl diagnostics enable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt --yes
 
 # DiagnosticInfos of a failed request: the server explains a Bad status
 opcuactl get value -e opc.tcp://localhost:4840 -n "ns=2;s=Missing" --return-diagnostics all
@@ -721,13 +722,13 @@ opcuactl fx inspect -e opc.tcp://localhost:4840 --max-nodes 500 --max-depth 4
 
 ```sh
 # Establish one side of a connection: the request file holds the commands and their arguments
-opcuactl fx connect -e opc.tcp://localhost:4840 --ac "nsu=urn:example:uafx:controller;i=1000" --request connect.yaml
+opcuactl fx connect -e opc.tcp://localhost:4840 --ac "nsu=urn:example:uafx:controller;i=1000" --request connect.yaml --yes
 
 # Verify a FunctionalEntity only, the results as JSON (exit 6 when the server aborts the call)
 opcuactl fx connect -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" --request verify.json --format json
 
 # Close endpoints; --remove also removes what EstablishConnections created for them
-opcuactl fx close -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" "ns=2;i=5001" --remove
+opcuactl fx close -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" "ns=2;i=5001" --remove --yes
 ```
 
 ```bash
@@ -735,13 +736,13 @@ opcuactl fx close -e opc.tcp://localhost:4840 --ac "ns=2;i=1000" "ns=2;i=5001" -
 opcuactl fx cm list -e opc.tcp://localhost:4856
 
 # Add the sets of a ConnectionConfigurationSet file (Part 81 F.2), all or nothing
-opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add --require-complete
+opcuactl fx cm import -e opc.tcp://localhost:4856 --file sets.bin --op add --require-complete --yes
 
 # Change a configurable Variable of a set and commit it as the next Version
-opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow/PublishingInterval=250
+opcuactl fx cm edit -e opc.tcp://localhost:4856 Plant/Line1 --write Flow/PublishingInterval=250 --yes
 
 # Establish the Connections of a set and wait for the outcome
-opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1 --wait 30s
+opcuactl fx cm process -e opc.tcp://localhost:4856 --action establish-enabled Plant/Line1 --wait 30s --yes
 
 # Read the sets as a file
 opcuactl fx cm export -e opc.tcp://localhost:4856 --out sets.bin
@@ -841,20 +842,20 @@ opcuactl gds trustlist get "${SEC[@]}" --out ./plc-pki
 
 # A client the server refused: find it, trust it
 opcuactl gds rejected "${SEC[@]}" --out ./rejected
-opcuactl gds trustlist add "${SEC[@]}" ./rejected/3F2A...C01B.der
+opcuactl gds trustlist add "${SEC[@]}" ./rejected/3F2A...C01B.der --yes
 
 # Trust what a CA issued: the CA with its CRL. Or the CA for chain validation only
-opcuactl gds trustlist add "${SEC[@]}" ca.pem ca.crl
-opcuactl gds trustlist add "${SEC[@]}" --issuer root.pem root.crl
+opcuactl gds trustlist add "${SEC[@]}" ca.pem ca.crl --yes
+opcuactl gds trustlist add "${SEC[@]}" --issuer root.pem root.crl --yes
 
 # Remove a certificate again
-opcuactl gds trustlist remove "${SEC[@]}" 3F2A...C01B
+opcuactl gds trustlist remove "${SEC[@]}" 3F2A...C01B --yes
 
 # Write the edited trust list back (all four lists; --masks for fewer)
 opcuactl gds trustlist set "${SEC[@]}" ./plc-pki --yes
 
 # Renew the server certificate: request with a new key, the CA signs, install
-opcuactl gds csr "${SEC[@]}" --type rsa --regenerate --out plc.csr
+opcuactl gds csr "${SEC[@]}" --type rsa --regenerate --out plc.csr --yes
 opcuactl gds update-cert "${SEC[@]}" plc.pem --issuer ca.pem --yes
 
 # Certificate groups; the certificates the server uses
@@ -862,9 +863,9 @@ opcuactl gds groups "${SEC[@]}"
 opcuactl gds certs "${SEC[@]}" --group https --out ./plc-certs
 
 # The HTTPS certificate and the user-token trust list: --group https|usertoken|<NodeId>
-opcuactl gds csr "${SEC[@]}" --group https --type https --regenerate --out plc-https.csr
+opcuactl gds csr "${SEC[@]}" --group https --type https --regenerate --out plc-https.csr --yes
 opcuactl gds update-cert "${SEC[@]}" --group https plc-https.pem --issuer ca.pem --yes
-opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem idp-ca.crl
+opcuactl gds trustlist add "${SEC[@]}" --group usertoken idp-ca.pem idp-ca.crl --yes
 
 # A certificate made elsewhere, with its key as PKCS #12
 opcuactl gds update-cert "${SEC[@]}" plc.pem --private-key plc.pfx --key-format pfx --pfx-password-file plc-pfx.txt --yes
@@ -898,19 +899,19 @@ GDS=(-e opc.tcp://gds:58810 --security-policy Basic256Sha256 --security-mode Sig
 # One step: register (or find) the application, request a certificate, wait for the approval,
 # write certificate, private key and trust list
 opcuactl gds pull enroll "${GDS[@]}" --uri urn:plant:line4 --name "Line 4" --type client \
-    --new-key ecc-p256 --cert-type ecc-p256 --cert-out line4.pem --trust-out ./pki
+    --new-key ecc-p256 --cert-type ecc-p256 --cert-out line4.pem --trust-out ./pki --yes
 
 # The application directory
-opcuactl gds pull register "${GDS[@]}" --uri urn:plant:line4 --name "en:Line 4" --discovery-url opc.tcp://line4:4840 --capability DA
+opcuactl gds pull register "${GDS[@]}" --uri urn:plant:line4 --name "en:Line 4" --discovery-url opc.tcp://line4:4840 --capability DA --yes
 opcuactl gds pull find "${GDS[@]}" urn:plant:line4
 opcuactl gds pull query "${GDS[@]}" --type server
 opcuactl gds pull query-servers "${GDS[@]}" --capability DA
-opcuactl gds pull update "${GDS[@]}" "ns=2;g=5f0c..." --discovery-url opc.tcp://line4.plant:4840
+opcuactl gds pull update "${GDS[@]}" "ns=2;g=5f0c..." --discovery-url opc.tcp://line4.plant:4840 --yes
 
 # Step by step: a request (from a CSR, a private key, or a key pair the GDS generates), then collect it
-ID=$(opcuactl gds pull request "${GDS[@]}" "ns=2;g=5f0c..." --csr line4.csr -q)
-opcuactl gds pull finish "${GDS[@]}" "ns=2;g=5f0c..." "$ID" --cert-out line4.pem   # exit 6 while it waits
-opcuactl gds pull wait "${GDS[@]}" "ns=2;g=5f0c..." "$ID" --cert-out line4.pem --wait-timeout 1h
+ID=$(opcuactl gds pull request "${GDS[@]}" "ns=2;g=5f0c..." --csr line4.csr -q --yes)
+opcuactl gds pull finish "${GDS[@]}" "ns=2;g=5f0c..." "$ID" --cert-out line4.pem --yes   # exit 6 while it waits
+opcuactl gds pull wait "${GDS[@]}" "ns=2;g=5f0c..." "$ID" --cert-out line4.pem --wait-timeout 1h --yes
 
 # Trust list, renewal, revocation
 opcuactl gds pull trustlist "${GDS[@]}" "ns=2;g=5f0c..." --out ./pki
@@ -981,11 +982,11 @@ opcuactl history capabilities -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Sine"
 
 `history event` reads with ReadEventDetails (Part 11 §6.5.2): `--start` after `--end` reads backward (newest first); one of them is enough with `--num-values` or `--max-events`. `--select` takes BrowsePaths (`AckedState/Id`, `2:Temperature`) and `ConditionId`; EventIds print in base64. `--of-type`, `--severity-min` and `--severity-max` build the WhereClause, combined with And. `--num-values` is the page size: opcuactl follows the continuation points until the history is read, `--max-events` events were returned or, with `--continuation single`, after one page, and releases the continuation point it leaves. A Bad status of the node (unknown node, no event history) exits 6; an empty range is success.
 
-`history update-events` (UpdateEventDetails, Part 11 §6.9.4) takes events as JSON objects (`--event`, repeatable, or `--events-file`, `-` for stdin) with `--mode insert|replace|update`: EventId in base64 or 0x hex (insert and update make one when missing and print it), EventType and SourceNode as NodeIds, Time in RFC 3339 (default now), Message, SourceName, Severity, and any other field as a string, boolean, number or OPC UA JSON Variant (`{"UaType":7,"Value":42}`). `history delete-events` (DeleteEventDetails, §6.9.7) takes `--event-id` (repeatable); an unknown EventId is `Bad_NoData`. Both print the result of each event, ask before changing anything on a terminal (`--yes` skips it, `--dry-run` only prints) and exit 7 when some events failed, 6 when all did.
+`history update-events` (UpdateEventDetails, Part 11 §6.9.4) takes events as JSON objects (`--event`, repeatable, or `--events-file`, `-` for stdin) with `--mode insert|replace|update`: EventId in base64 or 0x hex (insert and update make one when missing and print it), EventType and SourceNode as NodeIds, Time in RFC 3339 (default now), Message, SourceName, Severity, and any other field as a string, boolean, number or OPC UA JSON Variant (`{"UaType":7,"Value":42}`). `history delete-events` (DeleteEventDetails, §6.9.7) takes `--event-id` (repeatable); an unknown EventId is `Bad_NoData`. Both print the result of each event, ask before changing anything (`--yes` does not ask and is required without a terminal, `--dry-run` only prints) and exit 7 when some events failed, 6 when all did.
 
 `update-events` with `replace` keeps the fields that are not given (§6.9.4.3); `insert` and `update` fill in the fields an event needs: ReceiveTime (the Time), SourceNode (`--node`), Severity 1, and a null SourceName or Message, for which the server chooses the value (§6.9.4.2).
 
-`history update-values` (UpdateDataDetails, Part 11 §6.9.2) takes samples as `--sample TIME=VALUE` (repeatable; TIME in RFC 3339 or `now`, VALUE converted with `--type` as `write value` does, default double) or `--samples-file` (a JSON array of `{"time": ..., "value": ...}`, `-` for stdin) with `--mode insert|replace|update`. `history delete-values` deletes a range (`--start`, `--end`; DeleteRawModifiedDetails, §6.9.5; `--modified` the modified values of the range) or the samples at `--at` times (DeleteAtTimeDetails, §6.9.6). They print the result of each sample, ask on a terminal (`--yes`, `--dry-run`) and exit 7 when some failed, 6 when all did.
+`history update-values` (UpdateDataDetails, Part 11 §6.9.2) takes samples as `--sample TIME=VALUE` (repeatable; TIME in RFC 3339 or `now`, VALUE converted with `--type` as `write value` does, default double) or `--samples-file` (a JSON array of `{"time": ..., "value": ...}`, `-` for stdin) with `--mode insert|replace|update`. `history delete-values` deletes a range (`--start`, `--end`; DeleteRawModifiedDetails, §6.9.5; `--modified` the modified values of the range) or the samples at `--at` times (DeleteAtTimeDetails, §6.9.6). They print the result of each sample, ask in the same way (`--yes`, `--dry-run`) and exit 7 when some failed, 6 when all did.
 
 `--aggregate` of `history value --mode processed` and `export values` takes every standard aggregate (`average`, `min`, `max`, `count`, `timeaverage`, `total`, `range`, `delta`, `start`, `end`, `durationgood`, `percentgood`, `worstquality`, …; see `history value --help`) or the NodeId of an aggregate function of the server. The server calculates with its own configuration unless `--treat-uncertain-as-bad`, `--percent-data-bad`, `--percent-data-good` or `--sloped-extrapolation` give another (Part 13 §4.2.1.2). `--mode modified` shows when, how and by whom each value was modified.
 
@@ -1093,10 +1094,10 @@ opcuactl pubsub subscribe --url opc.udp://224.0.0.22:4840 --probe
 
 # PubSub Actions: a test Responder that echoes two inputs, and a call through the same MQTT broker
 opcuactl pubsub respond --url mqtt://broker:1883 --input A:Int32 --input B:Int32
-opcuactl pubsub call --url mqtt://broker:1883 --input A:Int32=2 --input B:Int32=3 --output A:Int32 --output B:Int32
+opcuactl pubsub call --url mqtt://broker:1883 --input A:Int32=2 --input B:Int32=3 --output A:Int32 --output B:Int32 --yes
 # ... over UDP: the Requestor listens on --url, the request goes to the Responder's address
 opcuactl pubsub call --url opc.udp://10.0.0.5:4841 --request-address opc.udp://10.0.0.9:4840 --input Speed:Double=1450 \
-  --resend-interval 200ms --format json
+  --resend-interval 200ms --format json --yes
 
 # Diagnostics counters (Part 14 §9.1.11) every 10 s and on exit
 opcuactl pubsub subscribe --url opc.udp://224.0.0.22:4840 --diagnostics-interval 10s --diagnostics-level advanced
@@ -1112,15 +1113,15 @@ opcuactl pubsub sks get-keys -e opc.tcp://sks:4840 --security-group sg1 --future
 
 # The PubSub configuration of a server, and changing it
 opcuactl pubsub config show -e opc.tcp://localhost:4840
-opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Diag --url opc.udp://224.0.0.22:4840 --publisher-id 2234
-opcuactl pubsub config add-dataset -e opc.tcp://localhost:4840 --name Diag --var Temperature="ns=1;s=Temperature"
-opcuactl pubsub config add-writer-group -e opc.tcp://localhost:4840 --connection "ns=2;i=166" --name DiagGroup --writer-group-id 100 --interval 500ms
-opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=2;i=179" --name DiagWriter --writer-id 1 --dataset Diag
-opcuactl pubsub config disable -e opc.tcp://localhost:4840 --node "ns=2;i=179"
-opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=2;i=166"
-opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Broker --url mqtt://broker:1883 --mqtt-version 5.0 --encoding json
+opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Diag --url opc.udp://224.0.0.22:4840 --publisher-id 2234 --yes
+opcuactl pubsub config add-dataset -e opc.tcp://localhost:4840 --name Diag --var Temperature="ns=1;s=Temperature" --yes
+opcuactl pubsub config add-writer-group -e opc.tcp://localhost:4840 --connection "ns=2;i=166" --name DiagGroup --writer-group-id 100 --interval 500ms --yes
+opcuactl pubsub config add-writer -e opc.tcp://localhost:4840 --group "ns=2;i=179" --name DiagWriter --writer-id 1 --dataset Diag --yes
+opcuactl pubsub config disable -e opc.tcp://localhost:4840 --node "ns=2;i=179" --yes
+opcuactl pubsub config remove connection -e opc.tcp://localhost:4840 --node "ns=2;i=166" --yes
+opcuactl pubsub config add-connection -e opc.tcp://localhost:4840 --name Broker --url mqtt://broker:1883 --mqtt-version 5.0 --encoding json --yes
 opcuactl pubsub config diagnostics -e opc.tcp://localhost:4840 --node "ns=2;i=179"
-opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --request B:Int32 --response Sum:Int32 --target 1:Add
+opcuactl pubsub config add-action -e opc.tcp://localhost:4840 --name Calc --request A:Int32 --request B:Int32 --response Sum:Int32 --target 1:Add --yes
 opcuactl pubsub config reserve-ids -e opc.tcp://localhost:4840 --url mqtt://broker:1883 --writer-groups 1 --writers 1
 opcuactl pubsub config export -e opc.tcp://localhost:4840 --out pubsub.json
 opcuactl pubsub config import pubsub.json -e opc.tcp://localhost:4840 --mode update --dry-run
@@ -1193,13 +1194,32 @@ Text output escapes the control characters in strings from the server or the net
 
 In `table` output (and `--quiet`), values are printed as `json` prints them: arrays as comma-separated elements, a ByteString in base64, a DateTime in RFC 3339, a StatusCode by its name, a NodeId, QualifiedName or LocalizedText by its text. An ExtensionObject is the name of its decoded type and its fields as JSON, e.g. `ServerStatusDataType {"StartTime":"2026-10-26T10:00:00Z",...,"BuildInfo":{"ProductName":"opcuactl",...}}`; one whose type opcuactl cannot decode is `ExtensionObject{TypeId: ns=2;i=5001, binary, 24 bytes}`.
 
+## Confirmation of Changes
+
+Every command that changes a server asks on a terminal before it connects, and needs `--yes` without one (in a script, a pipe, cron or CI). Without a terminal and without `--yes` it sends nothing and exits 13. Any answer but yes on the terminal sends nothing either, prints `Cancelled.` and exits 0; Ctrl+C at the question exits 130.
+
+| Commands | That ask |
+|---|---|
+| `write` | `value`, `attr` (not with `--dry-run`) |
+| `call method` | always, since opcuactl cannot know what a method does (not with `--introspect`) |
+| `alarms` | `ack`, `confirm`, `comment`, `enable`, `disable`, `shelve`, `unshelve`, `suppress`, `unsuppress`, `remove-from-service`, `place-in-service`, `silence`, `reset`, `respond`, `metrics reset` |
+| `history` | `update-events`, `delete-events`, `update-values`, `delete-values` (not with `--dry-run`), `annotate`, `delete-annotations` |
+| `nodes`, `roles`, `file` | `nodes add`, `delete`, `add-ref`, `delete-ref`; `roles add`, `remove`, `grant`, `revoke`, `set`; `file put`, `mkdir`, `mv`, `rm` |
+| `diagnostics`, `discover` | `diagnostics enable`, `disable`, `request-state`; `discover register` |
+| `gds` | `trustlist add`, `remove`, `set`; `csr --regenerate`; `update-cert`, `self-signed`, `delete-cert`, `reset`, `apply`, `cancel`; `keycredential create`, `update`, `delete` |
+| `gds pull` | `register`, `update`, `unregister`, `request`, `finish`, `wait`, `revoke`, `enroll` |
+| `fx` | `connect` (not for a request that only verifies), `close`; `cm process`, `edit`, `import`; `vars set`, `clear` |
+| `pubsub` | `call`; `config add-*`, `remove`, `enable`, `disable`, `import` and `diagnostics --reset`; `sks add-group`, `add-folder`, `remove-group`, `remove-folder`, `invalidate-keys`, `force-rotation`, `set-keys` |
+
+Reads, subscriptions, files on this computer, `serve`, `pubsub publish` and `pubsub respond` (opcuactl itself is the Publisher or Responder) and `pubsub config reserve-ids` (the reservation ends with the session) do not ask.
+
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
 | `0` | Success |
 | `1` | `gds pull check-revocation`: the certificate is not valid |
-| `2` | Usage or validation error, also a change without `--yes` where there is no terminal to ask on |
+| `2` | Usage or validation error |
 | `3` | Input file that cannot be read |
 | `4` | Connection or transport failure, also a connection lost during a service, `monitor` or `alarms watch`, a subscription of `monitor` or `alarms watch` that the server ends or transfers, a server that announces its shutdown to `monitor server`, and a server whose CreateSession endpoints differ from its GetEndpoints answer (`BadSecurityChecksFailed`) |
 | `5` | Timeout |
@@ -1207,6 +1227,7 @@ In `table` output (and `--quiet`), values are printed as `json` prints them: arr
 | `7` | Partial success (batch/export operations, `history update-events` / `delete-events` with some failed events, a recursive walk that reached `--max-nodes`) |
 | `8` | Service not supported by the server |
 | `9` | Permission: `Bad_UserAccessDenied`, or the operating system refused |
+| `13` | A change of a server without `--yes` where there is no terminal to ask on: nothing was sent |
 | `130` | Interrupted by SIGINT or SIGTERM before a result |
 
 The table follows the organisation table; [docs/exitcodes.md](docs/exitcodes.md) has the mapping from older versions. `OPCUACTL_FORMAT` sets the default of `--format`; `OPCUACTL_OUTPUT_FORMAT` is accepted too.
@@ -1391,7 +1412,7 @@ export OPCUACTL_INSECURE_NO_SECURITY=true
 opcuactl get value -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Counter"
 opcuactl write value -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.Level" --value 90 --type double --yes
 opcuactl alarms list -e opc.tcp://localhost:4840
-opcuactl call method -e opc.tcp://localhost:4840 --object "ns=1;s=Demo" --method "ns=1;s=Demo.Add" --arg 2 --arg 3 --types int32,int32
+opcuactl call method -e opc.tcp://localhost:4840 --object "ns=1;s=Demo" --method "ns=1;s=Demo.Add" --arg 2 --arg 3 --types int32,int32 --yes
 opcuactl get value -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.String" \
   --security-policy Basic256Sha256 --security-mode SignAndEncrypt --cert client.pem --key client.key \
   --trusted-cert server.pem --auth username --username operator --password-file operator.txt

@@ -3,7 +3,6 @@
 package opcuactl
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto"
@@ -12,7 +11,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,7 +27,6 @@ import (
 	"github.com/otfabric/opcuactl/internal/parse"
 	"github.com/otfabric/opcuactl/internal/pki"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 func newGDSCmd() *cobra.Command {
@@ -59,15 +56,18 @@ Examples:
   SEC="--security-mode SignAndEncrypt --security-policy Basic256Sha256 --cert app.pem --key app.key --trusted-cert server.der --auth username --username secadmin --password-file secadmin.txt"
   opcuactl gds props -e opc.tcp://plc:4840 $SEC
   opcuactl gds trustlist get -e opc.tcp://plc:4840 $SEC --out ./pki
-  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC client.der
-  opcuactl gds csr -e opc.tcp://plc:4840 $SEC --type rsa --regenerate --out plc.csr
-  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem
+  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC client.der --yes
+  opcuactl gds csr -e opc.tcp://plc:4840 $SEC --type rsa --regenerate --out plc.csr --yes
+  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem --yes
   opcuactl gds rejected -e opc.tcp://plc:4840 $SEC
   opcuactl gds certs -e opc.tcp://plc:4840 $SEC --group https
-  opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --cert-out line4.pem --trust-out ./pki
+  opcuactl gds pull enroll -e opc.tcp://gds:4840 $SEC --uri urn:plant:line4 --cert-out line4.pem --trust-out ./pki --yes
 
 gds pull talks to a Global Discovery Server instead (the pull model, Part 12
-§7.9): it registers applications and issues their certificates.`,
+§7.9): it registers applications and issues their certificates.
+
+The commands that change something ask on a terminal, and need --yes without
+one (exit 13).`,
 	}
 	trustlist := &cobra.Command{
 		Use:     "trustlist",
@@ -318,24 +318,6 @@ func writeCertificates(entries []model.GDSCertificate) error {
 	return newWriter().WriteTable(headers, rows)
 }
 
-// stdinIsTerminal reports whether a confirmation can be asked.
-var stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
-
-// confirmed asks a yes/no question on a terminal; without one, or with
-// --yes, the answer is yes.
-func confirmed(yes bool, in io.Reader, question string) bool {
-	if yes || !stdinIsTerminal() {
-		return true
-	}
-	fmt.Fprintf(os.Stderr, "%s [y/N] ", question)
-	line, _ := bufio.NewReader(in).ReadString('\n')
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(line)), "y") {
-		return true
-	}
-	fmt.Fprintln(os.Stderr, "Cancelled.")
-	return false
-}
-
 // finishChange completes a change: ApplyChanges when the server needs it
 // (unless noApply), then the result.
 func finishChange(ctx context.Context, g *gds.Client, res model.GDSResult, noApply bool, summary string) error {
@@ -495,8 +477,8 @@ Examples:
 
 func newGDSTrustListAddCmd() *cobra.Command {
 	var (
-		issuer, noApply bool
-		group           string
+		issuer, noApply, yes bool
+		group                string
 	)
 	cmd := &cobra.Command{
 		Use:   "add <crl|cert>...",
@@ -516,10 +498,10 @@ Add a CA together with its CRL: a server checks certificates against the
 CRL of their CA, and may refuse them while it has none.
 
 Examples:
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC client.der
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ca.pem ca.crl
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer root.pem root.crl
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem user-ca.crl`,
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC client.der --yes
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ca.pem ca.crl --yes
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --issuer root.pem root.crl --yes
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC --group usertoken user-ca.pem user-ca.crl --yes`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var certs, crls [][]byte
@@ -535,6 +517,13 @@ Examples:
 				write = true
 			}
 			list := listName(issuer)
+			grp, _, err := parseGroup(group)
+			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Add %d certificate(s) and %d CRL(s) to the %s of %s?", len(certs), len(crls), list+groupSuffix(grp), connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withGDSGroup(group, func(ctx context.Context, g *gds.Client, grp *ua.NodeID) error {
 				list += groupSuffix(grp)
 				res := model.GDSResult{Action: "add", ApplyChangesRequired: true}
@@ -565,6 +554,7 @@ Examples:
 	cmd.Flags().BoolVar(&issuer, "issuer", false, "Add to the issuer certificates and CRLs instead of the trusted ones")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
 	groupFlag(cmd, &group, "whose trust list to change")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -651,8 +641,8 @@ func thumbprintArg(s string) (string, error) {
 
 func newGDSTrustListRemoveCmd() *cobra.Command {
 	var (
-		issuer, noApply bool
-		group           string
+		issuer, noApply, yes bool
+		group                string
 	)
 	cmd := &cobra.Command{
 		Use:   "remove <thumbprint|cert>...",
@@ -664,8 +654,8 @@ not matter) or by a certificate file. The server also removes the CRLs of a
 CA certificate. opcuactl then calls ApplyChanges unless --no-apply.
 
 Examples:
-  opcuactl gds trustlist remove -e opc.tcp://localhost:4840 $SEC 3F2A...C01B
-  opcuactl gds trustlist remove -e opc.tcp://localhost:4840 $SEC --issuer old-ca.pem`,
+  opcuactl gds trustlist remove -e opc.tcp://localhost:4840 $SEC 3F2A...C01B --yes
+  opcuactl gds trustlist remove -e opc.tcp://localhost:4840 $SEC --issuer old-ca.pem --yes`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var thumbs []string
@@ -675,6 +665,13 @@ Examples:
 					return exitCode(exitUsage, err)
 				}
 				thumbs = append(thumbs, t)
+			}
+			grp, _, err := parseGroup(group)
+			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf("Remove %s from the %s of %s?", strings.Join(thumbs, ", "), listName(issuer)+groupSuffix(grp), connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withGDSGroup(group, func(ctx context.Context, g *gds.Client, grp *ua.NodeID) error {
 				list := listName(issuer) + groupSuffix(grp)
@@ -695,6 +692,7 @@ Examples:
 	cmd.Flags().BoolVar(&issuer, "issuer", false, "Remove from the issuer certificates instead of the trusted certificates")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
 	groupFlag(cmd, &group, "whose trust list to change")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -721,14 +719,14 @@ saved, edited and written back.
 
 Lists that --masks names but nothing fills are emptied. An empty trusted
 list locks every client out, opcuactl included, unless its certificate is
-validated through the issuers. Asks for confirmation on a terminal (--yes
-skips it). opcuactl then calls ApplyChanges unless --no-apply.
+validated through the issuers. Asks on a terminal, and needs --yes
+without one. opcuactl then calls ApplyChanges unless --no-apply.
 
 Examples:
-  opcuactl gds trustlist set -e opc.tcp://localhost:4840 $SEC app.der ca.pem --issuer ca-crl.pem
+  opcuactl gds trustlist set -e opc.tcp://localhost:4840 $SEC app.der ca.pem --issuer ca-crl.pem --yes
   opcuactl gds trustlist get -e opc.tcp://localhost:4840 $SEC --out ./pki
   opcuactl gds trustlist set -e opc.tcp://localhost:4840 $SEC ./pki --yes
-  opcuactl gds trustlist set -e opc.tcp://localhost:4840 $SEC --masks issuers --issuer ca.pem`,
+  opcuactl gds trustlist set -e opc.tcp://localhost:4840 $SEC --masks issuers --issuer ca.pem --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && len(issuers) == 0 {
 				return exitCodef(exitUsage, "nothing to write: give certificate or CRL files, a PKI directory, or --issuer files")
@@ -782,8 +780,8 @@ Examples:
 			if _, _, err := parseGroup(group); err != nil {
 				return err
 			}
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Replace the trust list of %s (%s)?", connCfg.Endpoint, counts)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Replace the trust list of %s (%s)?", connCfg.Endpoint, counts)); !ok {
+				return err
 			}
 			return withGDSGroup(group, func(ctx context.Context, g *gds.Client, _ *ua.NodeID) error {
 				required, err := g.WriteTrustList(ctx, tl)
@@ -798,7 +796,7 @@ Examples:
 	cmd.Flags().StringArrayVar(&issuers, "issuer", nil, "Issuer certificate or CRL file (repeatable)")
 	cmd.Flags().StringSliceVar(&masks, "masks", nil, "Lists to replace: trusted, trusted-crls, issuers, issuer-crls, all (default all)")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("masks", fixedCompletion(trustListMaskValues))
 	groupFlag(cmd, &group, "whose trust list to replace")
 	return cmd
@@ -813,6 +811,7 @@ func newGDSCSRCmd() *cobra.Command {
 		subject    string
 		out        string
 		group      string
+		yes        bool
 	)
 	cmd := &cobra.Command{
 		Use:   "csr",
@@ -832,9 +831,10 @@ certificate of opc.https and opc.wss).
 The request is printed as PEM, or written to --out (DER when the name ends
 in .der). Have a CA issue the certificate and install it with
 gds update-cert. The server keeps a regenerated key until then.
+--regenerate asks on a terminal, and needs --yes without one.
 
 Examples:
-  opcuactl gds csr -e opc.tcp://localhost:4840 $SEC --type rsa --regenerate --out server.csr
+  opcuactl gds csr -e opc.tcp://localhost:4840 $SEC --type rsa --regenerate --out server.csr --yes
   opcuactl gds csr -e opc.tcp://localhost:4840 $SEC --subject "CN=Line 4 PLC/O=Plant" > server.csr`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -844,6 +844,9 @@ Examples:
 			}
 			grp, _, err := parseGroup(group)
 			if err != nil {
+				return err
+			}
+			if ok, err := confirmChange(yes || !regenerate, fmt.Sprintf("Have %s create a new private key?", connCfg.Endpoint)); !ok {
 				return err
 			}
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
@@ -909,6 +912,7 @@ Examples:
 	cmd.Flags().StringVar(&out, "out", "", "Write the request to this file (PEM; DER for .der)")
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(certificateTypeValues()))
 	groupFlag(cmd, &group, "of the certificate")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 
@@ -1055,17 +1059,16 @@ certificate's key; --group the certificate group (https: the TLS
 certificate of opc.https and opc.wss).
 
 Clients that pinned the old server certificate must trust the new one or
-its CA (--trusted-cert). Asks for confirmation on a terminal (--yes skips
-it).
+its CA (--trusted-cert). Asks on a terminal, and needs --yes without one.
 
 Examples:
-  opcuactl gds csr -e opc.tcp://plc:4840 $SEC --regenerate --out plc.csr
+  opcuactl gds csr -e opc.tcp://plc:4840 $SEC --regenerate --out plc.csr --yes
   # ... the CA issues plc.pem for plc.csr; the server must know the CA ...
-  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC ca.pem ca.crl
-  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem
+  opcuactl gds trustlist add -e opc.tcp://plc:4840 $SEC ca.pem ca.crl --yes
+  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.pem --issuer ca.pem --yes
   opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.key --yes
-  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.p12 --pfx-password-file plc-p12.txt
-  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC https.pem --private-key https.key --group https --type https`,
+  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC plc.der --private-key plc.p12 --pfx-password-file plc-p12.txt --yes
+  opcuactl gds update-cert -e opc.tcp://plc:4840 $SEC https.pem --private-key https.key --group https --type https --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			certs, err := readCerts(args[0])
@@ -1104,8 +1107,8 @@ Examples:
 				return exitCodef(exitUsage, "--key-format and --pfx-password need --private-key")
 			}
 			e := describe("certificate", u.Certificate)
-			if !confirmed(yes, os.Stdin, fmt.Sprintf("Replace the %s certificate%s of %s with %s (%s)?", parse.CertificateTypeName(u.CertificateType), groupSuffix(u.CertificateGroup), connCfg.Endpoint, e.Subject, e.Thumbprint)) {
-				return nil
+			if ok, err := confirmChange(yes, fmt.Sprintf("Replace the %s certificate%s of %s with %s (%s)?", parse.CertificateTypeName(u.CertificateType), groupSuffix(u.CertificateGroup), connCfg.Endpoint, e.Subject, e.Thumbprint)); !ok {
+				return err
 			}
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
 				required, err := g.UpdateCertificate(ctx, u)
@@ -1124,7 +1127,7 @@ Examples:
 	cmd.Flags().String("pfx-password-file", "", "File with the password of the PFX key, - for stdin (or OPCUACTL_PFX_PASSWORD_FILE)")
 	cmd.Flags().StringVar(&certType, "type", "", "Certificate type to replace (default: the type of the certificate's key)")
 	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Do not call ApplyChanges")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(certificateTypeValues()))
 	_ = cmd.RegisterFlagCompletionFunc("key-format", fixedCompletion([]string{"pem", "pfx"}))
 	groupFlag(cmd, &group, "of the certificate")
@@ -1145,7 +1148,7 @@ thumbprint; gds trustlist add then trusts one.
 Examples:
   opcuactl gds rejected -e opc.tcp://localhost:4840 $SEC
   opcuactl gds rejected -e opc.tcp://localhost:4840 $SEC --out ./rejected
-  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ./rejected/<thumbprint>.der`,
+  opcuactl gds trustlist add -e opc.tcp://localhost:4840 $SEC ./rejected/<thumbprint>.der --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
@@ -1178,7 +1181,8 @@ func newGDSTransactionCmd(apply bool) *cobra.Command {
 	if apply {
 		use, method, short = "apply", "ApplyChanges", "Apply the pending certificate changes (ApplyChanges)"
 	}
-	return &cobra.Command{
+	var yes bool
+	cmd := &cobra.Command{
 		Use:   use,
 		Short: short,
 		Long: short + `.
@@ -1194,6 +1198,9 @@ Examples:
   opcuactl gds ` + use + ` -e opc.tcp://localhost:4840 $SEC`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s: %s?", short, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withGDS(func(ctx context.Context, g *gds.Client) error {
 				f := g.CancelChanges
 				if apply {
@@ -1219,4 +1226,6 @@ Examples:
 			})
 		},
 	}
+	yesFlag(cmd, &yes)
+	return cmd
 }

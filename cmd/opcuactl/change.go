@@ -3,29 +3,60 @@
 package opcuactl
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/format"
 	"github.com/otfabric/opcuactl/internal/model"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
-// yesFlag adds the --yes flag of a command that changes the server.
+// yesFlag adds the --yes flag of a command that changes a server.
 func yesFlag(cmd *cobra.Command, yes *bool) {
 	cmd.Flags().BoolVar(yes, "yes", false, "Make the change without asking (required without a terminal)")
 }
 
-// confirmChange reports whether a change goes ahead: with --yes, or after a
-// yes on the terminal. Without a terminal there is nobody to ask: the change
-// needs --yes (exit 2).
+// stdinIsTerminal reports whether a confirmation can be asked.
+var stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+
+// confirmChange reports whether a change of a server goes ahead: with --yes,
+// or after a yes on the terminal. Another answer ends the command with 0.
+// Without a terminal there is nobody to ask: the change needs --yes (exit
+// 13). Every command that changes a server calls it before it connects.
 func confirmChange(yes bool, question string) (bool, error) {
-	if !yes && !stdinIsTerminal() {
-		return false, exitCodef(exitUsage, "this changes the server: confirm it with --yes (there is no terminal to ask on): %s", question)
+	if yes {
+		return true, nil
 	}
-	return confirmed(yes, os.Stdin, question), nil
+	if !stdinIsTerminal() {
+		return false, errNotConfirmed("there is no terminal to ask on", question)
+	}
+	fmt.Fprintf(os.Stderr, "%s [y/N] ", format.Sanitize(question))
+	answer, in := make(chan string, 1), bufio.NewReader(os.Stdin)
+	go func() {
+		line, _ := in.ReadString('\n')
+		answer <- strings.ToLower(strings.TrimSpace(line))
+	}()
+	ctx := rootContext()
+	select {
+	case <-ctx.Done(): // Ctrl+C
+		return false, exitCode(exitInterrupted, ctx.Err())
+	case a := <-answer:
+		if strings.HasPrefix(a, "y") {
+			return true, nil
+		}
+		fmt.Fprintln(os.Stderr, "Cancelled.")
+		return false, nil
+	}
+}
+
+// errNotConfirmed is the refusal of a change that nobody confirmed (exit 13).
+func errNotConfirmed(why, question string) error {
+	return exitCodef(exitSafety, "nothing was sent: confirm the change with --yes (%s): %s", why, question)
 }
 
 // changeFailed prints and classifies the failure of a change or of a Method

@@ -25,9 +25,9 @@ func TestE2E_PubSubConfigFile(t *testing.T) {
 		return strings.TrimSpace(mustRun(t, append(append([]string{"pubsub", "config"}, args...), ep...)...))
 	}
 
-	out := run("add-action", "--name", "Calc", "--request", "A:Int32", "--response", "R:Int32", "--target", "1:Run", "--target", "2:Stop")
+	out := run("add-action", "--yes", "--name", "Calc", "--request", "A:Int32", "--response", "R:Int32", "--target", "1:Run", "--target", "2:Stop")
 	wantContains(t, out, `added dataset "Calc"`)
-	out = run("add-action", "--name", "Square", "--request", "n:Int32", "--response", "r:Int32", "--target", "1:Square",
+	out = run("add-action", "--yes", "--name", "Square", "--request", "n:Int32", "--response", "r:Int32", "--target", "1:Square",
 		"--method", "1=ns=1;s=Methods@ns=1;s=Square", "--format", "json")
 	var added model.PubSubAdded
 	if err := json.Unmarshal([]byte(out), &added); err != nil {
@@ -38,12 +38,12 @@ func TestE2E_PubSubConfigFile(t *testing.T) {
 	}
 
 	respURL, reqURL := freeUDPURL(t), freeUDPURL(t)
-	conn := run("add-connection", "--name", "Responder", "--url", respURL, "--publisher-id", "7", "-q")
-	wg := run("add-writer-group", "--connection", conn, "--name", "Actions", "--writer-group-id", "1", "--interval", "50ms", "-q")
-	run("add-writer", "--group", wg, "--name", "CalcWriter", "--writer-id", "100", "--dataset", "Calc", "-q")
+	conn := run("add-connection", "--yes", "--name", "Responder", "--url", respURL, "--publisher-id", "7", "-q")
+	wg := run("add-writer-group", "--yes", "--connection", conn, "--name", "Actions", "--writer-group-id", "1", "--interval", "50ms", "-q")
+	run("add-writer", "--yes", "--group", wg, "--name", "CalcWriter", "--writer-id", "100", "--dataset", "Calc", "-q")
 
 	// The server answers; it has no handler for Calc.
-	args := []string{"pubsub", "call", "--timeout", "1s", "--url", reqURL, "--request-address", respURL, "--publisher-id", "7",
+	args := []string{"pubsub", "call", "--yes", "--timeout", "1s", "--url", reqURL, "--request-address", respURL, "--publisher-id", "7",
 		"--writer-id", "100", "--resend-interval", "100ms", "--input", "A:Int32=2", "--format", "json"}
 	var r model.PubSubActionResult
 	for range 15 {
@@ -72,14 +72,14 @@ func TestE2E_PubSubConfigFile(t *testing.T) {
 
 	// Errors.
 	for _, a := range [][]string{
-		{"add-action", "--name", "Calc", "--target", "1:Run"}, // duplicated name
-		{"add-action", "--name", "X"},
-		{"add-action", "--target", "1:Run"},
-		{"add-action", "--name", "X", "--target", "1:Run", "--target", "1:Again"},
-		{"add-action", "--name", "X", "--target", "1:Run", "--request", "bad"},
-		{"add-action", "--name", "X", "--target", "1:Run", "--target", "2:B", "--method", "1=ns=1;s=O@ns=1;s=M"},
-		{"add-action", "--name", "X", "--target", "1:Run", "--method", "3=ns=1;s=O@ns=1;s=M"},
-		{"add-action", "--name", "X", "--target", "1:Run", "--method", "1=ns=1;s=O"},
+		{"add-action", "--yes", "--name", "Calc", "--target", "1:Run"}, // duplicated name
+		{"add-action", "--yes", "--name", "X"},
+		{"add-action", "--yes", "--target", "1:Run"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run", "--target", "1:Again"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run", "--request", "bad"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run", "--target", "2:B", "--method", "1=ns=1;s=O@ns=1;s=M"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run", "--method", "3=ns=1;s=O@ns=1;s=M"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run", "--method", "1=ns=1;s=O"},
 		{"reserve-ids", "--url", "bogus://x"},
 		{"reserve-ids", "--encoding", "x"},
 		{"export", "--ua-encoding", "x"},

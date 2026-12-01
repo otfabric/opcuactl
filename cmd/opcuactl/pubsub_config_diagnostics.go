@@ -20,7 +20,7 @@ import (
 
 func newPubSubConfigDiagnosticsCmd() *cobra.Command {
 	var node string
-	var reset bool
+	var reset, yes bool
 	cmd := &cobra.Command{
 		Use:   "diagnostics",
 		Short: "Read the PubSub diagnostics of a component (Part 14 §9.1.11)",
@@ -33,11 +33,12 @@ ReceivedNetworkMessages, ReceivedInvalidNetworkMessages, DecryptionErrors,
 FailedDataSetMessages) with its classification, level and first change, and
 the LiveValues. Counters above the DiagnosticsLevel of the object are not
 active. --reset calls the Reset method first.
+--reset asks on a terminal, and needs --yes without one.
 
 Examples:
   opcuactl pubsub config diagnostics -e opc.tcp://localhost:4840
   opcuactl pubsub config diagnostics -e opc.tcp://localhost:4840 --node "ns=1;i=50010" --format json
-  opcuactl pubsub config diagnostics -e opc.tcp://localhost:4840 --node "ns=1;i=50010" --reset`,
+  opcuactl pubsub config diagnostics -e opc.tcp://localhost:4840 --node "ns=1;i=50010" --reset --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			comp := remote.PublishSubscribe
@@ -47,6 +48,9 @@ Examples:
 					return err
 				}
 				comp = nid
+			}
+			if ok, err := confirmChange(yes || !reset, fmt.Sprintf("Reset the PubSub diagnostics of %s on %s?", comp, connCfg.Endpoint)); !ok {
+				return err
 			}
 			return withRemote(func(ctx context.Context, c *opcua.Client, _ *remote.Client) error {
 				m, err := readPubSubDiagnostics(ctx, c, comp, reset)
@@ -59,6 +63,7 @@ Examples:
 	}
 	cmd.Flags().StringVar(&node, "node", "", "NodeId of the component (default: the PublishSubscribe object)")
 	cmd.Flags().BoolVar(&reset, "reset", false, "Reset the counters first (the Reset method)")
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

@@ -148,7 +148,7 @@ func (p *cliProcess) waitOutput(t *testing.T, out *syncBuffer, want string) {
 // subscribing answers (a request sent before is lost on a broker).
 func callUntilAnswered(t *testing.T, ctl cliRunner, args ...string) string {
 	t.Helper()
-	args = append([]string{"pubsub", "call", "--timeout", "1s"}, args...)
+	args = append([]string{"pubsub", "call", "--yes", "--timeout", "1s"}, args...)
 	var errOut string
 	for range 15 {
 		out, e, err := ctl.run(t, args...)
@@ -226,7 +226,7 @@ func TestE2E_PubSubActionsUDP(t *testing.T) {
 			// The Responder listens once it reports itself, and the
 			// resends cover a lost datagram: one call, no retries, which
 			// would be new requests that count towards --count 3.
-			out := ctl.mustRun(t, append([]string{"pubsub", "call"}, append(call, "--output", "A:Int32", "--output", "B:Int32", "--format", "json")...)...)
+			out := ctl.mustRun(t, append([]string{"pubsub", "call", "--yes"}, append(call, "--output", "A:Int32", "--output", "B:Int32", "--format", "json")...)...)
 			r := parseActionResult(t, out)
 			if r.Status != "Good" || r.PublisherID != "7" || r.DataSetWriterID != 100 || r.ActionTargetID != 1 || r.RequestID == 0 ||
 				len(r.Outputs) != 2 || r.Outputs[0].Name != "A" || r.Outputs[0].Value != float64(2) || r.Outputs[1].Value != float64(3) ||
@@ -235,10 +235,10 @@ func TestE2E_PubSubActionsUDP(t *testing.T) {
 			}
 
 			// The text form, target 2, without output names.
-			out = ctl.mustRun(t, append([]string{"pubsub", "call", "--target-id", "2"}, call...)...)
+			out = ctl.mustRun(t, append([]string{"pubsub", "call", "--yes", "--target-id", "2"}, call...)...)
 			wantContains(t, out, "pub=7 writer=100 target=2 request=", "status=Good", "#0 = 2 (Int32)", "#1 = 3 (Int32)")
 			// --quiet prints the output values.
-			out = ctl.mustRun(t, append([]string{"pubsub", "call", "-q"}, call...)...)
+			out = ctl.mustRun(t, append([]string{"pubsub", "call", "--yes", "-q"}, call...)...)
 			if out != "2\n3\n" {
 				t.Errorf("--quiet: %q", out)
 			}
@@ -287,7 +287,7 @@ func TestE2E_PubSubActionsResults(t *testing.T) {
 		{nil, "BadArgumentsMissing"},
 		{[]string{"--input", "A:Int32=1", "--input", "B:Int32=2"}, "BadTooManyArguments"},
 	} {
-		out, _, err := ctl.run(t, append(append([]string{"pubsub", "call", "--format", "json"}, call...), tc.inputs...)...)
+		out, _, err := ctl.run(t, append(append([]string{"pubsub", "call", "--yes", "--format", "json"}, call...), tc.inputs...)...)
 		if ExitCode(err) != 6 {
 			t.Errorf("%v: exit code %d (%v), want 3", tc.inputs, ExitCode(err), err)
 			continue
@@ -305,7 +305,7 @@ func TestE2E_PubSubActionsResults(t *testing.T) {
 		{"--url", reqURL, "--request-address", freeUDPURL(t), "--input", "A:Int32=1"},
 	} {
 		start := time.Now()
-		_, errOut, err := ctl.run(t, append([]string{"pubsub", "call", "--timeout", "300ms"}, args...)...)
+		_, errOut, err := ctl.run(t, append([]string{"pubsub", "call", "--yes", "--timeout", "300ms"}, args...)...)
 		if ExitCode(err) != 5 || !strings.Contains(errOut, "no response") {
 			t.Errorf("%v: exit code %d, stderr %q", args, ExitCode(err), errOut)
 		}
@@ -330,7 +330,7 @@ func TestE2E_PubSubRespondStatus(t *testing.T) {
 		respURL, reqURL := freeUDPURL(t), freeUDPURL(t)
 		resp := startCLI(t, "pubsub", "respond", "--url", respURL, "--status", "BadInternalError", "--output", "X:Int32=1", "--count", "1", "-v")
 		resp.waitStderr(t, "responding")
-		call := []string{"pubsub", "call", "--url", reqURL, "--request-address", respURL, "--resend-interval", "100ms", "--input", "A:Int32=1"}
+		call := []string{"pubsub", "call", "--yes", "--url", reqURL, "--request-address", respURL, "--resend-interval", "100ms", "--input", "A:Int32=1"}
 		out, errOut, err := ctl.run(t, call...)
 		if ExitCode(err) != 6 || !strings.Contains(out, "status=BadInternalError") || !strings.Contains(errOut, "BadInternalError") {
 			t.Errorf("exit code %d, out %q, stderr %q", ExitCode(err), out, errOut)
@@ -345,7 +345,7 @@ func TestE2E_PubSubRespondStatus(t *testing.T) {
 		respURL, reqURL := freeUDPURL(t), freeUDPURL(t)
 		resp := startCLI(t, "pubsub", "respond", "--url", respURL, "--delay", "3s", "--duration", "30s", "-v")
 		resp.waitStderr(t, "responding")
-		_, errOut, err := ctl.run(t, "pubsub", "call", "--url", reqURL, "--request-address", respURL, "--timeout", "500ms",
+		_, errOut, err := ctl.run(t, "pubsub", "call", "--yes", "--url", reqURL, "--request-address", respURL, "--timeout", "500ms",
 			"--resend-interval", "100ms", "--input", "A:Int32=1", "--diagnostics", "--format", "json")
 		// The TimeoutHint of 500ms ends on both sides: the Responder
 		// cancels the handler and answers Done with Bad_Timeout (Part 14
@@ -473,23 +473,23 @@ func TestE2E_PubSubRespondInProcess(t *testing.T) {
 func TestPubSubActionFlagErrors(t *testing.T) {
 	udp := "opc.udp://127.0.0.1:1"
 	for _, args := range [][]string{
-		{"call"},
-		{"call", "--url", udp, "--writer-id", "0"},
-		{"call", "--url", udp, "--encoding", "json"},
-		{"call", "--url", udp, "--encoding", "bogus"},
-		{"call", "--url", udp, "--input", "A:Int32"},
-		{"call", "--url", udp, "--input", "A:Int32=x"},
-		{"call", "--url", udp, "--output", "A"},
-		{"call", "--url", udp, "--message-security", "sign"},
-		{"call", "--url", udp, "--keys-file", "k"},
-		{"call", "--url", udp, "--request-address", "mqtt://x:1883"},
-		{"call", "--url", udp, "--resend-interval", "-1s"},
-		{"call", "--url", udp, "--timeout", "0s"},
-		{"call", "--url", udp, "--publisher-id", "u8:300"},
-		{"call", "--url", udp, "--requestor-id", "u16:99999"},
-		{"call", "--url", "mqtt://127.0.0.1:1", "--encoding", "json", "--message-security", "sign", "--keys-file", "k"},
-		{"call", "--url", udp, "--message-security", "sign", "--keys-file", filepath.Join(t.TempDir(), "missing.json")},
-		{"call", "--url", udp, "--diagnostics-level", "bogus"},
+		{"call", "--yes"},
+		{"call", "--yes", "--url", udp, "--writer-id", "0"},
+		{"call", "--yes", "--url", udp, "--encoding", "json"},
+		{"call", "--yes", "--url", udp, "--encoding", "bogus"},
+		{"call", "--yes", "--url", udp, "--input", "A:Int32"},
+		{"call", "--yes", "--url", udp, "--input", "A:Int32=x"},
+		{"call", "--yes", "--url", udp, "--output", "A"},
+		{"call", "--yes", "--url", udp, "--message-security", "sign"},
+		{"call", "--yes", "--url", udp, "--keys-file", "k"},
+		{"call", "--yes", "--url", udp, "--request-address", "mqtt://x:1883"},
+		{"call", "--yes", "--url", udp, "--resend-interval", "-1s"},
+		{"call", "--yes", "--url", udp, "--timeout", "0s"},
+		{"call", "--yes", "--url", udp, "--publisher-id", "u8:300"},
+		{"call", "--yes", "--url", udp, "--requestor-id", "u16:99999"},
+		{"call", "--yes", "--url", "mqtt://127.0.0.1:1", "--encoding", "json", "--message-security", "sign", "--keys-file", "k"},
+		{"call", "--yes", "--url", udp, "--message-security", "sign", "--keys-file", filepath.Join(t.TempDir(), "missing.json")},
+		{"call", "--yes", "--url", udp, "--diagnostics-level", "bogus"},
 		{"respond"},
 		{"respond", "--url", udp, "--target", "x"},
 		{"respond", "--url", udp, "--target", "1", "--target", "1:Again"},
@@ -504,7 +504,7 @@ func TestPubSubActionFlagErrors(t *testing.T) {
 		{"respond", "--url", udp, "--encoding", "json"},
 		{"respond", "--url", "opc.eth://01-00-5E-00-00-01"},
 		{"respond", "--url", udp, "--request-address", "opc.udp://127.0.0.1:2"},
-		{"call", "--url", "mqtt://127.0.0.1:1", "--qos", "1"},
+		{"call", "--yes", "--url", "mqtt://127.0.0.1:1", "--qos", "1"},
 	} {
 		_, _, err := runCLI(t, append([]string{"pubsub"}, args...)...)
 		if c := ExitCode(err); err == nil || (c != 2 && c != 3) {
@@ -512,7 +512,7 @@ func TestPubSubActionFlagErrors(t *testing.T) {
 		}
 	}
 	// A broker nobody listens on: a transport failure.
-	_, _, err := runCLI(t, "pubsub", "call", "--url", "mqtt://127.0.0.1:1", "--timeout", "500ms")
+	_, _, err := runCLI(t, "pubsub", "call", "--yes", "--url", "mqtt://127.0.0.1:1", "--timeout", "500ms")
 	if ExitCode(err) != 4 {
 		t.Errorf("unreachable broker: exit code %d (%v), want 2", ExitCode(err), err)
 	}

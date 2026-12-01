@@ -62,12 +62,12 @@ func plantConfiguration(t *testing.T) (*ua.PubSubConfiguration2DataType, string)
 		t.Helper()
 		return strings.TrimSpace(mustRun(t, append(append([]string{"pubsub", "config"}, args...), "-e", s.url)...))
 	}
-	run("add-dataset", "--name", "Plant", "--var", "Temp="+s.node("Int32"))
-	conn := run("add-connection", "--name", "C", "--url", freeUDPURL(t), "--publisher-id", "7", "-q")
-	wg := run("add-writer-group", "--connection", conn, "--name", "WG", "--writer-group-id", "1", "--interval", "500ms", "-q")
-	run("add-writer", "--group", wg, "--name", "W", "--writer-id", "1", "--dataset", "Plant", "-q")
-	rg := run("add-reader-group", "--connection", conn, "--name", "RG", "-q")
-	run("add-reader", "--group", rg, "--name", "R", "--publisher-id", "8", "--writer-group-id", "1", "--writer-id", "1", "--field", "Temp:Int32", "-q")
+	run("add-dataset", "--yes", "--name", "Plant", "--var", "Temp="+s.node("Int32"))
+	conn := run("add-connection", "--yes", "--name", "C", "--url", freeUDPURL(t), "--publisher-id", "7", "-q")
+	wg := run("add-writer-group", "--yes", "--connection", conn, "--name", "WG", "--writer-group-id", "1", "--interval", "500ms", "-q")
+	run("add-writer", "--yes", "--group", wg, "--name", "W", "--writer-id", "1", "--dataset", "Plant", "-q")
+	rg := run("add-reader-group", "--yes", "--connection", conn, "--name", "RG", "-q")
+	run("add-reader", "--yes", "--group", rg, "--name", "R", "--publisher-id", "8", "--writer-group-id", "1", "--writer-id", "1", "--field", "Temp:Int32", "-q")
 	file := filepath.Join(t.TempDir(), "plant.json")
 	mustRun(t, "pubsub", "config", "export", "-e", s.url, "--out", file)
 	cfg, err := readPubSubConfiguration(file)
@@ -99,7 +99,7 @@ func TestE2E_PubSubImport(t *testing.T) {
 	if out := mustRun(t, "pubsub", "config", "import", file, "--validate", "-q"); out != "" {
 		t.Errorf("-q: %q", out)
 	}
-	refused(t, exitUsage, imp(file), "--yes")
+	refused(t, exitSafety, imp(file), "--yes")
 	wantChanges(t, runJSON[[]model.Change](t, imp(file, "--dry-run")...), all("add", "Good"))
 	if out := mustRun(t, "pubsub", "config", "export", "-e", s.url); strings.Contains(out, "Plant") {
 		t.Errorf("the dry run changed the server:\n%s", out)

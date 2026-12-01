@@ -74,7 +74,7 @@ func TestE2E_FxPersistentRestart(t *testing.T) {
 	dir := t.TempDir()
 	yaml := strings.Replace(connectYAML("Kept", s.pubsubFile(t, dir), 7), "    cleanupTimeoutMs: -1\n", "    persistent: true\n    cleanupTimeoutMs: -1\n", 1)
 	req := writeRequest(t, dir, "connect.yaml", yaml)
-	stdout, stderr, err := w.run(t, "fx", "connect", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
+	stdout, stderr, err := w.run(t, "fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
 	if err != nil {
 		t.Fatalf("fx connect: %v\n%s\n%s", err, stdout, stderr)
 	}

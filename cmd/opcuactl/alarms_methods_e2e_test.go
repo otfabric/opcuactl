@@ -121,7 +121,7 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 	})
 
 	t.Run("suppress and unsuppress", func(t *testing.T) {
-		out := run(t, "alarms", "suppress", pump, "-m", "line stopped")
+		out := run(t, "alarms", "suppress", "--yes", pump, "-m", "line stopped")
 		wantContains(t, out, "suppress", "Good")
 		if st := a.pump.State(); !st.Suppressed || st.Comment == nil || st.Comment.Text != "line stopped" {
 			t.Fatalf("after suppress: %+v", st)
@@ -129,16 +129,16 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if conds := listConditions(t, ctl, append(ep, "--state", "suppressed")...); len(conds) != 1 {
 			t.Errorf("--state suppressed = %+v", conds)
 		}
-		run(t, "alarms", "unsuppress", pump)
+		run(t, "alarms", "unsuppress", "--yes", pump)
 		if a.pump.State().Suppressed {
 			t.Fatal("still suppressed")
 		}
-		fail(t, "does not have this method", "alarms", "suppress", dialog)
+		fail(t, "does not have this method", "alarms", "suppress", "--yes", dialog)
 	})
 
 	t.Run("out of service", func(t *testing.T) {
 		var res model.AlarmAction
-		out := run(t, "alarms", "remove-from-service", pump, "--comment", "sensor repair", "--format", "json")
+		out := run(t, "alarms", "remove-from-service", "--yes", pump, "--comment", "sensor repair", "--format", "json")
 		if err := json.Unmarshal([]byte(out), &res); err != nil {
 			t.Fatal(err)
 		}
@@ -151,35 +151,35 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if conds := listConditions(t, ctl, append(ep, "--state", "out-of-service")...); len(conds) != 1 {
 			t.Errorf("--state out-of-service = %+v", conds)
 		}
-		run(t, "alarms", "in-service", pump, "-m", "repaired")
+		run(t, "alarms", "in-service", "--yes", pump, "-m", "repaired")
 		if a.pump.State().OutOfService {
 			t.Fatal("still out of service")
 		}
 	})
 
 	t.Run("silence", func(t *testing.T) {
-		run(t, "alarms", "silence", pump)
+		run(t, "alarms", "silence", "--yes", pump)
 		if !a.pump.State().Silenced {
 			t.Fatal("not silenced")
 		}
 		if conds := listConditions(t, ctl, append(ep, "--state", "silenced")...); len(conds) != 1 {
 			t.Errorf("--state silenced = %+v", conds)
 		}
-		if _, _, err := ctl.run(t, append([]string{"alarms", "silence", pump, "-m", "x"}, ep...)...); err == nil {
+		if _, _, err := ctl.run(t, append([]string{"alarms", "silence", "--yes", pump, "-m", "x"}, ep...)...); err == nil {
 			t.Error("silence accepted a comment")
 		}
 	})
 
 	t.Run("reset", func(t *testing.T) {
-		fail(t, "cannot be reset", "alarms", "reset", pump)
+		fail(t, "cannot be reset", "alarms", "reset", "--yes", pump)
 		if err := a.pump.SetActive(false); err != nil {
 			t.Fatal(err)
 		}
 		// Still to be acknowledged and confirmed (Part 9 §5.8.5 Table 44).
-		fail(t, "", "alarms", "reset", pump)
-		run(t, "alarms", "ack", pump)
-		run(t, "alarms", "confirm", pump)
-		run(t, "alarms", "reset", pump, "-m", "cleared")
+		fail(t, "", "alarms", "reset", "--yes", pump)
+		run(t, "alarms", "ack", "--yes", pump)
+		run(t, "alarms", "confirm", "--yes", pump)
+		run(t, "alarms", "reset", "--yes", pump, "-m", "cleared")
 		if a.pump.State().Latched {
 			t.Fatal("still latched")
 		}
@@ -189,26 +189,26 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 	})
 
 	t.Run("shelve with a comment", func(t *testing.T) {
-		out := run(t, "alarms", "shelve", pump, "--for", "10m", "-m", "known issue")
+		out := run(t, "alarms", "shelve", "--yes", pump, "--for", "10m", "-m", "known issue")
 		wantContains(t, out, "timed-shelve")
 		if st := a.pump.State(); st.Shelving != server.TimedShelved || st.Comment == nil || st.Comment.Text != "known issue" {
 			t.Fatalf("after timed shelve: %+v", st)
 		}
-		run(t, "alarms", "unshelve", pump, "-m", "done")
+		run(t, "alarms", "unshelve", "--yes", pump, "-m", "done")
 		if st := a.pump.State(); st.Shelving != server.Unshelved || st.Comment.Text != "done" {
 			t.Fatalf("after unshelve: %+v", st)
 		}
-		run(t, "alarms", "shelve", pump, "--one-shot", "--comment", "once")
+		run(t, "alarms", "shelve", "--yes", pump, "--one-shot", "--comment", "once")
 		if st := a.pump.State(); st.Shelving != server.OneShotShelved || st.Comment.Text != "once" {
 			t.Fatalf("after one-shot: %+v", st)
 		}
-		run(t, "alarms", "unshelve", pump)
+		run(t, "alarms", "unshelve", "--yes", pump)
 	})
 
 	t.Run("respond", func(t *testing.T) {
-		fail(t, "not a response option", "alarms", "respond", dialog, "Maybe")
+		fail(t, "not a response option", "alarms", "respond", "--yes", dialog, "Maybe")
 		var res model.AlarmAction
-		out := run(t, "alarms", "respond", dialog, "yes", "-m", "go", "--format", "json")
+		out := run(t, "alarms", "respond", "--yes", dialog, "yes", "-m", "go", "--format", "json")
 		if err := json.Unmarshal([]byte(out), &res); err != nil {
 			t.Fatal(err)
 		}
@@ -218,12 +218,12 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if st := a.dialog.State(); st.DialogActive || st.LastResponse != 0 {
 			t.Fatalf("after respond: %+v", st)
 		}
-		fail(t, "dialog is not active", "alarms", "respond", dialog, "1")
+		fail(t, "dialog is not active", "alarms", "respond", "--yes", dialog, "1")
 		if err := a.dialog.ShowDialog("Stop the pump?"); err != nil {
 			t.Fatal(err)
 		}
-		fail(t, "options: 0=Yes, 1=No", "alarms", "respond", dialog, "7")
-		out = run(t, "alarms", "respond", dialog, "1")
+		fail(t, "options: 0=Yes, 1=No", "alarms", "respond", "--yes", dialog, "7")
+		out = run(t, "alarms", "respond", "--yes", dialog, "1")
 		wantContains(t, out, "RESPONSE", "1 No")
 	})
 
@@ -253,7 +253,7 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if m.NodeID != a.metrics || m.AlarmCount == 0 || m.RateMinutes != 1 || m.StartTime == "" {
 			t.Errorf("metrics = %+v", m)
 		}
-		run(t, "alarms", "metrics", "reset", a.metrics)
+		run(t, "alarms", "metrics", "reset", "--yes", a.metrics)
 		if err := json.Unmarshal([]byte(run(t, "alarms", "metrics", "get", a.metrics, "--format", "json")), &m); err != nil {
 			t.Fatal(err)
 		}
@@ -262,8 +262,8 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		}
 		wantContains(t, run(t, "alarms", "metrics", "get", a.metrics, "-q"), "0")
 		fail(t, "invalid NodeId", "alarms", "metrics", "get", "nonsense")
-		fail(t, "invalid NodeId", "alarms", "metrics", "reset", "nonsense")
-		fail(t, "reset the metrics of", "alarms", "metrics", "reset", "ns=1;s=None")
+		fail(t, "invalid NodeId", "alarms", "metrics", "reset", "--yes", "nonsense")
+		fail(t, "reset the metrics of", "alarms", "metrics", "reset", "--yes", "ns=1;s=None")
 	})
 
 	t.Run("branches", func(t *testing.T) {
@@ -280,16 +280,16 @@ func TestE2E_AlarmStateMethods(t *testing.T) {
 		if !found {
 			t.Fatalf("--state branch does not list %s", branch)
 		}
-		run(t, "alarms", "ack", pump, "--branch", branch.String(), "-m", "old one")
+		run(t, "alarms", "ack", "--yes", pump, "--branch", branch.String(), "-m", "old one")
 		if st, ok := a.pump.Branch(branch); ok && !st.Acked {
 			t.Fatalf("branch not acknowledged: %+v", st)
 		}
 		if a.pump.State().Acked {
 			t.Error("acknowledging the branch acknowledged the condition")
 		}
-		fail(t, "no retained branch", "alarms", "ack", pump, "--branch", "ns=1;s=NoBranch")
-		fail(t, "exclude each other", "alarms", "ack", pump, "--branch", branch.String(), "--event-id", "AQID")
-		fail(t, "invalid --branch", "alarms", "ack", pump, "--branch", "garbage")
+		fail(t, "no retained branch", "alarms", "ack", "--yes", pump, "--branch", "ns=1;s=NoBranch")
+		fail(t, "exclude each other", "alarms", "ack", "--yes", pump, "--branch", branch.String(), "--event-id", "AQID")
+		fail(t, "invalid --branch", "alarms", "ack", "--yes", pump, "--branch", "garbage")
 	})
 }
 
@@ -370,7 +370,7 @@ func TestE2E_AlarmsAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var res model.AlarmAction
-	if err := json.Unmarshal([]byte(mustRun(t, "alarms", "silence", pump, "-e", a.url, "--audit-entry-id", "ticket-2", "--format", "json")), &res); err != nil {
+	if err := json.Unmarshal([]byte(mustRun(t, "alarms", "silence", "--yes", pump, "-e", a.url, "--audit-entry-id", "ticket-2", "--format", "json")), &res); err != nil {
 		t.Fatal(err)
 	}
 	if res.AuditEntryID != "ticket-2" {

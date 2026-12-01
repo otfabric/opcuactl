@@ -38,6 +38,7 @@ type registerFlags struct {
 
 func newDiscoverRegisterCmd() *cobra.Command {
 	f := &registerFlags{}
+	var yes bool
 	cmd := &cobra.Command{
 		Use:   "register",
 		Short: "Register a server with a discovery server",
@@ -56,18 +57,27 @@ accept a registration only on a secured channel (--security-policy,
 --key) of the registered server, whose ApplicationUri is --server-uri; it is
 the default of --server-uri.
 
+The command asks on a terminal, and needs --yes without one.
+
 Examples:
   opcuactl discover register -e opc.tcp://lds:4840 --cert server.pem --key server.key \
-    --discovery-url opc.tcp://myhost:4841 --server-name "My server"
+    --discovery-url opc.tcp://myhost:4841 --server-name "My server" --yes
   opcuactl discover register -e opc.tcp://lds:4840 --cert server.pem --key server.key \
-    --discovery-url opc.tcp://myhost:4841 --mdns-name myserver --capability DA --capability HD
+    --discovery-url opc.tcp://myhost:4841 --mdns-name myserver --capability DA --capability HD --yes
   opcuactl discover register -e opc.tcp://lds:4840 --cert server.pem --key server.key \
-    --discovery-url opc.tcp://myhost:4841 --offline`,
+    --discovery-url opc.tcp://myhost:4841 --offline --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rs, cfg, err := f.registeredServer()
 			if err != nil {
 				return exitCode(exitUsage, err)
+			}
+			question := "Register %s with %s?"
+			if f.offline {
+				question = "Unregister %s from %s?"
+			}
+			if ok, err := confirmChange(yes, fmt.Sprintf(question, rs.ServerURI, connCfg.Endpoint)); !ok {
+				return err
 			}
 			ctx, cancel := connCfg.TimeoutContext(rootContext())
 			defer cancel()
@@ -87,6 +97,7 @@ Examples:
 	fs.StringArrayVar(&f.capabilities, "capability", nil, "Server capability identifier for mDNS (repeatable, e.g. DA, HD, AC)")
 	fs.BoolVar(&f.legacy, "legacy", false, "Send RegisterServer, without discovery configuration, instead of RegisterServer2")
 	_ = cmd.RegisterFlagCompletionFunc("server-type", fixedCompletion(registerServerTypes))
+	yesFlag(cmd, &yes)
 	return cmd
 }
 

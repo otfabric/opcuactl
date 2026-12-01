@@ -127,7 +127,7 @@ endpoints:
 	}
 
 	// Leading and trailing white space is not compared (§6.4.3).
-	output, code := run(t, append([]string{"fx", "connect", "--ac", ac, "--request", request(" Motion-1 "), "--format", "json"}, conn...)...)
+	output, code := run(t, append([]string{"fx", "connect", "--yes", "--ac", ac, "--request", request(" Motion-1 "), "--format", "json"}, conn...)...)
 	if code != 0 {
 		t.Fatalf("exit code %d, want 0\n%s", code, output)
 	}
@@ -144,16 +144,16 @@ endpoints:
 		t.Errorf("result: %s", output)
 	}
 
-	output, code = run(t, append([]string{"fx", "connect", "--ac", ac, "--request", request("Motion-2")}, conn...)...)
+	output, code = run(t, append([]string{"fx", "connect", "--yes", "--ac", ac, "--request", request("Motion-2")}, conn...)...)
 	if code != 6 || !strings.Contains(output, "Mismatch") || !strings.Contains(output, "Uncertain") {
 		t.Errorf("mismatch: exit code %d, want 6\n%s", code, output)
 	}
 
-	output, code = run(t, append([]string{"fx", "close", "--ac", ac, ns + "i=1300"}, conn...)...)
+	output, code = run(t, append([]string{"fx", "close", "--yes", "--ac", ac, ns + "i=1300"}, conn...)...)
 	if code != 0 || !strings.Contains(output, "Good") {
 		t.Errorf("close: exit code %d, want 0\n%s", code, output)
 	}
-	output, code = run(t, append([]string{"fx", "close", "--ac", ac, ns + "i=1200"}, conn...)...)
+	output, code = run(t, append([]string{"fx", "close", "--yes", "--ac", ac, ns + "i=1200"}, conn...)...)
 	if code != 6 || !strings.Contains(output, "BadInvalidArgument") {
 		t.Errorf("close of a FunctionalEntity: exit code %d, want 6\n%s", code, output)
 	}

@@ -50,7 +50,7 @@ func TestE2E_FxVars(t *testing.T) {
 		args []string
 		want string
 	}{
-		{exitUsage, []string{"set", nsu(fxMotion), nsu(fxGain)}, "--yes"},
+		{exitSafety, []string{"set", nsu(fxMotion), nsu(fxGain)}, "--yes"},
 		{exitUsage, []string{"list", "x=y"}, "FunctionalEntity"},
 		{exitUsage, []string{"set", nsu(fxMotion), "x=y", "--yes"}, "variable[0]"},
 		{exitProtocol, []string{"set", "i=85", nsu(fxGain), "--yes"}, "set"},

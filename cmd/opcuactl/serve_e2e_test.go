@@ -155,7 +155,7 @@ func TestE2E_Serve(t *testing.T) {
 		wantContains(t, ctl.mustRun(t, "get", "value", "-e", tcp, "-n", s.node(serve.DemoInt32), "-q"), "42")
 		wantContains(t, ctl.mustRun(t, "browse", "children", "-e", tcp, "-n", s.node(serve.DemoFolder)),
 			"Demo.Counter", "Demo.Sine", "Demo.Level", "Demo.LevelAlarm", "Demo.Add")
-		wantContains(t, ctl.mustRun(t, "call", "method", "-e", tcp, "--object", s.node(serve.DemoFolder), "--method", s.node(serve.DemoAdd),
+		wantContains(t, ctl.mustRun(t, "call", "method", "--yes", "-e", tcp, "--object", s.node(serve.DemoFolder), "--method", s.node(serve.DemoAdd),
 			"--arg", "2", "--arg", "40", "--types", "int32,int32"), "42")
 
 		// Read-only and writable.
@@ -239,7 +239,7 @@ func TestE2E_Serve(t *testing.T) {
 			wantContains(t, ctl.mustRun(t, args("get", "value", "-n", s.node(serve.DemoInt32), "-q")...), "42")
 			wantContains(t, ctl.mustRun(t, args("write", "value", "-n", s.node(serve.DemoLevel), "--value", "12.5", "--type", "double", "--yes")...), "Good")
 			wantContains(t, ctl.mustRun(t, args("monitor", "value", "-n", s.node(serve.DemoCounter), "--count", "2", "--duration", "20s")...), "Demo.Counter")
-			wantContains(t, ctl.mustRun(t, args("call", "method", "--object", s.node(serve.DemoFolder), "--method", s.node(serve.DemoAdd),
+			wantContains(t, ctl.mustRun(t, args("call", "method", "--yes", "--object", s.node(serve.DemoFolder), "--method", s.node(serve.DemoAdd),
 				"--arg", "1", "--arg", "2", "--types", "int32,int32")...), "3")
 		})
 	}

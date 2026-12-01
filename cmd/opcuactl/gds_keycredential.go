@@ -184,8 +184,9 @@ Examples:
 			if policy != "" && !encrypt {
 				return exitCodef(exitUsage, "--encrypt-policy needs --encrypt")
 			}
+			question := fmt.Sprintf("Change the KeyCredential %s of %s?", args[0], connCfg.Endpoint)
 			if secretFile == "-" && !yes {
-				return exitCodef(exitUsage, "--secret-file - needs --yes: there is no terminal to ask on")
+				return errNotConfirmed("--secret-file - needs --yes", question)
 			}
 			u := &gds.KeyCredentialUpdate{CredentialID: credentialID, Encrypt: encrypt}
 			if policy != "" {
@@ -205,7 +206,7 @@ Examples:
 				return exitCodef(exitInvalidInput, "--secret-file: %v", err)
 			}
 			u.Secret = []byte(secret)
-			if ok, err := confirmChange(yes, fmt.Sprintf("Change the KeyCredential %s of %s?", args[0], connCfg.Endpoint)); !ok {
+			if ok, err := confirmChange(yes, question); !ok {
 				return err
 			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {

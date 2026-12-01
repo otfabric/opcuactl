@@ -229,7 +229,7 @@ func TestE2E_FxConnect(t *testing.T) {
 	dir := t.TempDir()
 	req := writeRequest(t, dir, "connect.yaml", connectYAML("ToLine", s.pubsubFile(t, dir), 7))
 
-	stdout, stderr, err := w.run(t, "fx", "connect", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
+	stdout, stderr, err := w.run(t, "fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
 	if err != nil {
 		t.Fatalf("fx connect: %v\n%s\n%s", err, stdout, stderr)
 	}
@@ -268,7 +268,7 @@ func TestE2E_FxConnect(t *testing.T) {
 	}
 
 	// The same name again: the server aborts the call.
-	stdout, _, err = w.run(t, "fx", "connect", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
+	stdout, _, err = w.run(t, "fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", "json")
 	if code := ExitCode(err); code != exitProtocol {
 		t.Fatalf("second connect: exit %d (%v)\n%s", code, err, stdout)
 	}
@@ -277,7 +277,7 @@ func TestE2E_FxConnect(t *testing.T) {
 	}
 
 	// fx close with --remove deletes the endpoint.
-	stdout, stderr, err = w.run(t, "fx", "close", "-e", s.url, "--ac", nsu(fxCtl), e.ConnectionEndpoint, "--remove", "--format", "json")
+	stdout, stderr, err = w.run(t, "fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), e.ConnectionEndpoint, "--remove", "--format", "json")
 	if err != nil {
 		t.Fatalf("fx close: %v\n%s\n%s", err, stdout, stderr)
 	}
@@ -297,7 +297,7 @@ func TestE2E_FxConnect(t *testing.T) {
 	}
 
 	// Closing it again: the endpoint is unknown.
-	_, _, err = w.run(t, "fx", "close", "-e", s.url, "--ac", nsu(fxCtl), e.ConnectionEndpoint)
+	_, _, err = w.run(t, "fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), e.ConnectionEndpoint)
 	if code := ExitCode(err); code != exitProtocol {
 		t.Errorf("close again: exit %d (%v)", code, err)
 	}
@@ -314,7 +314,7 @@ func TestE2E_FxConnectAborted(t *testing.T) {
 	req := writeRequest(t, dir, "connect.yaml", connectYAML("ToLine", s.pubsubFile(t, dir), 8))
 
 	for _, f := range []string{"json", "table"} {
-		stdout, _, err := w.run(t, "fx", "connect", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", f)
+		stdout, _, err := w.run(t, "fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req, "--format", f)
 		if code := ExitCode(err); code != exitProtocol {
 			t.Fatalf("%s: exit %d (%v)\n%s", f, code, err, stdout)
 		}
@@ -364,7 +364,7 @@ func TestE2E_FxConnectVerify(t *testing.T) {
     ]
   }]
 }`, s.ns, fxMotion, fxPreset, fxFixed, fxGain))
-	stdout, stderr, err := w.run(t, "fx", "connect", "-e", s.url, "--ac", s.id(fxCtl).String(), "--request", req)
+	stdout, stderr, err := w.run(t, "fx", "connect", "--yes", "-e", s.url, "--ac", s.id(fxCtl).String(), "--request", req)
 	if err != nil {
 		t.Fatalf("%v\n%s\n%s", err, stdout, stderr)
 	}
@@ -384,7 +384,7 @@ func TestE2E_FxClose(t *testing.T) {
 	s := startFxConnServer(t)
 	run := func(endpoints ...string) (model.FxCloseResult, int) {
 		t.Helper()
-		args := []string{"fx", "close", "-e", s.url, "--ac", nsu(fxCtl), "--format", "json"}
+		args := []string{"fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--format", "json"}
 		args = append(args, endpoints...)
 		stdout, _, err := w.run(t, args...)
 		var r model.FxCloseResult
@@ -405,7 +405,7 @@ func TestE2E_FxClose(t *testing.T) {
 	if code != exitProtocol || r.Endpoints[0].Status == "Good" {
 		t.Errorf("another component: exit %d, %+v", code, r)
 	}
-	stdout := w.mustRun(t, "fx", "close", "-e", s.url, "--ac", nsu(fxCtl), nsu(fxPreset))
+	stdout := w.mustRun(t, "fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), nsu(fxPreset))
 	if !strings.Contains(stdout, "ENDPOINT") || !strings.Contains(stdout, "Good") {
 		t.Errorf("table:\n%s", stdout)
 	}
@@ -419,7 +419,7 @@ func TestE2E_FxClose(t *testing.T) {
 		{"no endpoint", []string{"--ac", nsu(fxCtl)}, exitUsage},
 		{"not a UAFX server", []string{"-e", startFxServerWithoutModel(t), "--ac", "ns=1;i=1", "ns=1;i=2"}, exitProtocol},
 	} {
-		_, _, err := w.run(t, append([]string{"fx", "close", "-e", s.url}, c.args...)...)
+		_, _, err := w.run(t, append([]string{"fx", "close", "--yes", "-e", s.url}, c.args...)...)
 		if code := ExitCode(err); code != c.want {
 			t.Errorf("%s: exit %d, want %d (%v)", c.name, code, c.want, err)
 		}
@@ -458,7 +458,7 @@ func TestE2E_FxConnectErrors(t *testing.T) {
 		{"not a UAFX server", []string{"-e", notFX, "--ac", "ns=1;i=1", "--request", good}, "", exitProtocol, "no UAFX AC namespace"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			args := append([]string{"fx", "connect", "-e", s.url}, c.args...)
+			args := append([]string{"fx", "connect", "--yes", "-e", s.url}, c.args...)
 			if c.request != "" {
 				args = append(args, "--request", writeRequest(t, t.TempDir(), "r.yaml", c.request))
 			}

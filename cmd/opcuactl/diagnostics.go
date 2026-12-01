@@ -42,7 +42,7 @@ Examples:
   opcuactl diagnostics sessions -e opc.tcp://localhost:4840
   opcuactl diagnostics sessions -e opc.tcp://localhost:4840 --session self
   opcuactl diagnostics subscriptions -e opc.tcp://localhost:4840 --format json
-  opcuactl diagnostics enable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt`,
+  opcuactl diagnostics enable -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt --yes`,
 	}
 	cmd.AddCommand(
 		newDiagnosticsSummaryCmd(),
@@ -554,7 +554,8 @@ func newDiagnosticsEnableCmd(enable bool) *cobra.Command {
 	if enable {
 		use, short = "enable", "Start the collection of server diagnostics (resets the counters)"
 	}
-	return &cobra.Command{
+	var yes bool
+	cmd := &cobra.Command{
 		Use:   use,
 		Short: short,
 		Long: short + `.
@@ -565,10 +566,15 @@ identity, e.g. --auth username --username admin. While diagnostics are off
 the counters stand still and the arrays are empty; switching them on resets
 the counters.
 
+The command asks on a terminal, and needs --yes without one.
+
 Examples:
   opcuactl diagnostics ` + use + ` -e opc.tcp://localhost:4840 --auth username --username admin --password-file admin.txt`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if ok, err := confirmChange(yes, fmt.Sprintf("%s: %s?", short, connCfg.Endpoint)); !ok {
+				return err
+			}
 			return withClient(func(ctx context.Context, c *opcua.Client) error {
 				if err := c.SetServerDiagnosticsEnabled(ctx, enable); err != nil {
 					msg := fmt.Sprintf("writing EnabledFlag: %v", err)
@@ -597,4 +603,6 @@ Examples:
 			})
 		},
 	}
+	yesFlag(cmd, &yes)
+	return cmd
 }

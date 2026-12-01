@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -155,14 +154,15 @@ allows it (Part 3, WriteMask); other writes are refused, typically with
 BadNotWritable.
 
 Use --dry-run to read the current attribute and show the conversion without
-writing. Use --yes to skip the confirmation prompt.
+writing. The command asks on a
+terminal, and needs --yes without one.
 
 Examples:
-  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr DisplayName --value "en:Temperature"
+  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr DisplayName --value "en:Temperature" --yes
   opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr Description --value "Tank 1 temperature" --yes
-  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr Historizing --value true
+  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr Historizing --value true --yes
   opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr AccessLevel --value 0x03 --dry-run
-  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr RolePermissions --value '[{"role":"Operator","permissions":["Browse","Read"]}]'`,
+  opcuactl write attr -e opc.tcp://localhost:4840 -n "ns=2;s=Temp" --attr RolePermissions --value '[{"role":"Operator","permissions":["Browse","Read"]}]' --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if nodeStr == "" {
@@ -200,9 +200,8 @@ Examples:
 				return exitCodef(exitUsage, "creating variant: %v", err)
 			}
 
-			if !dryRun && !yes && !confirmHistoryChange(fmt.Sprintf("Write %s = %s to %s on %s?", friendlyAttrName(attr), format.FormatValue(goVal), nodeID, connCfg.Endpoint)) {
-				fmt.Fprintln(os.Stderr, "Write cancelled.")
-				return nil
+			if ok, err := confirmChange(yes || dryRun, fmt.Sprintf("Write %s = %s to %s on %s?", friendlyAttrName(attr), format.FormatValue(goVal), nodeID, connCfg.Endpoint)); !ok {
+				return err
 			}
 
 			ctx, cancel := context.WithCancel(rootContext())
@@ -232,7 +231,7 @@ Examples:
 	cmd.Flags().StringVar(&value, "value", "", "Value to write (required)")
 	cmd.Flags().StringVar(&typeName, "type", "auto", "Value type ("+strings.Join(writeAttrTypeValues, "|")+"); auto: the data type of the attribute")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Read the current attribute and show the conversion, do not write")
-	cmd.Flags().BoolVar(&yes, "yes", false, "Skip write confirmation prompt")
+	yesFlag(cmd, &yes)
 	_ = cmd.RegisterFlagCompletionFunc("type", fixedCompletion(writeAttrTypeValues))
 	_ = cmd.RegisterFlagCompletionFunc("attr", fixedCompletion(writableAttributeNames()))
 	return cmd

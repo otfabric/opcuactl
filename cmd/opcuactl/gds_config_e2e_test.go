@@ -117,13 +117,13 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 	})
 
 	t.Run("trust lists of the https and usertoken groups", func(t *testing.T) {
-		out := run(t, "gds", "trustlist", "add", "--group", "usertoken", "--issuer", ca.certFile, ca.crlFile(t))
+		out := run(t, "gds", "trustlist", "add", "--yes", "--group", "usertoken", "--issuer", ca.certFile, ca.crlFile(t))
 		wantContains(t, out, "issuer certificates of the usertoken group", "changes applied")
 		if tl := s.srv.GroupTrustList(gds.DefaultUserTokenGroup); tl == nil || len(tl.IssuerCertificates) != 1 {
 			t.Fatalf("usertoken trust list = %+v", tl)
 		}
 		wantContains(t, run(t, "gds", "trustlist", "get", "--group", "usertoken"), "issuer", gds.Thumbprint(ca.der))
-		run(t, "gds", "trustlist", "remove", "--group", "usertoken", "--issuer", ca.certFile)
+		run(t, "gds", "trustlist", "remove", "--yes", "--group", "usertoken", "--issuer", ca.certFile)
 		run(t, "gds", "trustlist", "set", "--group", "https", ca.certFile, "--yes")
 		if tl := s.srv.GroupTrustList(gds.DefaultHTTPSGroup); tl == nil || len(tl.TrustedCertificates) != 1 {
 			t.Fatalf("https trust list = %+v", tl)
@@ -131,11 +131,11 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 		// A group by its NodeId.
 		wantContains(t, run(t, "gds", "trustlist", "get", "--group", gds.DefaultHTTPSGroup.String()), gds.Thumbprint(ca.der))
 		fail(t, 6, "certificate group", "gds", "trustlist", "get", "--group", "ns=1;s=Int32")
-		fail(t, 2, "invalid --group", "gds", "trustlist", "set", "--group", "bad group", ca.certFile)
+		fail(t, 2, "invalid --group", "gds", "trustlist", "set", "--yes", "--group", "bad group", ca.certFile)
 	})
 
 	t.Run("csr of the https group", func(t *testing.T) {
-		out := run(t, "gds", "csr", "--group", "https", "--type", "https", "--regenerate")
+		out := run(t, "gds", "csr", "--yes", "--group", "https", "--type", "https", "--regenerate")
 		wantContains(t, out, "CERTIFICATE REQUEST")
 		fail(t, 2, "invalid --group", "gds", "csr", "--group", "bad group")
 	})
@@ -157,7 +157,7 @@ func TestE2E_GDSConfiguration(t *testing.T) {
 
 		// The server must know the CA and its CRL.
 		fail(t, 6, "gds trustlist add ca.pem ca.crl", "gds", "update-cert", certFile, "--private-key", keyFile, "--key-format", "pfx", "--pfx-password", "pfx-secret", "--issuer", ca.certFile, "--yes")
-		run(t, "gds", "trustlist", "add", ca.certFile, ca.crlFile(t))
+		run(t, "gds", "trustlist", "add", "--yes", ca.certFile, ca.crlFile(t))
 
 		// The wrong password: the server cannot open the PFX.
 		fail(t, 6, "UpdateCertificate", "gds", "update-cert", certFile, "--private-key", keyFile, "--key-format", "pfx", "--pfx-password", "wrong", "--issuer", ca.certFile, "--yes")

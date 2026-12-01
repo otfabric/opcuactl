@@ -30,7 +30,7 @@ Examples:
   opcuactl discover endpoints --endpoint opc.tcp://localhost:4840
   opcuactl discover mdns
   opcuactl discover watch-endpoints --endpoint opc.tcp://localhost:4840
-  opcuactl discover register -e opc.tcp://lds:4840 --cert server.pem --key server.key --discovery-url opc.tcp://myhost:4841`,
+  opcuactl discover register -e opc.tcp://lds:4840 --cert server.pem --key server.key --discovery-url opc.tcp://myhost:4841 --yes`,
 	}
 	cmd.AddCommand(newDiscoverServersCmd(), newDiscoverLDSCmd(), newDiscoverEndpointsCmd(), newDiscoverRegisterCmd(),
 		newDiscoverWatchServersCmd(), newDiscoverWatchEndpointsCmd(), newDiscoverMDNSCmd())

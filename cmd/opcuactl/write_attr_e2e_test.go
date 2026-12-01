@@ -25,14 +25,14 @@ func TestE2E_WriteAttr(t *testing.T) {
 	out = mustRun(t, "get", "attr", "-e", ep, "-n", level, "--attr", "DisplayName")
 	wantContains(t, out, "Tank level")
 
-	out = mustRun(t, "write", "attr", "-e", ep, "-n", level, "--attr", "5", "--value", "Level of tank 1", "--format", "json")
+	out = mustRun(t, "write", "attr", "--yes", "-e", ep, "-n", level, "--attr", "5", "--value", "Level of tank 1", "--format", "json")
 	var res model.WriteResult
 	if err := json.Unmarshal([]byte(out), &res); err != nil || res.Attribute != "Description" || res.Status != "Good" {
 		t.Errorf("write Description: %v %+v", err, res)
 	}
 	wantContains(t, mustRun(t, "get", "attr", "-e", ep, "-n", level, "--attr", "Description"), "Level of tank 1")
 
-	out = mustRun(t, "write", "attr", "-e", ep, "-n", level, "--attr", "description", "--value", `{"UaType":21,"Value":{"Text":"via ua-json"}}`, "--type", "ua-json")
+	out = mustRun(t, "write", "attr", "--yes", "-e", ep, "-n", level, "--attr", "description", "--value", `{"UaType":21,"Value":{"Text":"via ua-json"}}`, "--type", "ua-json")
 	wantContains(t, out, "Good")
 
 	// Dry run: the current value and the conversion.
@@ -46,19 +46,19 @@ func TestE2E_WriteAttr(t *testing.T) {
 
 	// The WriteMask of Level allows neither.
 	for _, a := range [][]string{{"BrowseName", "1:Other"}, {"Historizing", "true"}} {
-		_, _, err := runCLI(t, "write", "attr", "-e", ep, "-n", level, "--attr", a[0], "--value", a[1])
+		_, _, err := runCLI(t, "write", "attr", "--yes", "-e", ep, "-n", level, "--attr", a[0], "--value", a[1])
 		if err == nil || ExitCode(err) != exitProtocol || !strings.Contains(err.Error(), "BadNotWritable") {
 			t.Errorf("write %s: exit %d %v, want %d BadNotWritable", a[0], ExitCode(err), err, exitProtocol)
 		}
 	}
-	if _, _, err := runCLI(t, "write", "attr", "-e", deadEndpoint, "-n", level, "--attr", "DisplayName", "--value", "x"); ExitCode(err) != exitTransport {
+	if _, _, err := runCLI(t, "write", "attr", "--yes", "-e", deadEndpoint, "-n", level, "--attr", "DisplayName", "--value", "x"); ExitCode(err) != exitTransport {
 		t.Errorf("dead endpoint: exit %d %v", ExitCode(err), err)
 	}
 }
 
 // TestWriteAttrFlags checks the flags before a connection.
 func TestWriteAttrFlags(t *testing.T) {
-	base := []string{"write", "attr", "-e", deadEndpoint}
+	base := []string{"write", "attr", "--yes", "-e", deadEndpoint}
 	for _, c := range []struct {
 		name string
 		args []string
@@ -180,7 +180,7 @@ func TestE2E_WriteRolePermissions(t *testing.T) {
 	}
 	write := func(value string, args ...string) string {
 		t.Helper()
-		return mustRun(t, append(append([]string{"write", "attr", "-n", s.node("Int32"), "--attr", "RolePermissions", "--value", value}, args...), admin...)...)
+		return mustRun(t, append(append([]string{"write", "attr", "--yes", "-n", s.node("Int32"), "--attr", "RolePermissions", "--value", value}, args...), admin...)...)
 	}
 	const value = `[{"role":"SecurityAdmin","permissions":131071},{"role":"Operator","permissions":["Browse","Read","Call"]}]`
 	dry := write(value, "--dry-run", "--format", "json")
