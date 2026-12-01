@@ -18,8 +18,7 @@ import (
 // with the method-based commands, calls it, and reads the configuration back
 // (export, reserve-ids).
 func TestE2E_PubSubConfigFile(t *testing.T) {
-	s := startServer(t, server.WithPubSub(nil, pubsub.WithDefaultPublisherID(7)), withRoles(ua.RoleConfigureAdmin))
-	ep := []string{"-e", s.url}
+	_, ep := adminServer(t, server.WithPubSub(nil, pubsub.WithDefaultPublisherID(7)))
 	run := func(args ...string) string {
 		t.Helper()
 		return strings.TrimSpace(mustRun(t, append(append([]string{"pubsub", "config"}, args...), ep...)...))
@@ -86,6 +85,22 @@ func TestE2E_PubSubConfigFile(t *testing.T) {
 	} {
 		if _, _, err := runCLI(t, append(append([]string{"pubsub", "config"}, a...), ep...)...); err == nil {
 			t.Errorf("%v succeeded", a)
+		}
+	}
+}
+
+// TestE2E_PubSubConfigFileNotEncrypted: the file and the credentials of a broker
+// go over an encrypted channel only.
+func TestE2E_PubSubConfigFileNotEncrypted(t *testing.T) {
+	s := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleConfigureAdmin))
+	for _, a := range [][]string{
+		{"export"},
+		{"add-action", "--yes", "--name", "X", "--target", "1:Run"},
+		{"add-connection", "--yes", "--name", "C", "--url", "mqtts://127.0.0.1:1", "--publisher-id", "7", "--transport-property", "password=s3cret"},
+	} {
+		_, errOut, err := runCLI(t, append(append([]string{"pubsub", "config"}, a...), "-e", s.url)...)
+		if ExitCode(err) != exitProtocol || !strings.Contains(errOut, "SignAndEncrypt") || strings.Contains(errOut, "s3cret") {
+			t.Errorf("%v: exit %d\n%s", a, ExitCode(err), errOut)
 		}
 	}
 }

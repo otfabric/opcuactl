@@ -57,10 +57,10 @@ func wantChanges(t *testing.T, got []model.Change, want map[string]string) {
 // set up with the methods.
 func plantConfiguration(t *testing.T) (*ua.PubSubConfiguration2DataType, string) {
 	t.Helper()
-	s := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleConfigureAdmin))
+	s, admin := adminServer(t, server.WithPubSub(nil))
 	run := func(args ...string) string {
 		t.Helper()
-		return strings.TrimSpace(mustRun(t, append(append([]string{"pubsub", "config"}, args...), "-e", s.url)...))
+		return strings.TrimSpace(mustRun(t, append(append([]string{"pubsub", "config"}, args...), admin...)...))
 	}
 	run("add-dataset", "--yes", "--name", "Plant", "--var", "Temp="+s.node("Int32"))
 	conn := run("add-connection", "--yes", "--name", "C", "--url", freeUDPURL(t), "--publisher-id", "7", "-q")
@@ -69,7 +69,7 @@ func plantConfiguration(t *testing.T) (*ua.PubSubConfiguration2DataType, string)
 	rg := run("add-reader-group", "--yes", "--connection", conn, "--name", "RG", "-q")
 	run("add-reader", "--yes", "--group", rg, "--name", "R", "--publisher-id", "8", "--writer-group-id", "1", "--writer-id", "1", "--field", "Temp:Int32", "-q")
 	file := filepath.Join(t.TempDir(), "plant.json")
-	mustRun(t, "pubsub", "config", "export", "-e", s.url, "--out", file)
+	run("export", "--out", file)
 	cfg, err := readPubSubConfiguration(file)
 	if err != nil {
 		t.Fatal(err)
@@ -80,9 +80,9 @@ func plantConfiguration(t *testing.T) (*ua.PubSubConfiguration2DataType, string)
 // TestE2E_PubSubImport brings the configuration of a server to another one.
 func TestE2E_PubSubImport(t *testing.T) {
 	cfg, file := plantConfiguration(t)
-	s := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleConfigureAdmin))
+	_, admin := adminServer(t, server.WithPubSub(nil))
 	imp := func(file string, args ...string) []string {
-		return append([]string{"pubsub", "config", "import", file, "-e", s.url}, args...)
+		return append(append([]string{"pubsub", "config", "import", file}, admin...), args...)
 	}
 	all := func(action, status string) map[string]string {
 		m := map[string]string{}
@@ -101,7 +101,7 @@ func TestE2E_PubSubImport(t *testing.T) {
 	}
 	refused(t, exitSafety, imp(file), "--yes")
 	wantChanges(t, runJSON[[]model.Change](t, imp(file, "--dry-run")...), all("add", "Good"))
-	if out := mustRun(t, "pubsub", "config", "export", "-e", s.url); strings.Contains(out, "Plant") {
+	if out := mustRun(t, append([]string{"pubsub", "config", "export"}, admin...)...); strings.Contains(out, "Plant") {
 		t.Errorf("the dry run changed the server:\n%s", out)
 	}
 
@@ -195,10 +195,10 @@ func TestE2E_PubSubImportRefused(t *testing.T) {
 	noDataSet := writeConfiguration(t, "nodataset.json", cfg)
 	null := writeConfiguration(t, "null.json", &ua.PubSubConfiguration2DataType{Connections: []*ua.PubSubConnectionDataType{nil}})
 
-	s := startServer(t, server.WithPubSub(nil)) // no ConfigureAdmin
+	_, user := adminServer(t, server.WithPubSub(nil), withRoles()) // no ConfigureAdmin
 	none := startServer(t)
 	imp := func(file string, args ...string) []string {
-		return append([]string{"pubsub", "config", "import", file, "-e", s.url}, args...)
+		return append(append([]string{"pubsub", "config", "import", file}, user...), args...)
 	}
 	refused(t, exitUsage, imp(file, "--mode", "x"), "unknown --mode")
 	refused(t, exitUsage, imp(file, "--validate", "--dry-run"), "exclusive")
@@ -211,10 +211,13 @@ func TestE2E_PubSubImportRefused(t *testing.T) {
 		t.Error("a server without PubSub")
 	}
 
-	ok := startServer(t, server.WithPubSub(nil), withRoles(ua.RoleConfigureAdmin))
-	refused(t, exitFindings, []string{"pubsub", "config", "import", noDataSet, "-e", ok.url, "--dry-run"}, "Plant")
-	mustRun(t, "pubsub", "config", "import", dataSet, "-e", ok.url, "--yes")
-	mustRun(t, "pubsub", "config", "import", noDataSet, "-e", ok.url, "--dry-run")
+	_, admin := adminServer(t, server.WithPubSub(nil))
+	ok := func(file, flag string) []string {
+		return append([]string{"pubsub", "config", "import", file, flag}, admin...)
+	}
+	refused(t, exitFindings, ok(noDataSet, "--dry-run"), "Plant")
+	mustRun(t, ok(dataSet, "--yes")...)
+	mustRun(t, ok(noDataSet, "--dry-run")...)
 }
 
 func TestImportPlan(t *testing.T) {

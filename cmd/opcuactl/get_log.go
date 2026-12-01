@@ -31,7 +31,10 @@ func newGetLogCmd() *cobra.Command {
 the ConnectionManager of the server (--connection-manager).
 
 --start and --end bound the time (RFC 3339), --min-severity the severity
-(1 to 1000). --max-records keeps the newest records only.
+(1 to 1000). --max-records keeps the newest records only. More than 100000
+records are an error: use --start and --end.
+A log of OPC UA FX of a go-opcua server from v1.45.0 needs the role
+SecurityAdmin, ConfigureAdmin or ConnectionAdmin.
 
 Examples:
   opcuactl get log -e opc.tcp://plc:4840 -n "ns=2;s=Log" --min-severity 500
@@ -87,7 +90,7 @@ Examples:
 				records, err := uafx.ReadLog(ctx, c, log, req)
 				if err != nil {
 					return changeFailed("reading the log "+log.String(), err, map[ua.StatusCode]string{
-						ua.StatusBadUserAccessDenied: "the session may not read it",
+						ua.StatusBadUserAccessDenied: "the session may not read it: a log of OPC UA FX needs the role SecurityAdmin, ConfigureAdmin or ConnectionAdmin",
 					})
 				}
 				if n := uint32(len(records)); maxRecords > 0 && n > maxRecords {
