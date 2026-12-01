@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.24.1
+
+**Date:** 2026-12-01
+**Previous release:** v0.24.0
+
+Moves to go-opcua v1.44.0 (was v1.43.0), which has stricter limits on what peers send. Upgrading is recommended to everybody. Commands, flags, output and exit codes do not change.
+
+### Changed
+
+- Built on go-opcua v1.44.0 (go-opcua RELEASE.md, v1.44.0): bounds on certificate chains, event filters, partial messages, DataTypes and discovery answers, and corrections of secure conversation, reconnection and PubSub. `serve` and the client commands have them.
+- `serve` refuses a WebSocket that a browser opens for a page of another host, and a Hello with a ReceiveBufferSize below 1024 bytes (OPC 10000-6 §7.1.2.3).
+
+---
 ## v0.24.0
 
 **Date:** 2026-12-01
