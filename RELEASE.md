@@ -1,5 +1,21 @@
 # opcuactl Releases
 
+## v0.29.0
+
+**Date:** 2026-12-02
+**Previous release:** v0.28.0
+
+Moves to go-opcua v1.49.0 (was v1.47.0): `opcuactl serve` gets the bounds that go-opcua v1.48.0 and v1.49.0 set on a server's memory and work.
+
+### Changed
+
+- Built on go-opcua v1.49.0, by way of v1.48.0 ([upgrading to v1.48.0](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1480), [to v1.49.0](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1490)).
+- `opcuactl serve` revises subscriptions to a lifetime of at most one hour (RevisedPublishingInterval × RevisedLifetimeCount, OPC 10000-4 §5.14.2.2). At `--max-sessions` a new session closes the oldest one that is not activated (§5.7.2), and a SecureChannel holds at most 4 sessions that are not activated.
+- `opcuactl serve` bounds what its subscriptions hold together (3 GiB): beyond it queues overflow, and while it is used up CreateSubscription and new monitored items are `Bad_OutOfMemory` (Part 4 §7.38.2). Requests in flight over all transports wait at about 1 GiB of decoded requests, and the asymmetric cryptography of clients that have not authenticated yet is paced at 200 a second after a burst of 2400; a new connection that waits 10 s in vain gets `Bad_TcpServerTooBusy` (OPC 10000-6 §7.1.5).
+- The client commands are unchanged.
+
+---
+
 ## v0.28.0
 
 **Date:** 2026-12-02
