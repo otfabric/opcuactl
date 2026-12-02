@@ -470,6 +470,57 @@ func TestE2E_PubSubRespondInProcess(t *testing.T) {
 	}
 }
 
+// TestE2E_PubSubRespondResponseTopic: a request that names another
+// ResponseAddress is answered only when --response-topic takes it.
+func TestE2E_PubSubRespondResponseTopic(t *testing.T) {
+	b := startBroker(t)
+	requestor, err := pubsub.New(pubsub.NewConfiguration(nil, pubsub.MQTTConnection("R", b.url(), "requestor-8", pubsub.MappingUADP)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := requestor.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = requestor.Close() })
+	target := pubsub.ActionTarget{
+		Connection: "R", PublisherID: uint16(1), DataSetWriterID: 1, ActionTargetID: 1,
+		RequestAddress:  pubsub.ActionRequestTopic("opcua", pubsub.MappingUADP, "1", "Actions"),
+		ResponseAddress: "replies/requestor-8",
+		Timeout:         300 * time.Millisecond,
+	}
+	call := func() <-chan *pubsub.ActionResult {
+		results := make(chan *pubsub.ActionResult, 1)
+		go func() {
+			defer close(results)
+			for range 30 {
+				res, err := requestor.CallAction(context.Background(), target, []*ua.Variant{ua.MustVariant("hello")})
+				if err == nil {
+					results <- res
+					return
+				}
+			}
+		}()
+		return results
+	}
+
+	// Without --response-topic nothing is answered.
+	results := call()
+	out, _, err := runCLI(t, "pubsub", "respond", "--url", b.url(), "--input", "Name:String", "--duration", "3s")
+	if err != nil || strings.Contains(out, "requestor=") {
+		t.Errorf("respond without --response-topic: %v\n%s", err, out)
+	}
+	if res := <-results; res != nil {
+		t.Errorf("answered at another topic: %+v", res)
+	}
+
+	results = call()
+	out = mustRun(t, "pubsub", "respond", "--url", b.url(), "--input", "Name:String", "--response-topic", "replies/+", "--count", "1")
+	wantContains(t, out, "requestor=requestor-8 writer=1 target=1 request=")
+	if res := <-results; res == nil || res.Status != ua.StatusGood {
+		t.Errorf("result: %+v", res)
+	}
+}
+
 // TestE2E_PubSubRespondQoS: a Responder of a broker that does not have the QoS of
 // the requests ends instead of waiting for requests it does not answer.
 func TestE2E_PubSubRespondQoS(t *testing.T) {
@@ -517,6 +568,7 @@ func TestPubSubActionFlagErrors(t *testing.T) {
 		{"respond", "--url", udp, "--encoding", "json"},
 		{"respond", "--url", "opc.eth://01-00-5E-00-00-01"},
 		{"respond", "--url", udp, "--request-address", "opc.udp://127.0.0.1:2"},
+		{"respond", "--url", udp, "--response-topic", "replies/+"},
 		{"call", "--yes", "--url", "mqtt://127.0.0.1:1", "--qos", "1"},
 	} {
 		_, _, err := runCLI(t, append([]string{"pubsub"}, args...)...)

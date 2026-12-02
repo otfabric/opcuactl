@@ -47,6 +47,7 @@ func newPubSubRespondCmd() *cobra.Command {
 		rate          float64
 		burst         int
 		maxTimeout    time.Duration
+		respTopics    []string
 	)
 
 	cmd := &cobra.Command{
@@ -73,8 +74,12 @@ the Requestor time out).
   - broker (mqtt://, mqtts://, amqp://, amqps://): requests arrive on the
     queue of the writer group, --request-address, by default
     <prefix>/<encoding>/action-request/<publisher-id>/<writer-group-name>
-    (--topic-prefix, default "opcua"); responses go to the ResponseAddress
-    of each request (the matching action-response topic by default).
+    (--topic-prefix, default "opcua"); responses go to the matching
+    action-response topic. A request that names another ResponseAddress is
+    answered only when --response-topic (repeatable: MQTT topic filters with
+    + and #, or AMQP addresses) takes it, otherwise it is rejected and the
+    Requestor times out. Never at the topics of the Responder or those that
+    begin with $.
   - UDP (opc.udp://): requests arrive on --url, responses go to the
     ResponseAddress of the request (the Requestor's host or a multicast
     group) or to --url. The response is repeated every --interval until the
@@ -99,6 +104,7 @@ Examples:
   opcuactl pubsub respond --url mqtt://broker:1883 --input A:Int32 --input B:Int32
   opcuactl pubsub respond --url mqtt://broker:1883 --encoding json --publisher-id responder-1 \
       --target 1:Start --target 2:Stop --output Result:String=ok
+  opcuactl pubsub respond --url mqtt://broker:1883 --response-topic 'replies/+'
   opcuactl pubsub respond --url opc.udp://127.0.0.1:4840 --input A:Int32 --output Sum:Int32=5
   opcuactl pubsub respond --url opc.udp://127.0.0.1:4840 --status BadInternalError --count 1
   opcuactl pubsub respond --url opc.udp://239.0.0.1:4840 --message-security sign-and-encrypt \
@@ -158,6 +164,9 @@ Examples:
 			defer closeKeys()
 			if !s.broker && af.requestAddress != "" {
 				return exitCodef(exitUsage, "--request-address is the request queue on a broker; over UDP the requests arrive on --url")
+			}
+			if !s.broker && len(respTopics) > 0 {
+				return exitCodef(exitUsage, "--response-topic is for a broker; over UDP a response goes to the address of the Requestor")
 			}
 			if !cmd.Flags().Changed("interval") && !s.broker {
 				interval = defaultDatagramActionInterval
@@ -251,7 +260,7 @@ Examples:
 			}
 			opts := append(s.options(), pubsub.WithActionOptions(pubsub.ActionOptions{
 				MaxConcurrent: maxConcurrent, Rate: rate, Burst: burst, MaxTimeout: maxTimeout,
-			}))
+			}), pubsub.WithActionResponseTopics(respTopics...))
 			failed := make(chan error, 1)
 			opts = append(opts, pubsub.WithEventHandler(func(e pubsub.Event) { notSupported(failed, e) }))
 			for _, t := range targets {
@@ -315,6 +324,7 @@ Examples:
 	fs.Float64Var(&rate, "rate", 0, "New requests accepted per second; more are dropped (0 = 50)")
 	fs.IntVar(&burst, "burst", 0, "Burst of new requests above --rate (0 = 50)")
 	fs.DurationVar(&maxTimeout, "max-timeout", 0, "Cap of the TimeoutHint of a request (0 = 60s)")
+	fs.StringArrayVar(&respTopics, "response-topic", nil, "Broker: topic filter (+, #) or AMQP address a request may name as its ResponseAddress, besides the action-response topic of the request queue (repeatable; \"#\" = any)")
 	return cmd
 }
 

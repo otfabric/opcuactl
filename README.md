@@ -1548,6 +1548,7 @@ The defaults of `--topic-prefix` (`opcua`), `--publisher-id` (`1`), `--writer-gr
 | `--input` | `Name:Type=Value` inputs, in order | `Name:Type` request DataSetMetaData; wrong inputs get Bad_ArgumentsMissing / Bad_TooManyArguments / Bad_TypeMismatch |
 | `--output` | `Name:Type` names (and RawData types) of the outputs | `Name:Type=Value` fixed outputs; without them the inputs are echoed |
 | `--requestor-id`, `--response-address` | its own PublisherId (default random), where the response goes | |
+| `--response-topic` | | broker: topics besides the action-response topic that a request may name as its ResponseAddress (repeatable, MQTT filters or AMQP addresses; `#` = any); others are rejected |
 | `--timeout` | TimeoutHint of the request and how long to wait | |
 | `--resend-interval` | UDP: resend the request and acknowledgement while nothing is heard | |
 | `--status`, `--delay` | | answer with another StatusCode (no outputs if Bad), after a delay |
