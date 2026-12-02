@@ -1,5 +1,23 @@
 # opcuactl Releases
 
+## v0.28.0
+
+**Date:** 2026-12-02
+**Previous release:** v0.27.0
+
+Moves to go-opcua v1.47.0 (was v1.46.0): a Responder answers PubSub Actions only at the topics it is configured for.
+
+### Changed
+
+- `pubsub respond` over a broker answers at the `action-response` topic of the request queue (OPC 10000-14 §7.3.4.7.10) and no longer at any other ResponseAddress a request names: such a request is rejected before its Action runs. This is a policy of go-opcua v1.47.0; Part 14 lets a Requestor name any ResponseAddress (Table 204).
+- Built on go-opcua v1.47.0 ([upgrading](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1470)).
+
+### Added
+
+- `pubsub respond --response-topic FILTER` (repeatable) also answers at the topics that match an MQTT topic filter, for Requestors that name their own ResponseAddress; `--response-topic '#'` takes any topic except those of the runtime and those beginning with `$`. Over UDP it is a usage error: a response goes to the address of the Requestor.
+
+---
+
 ## v0.27.0
 
 **Date:** 2026-12-01
