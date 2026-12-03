@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,15 +22,21 @@ import (
 	"github.com/otfabric/go-opcua/uapolicy"
 )
 
-// writeCertKey writes a self-signed certificate for key and its PKCS #8 key.
+// writeCertKey writes a self-signed application instance certificate for the
+// ECC key and its PKCS #8 key. OPC 10000-6 §6.2.2 Table 50 asks of an ECC key
+// digitalSignature, and keyCertSign of a self-signed certificate (which stays
+// cA FALSE).
 func writeCertKey(t *testing.T, key crypto.Signer) (certFile, keyFile string) {
 	t.Helper()
 	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "opcuactl test"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(time.Hour),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "opcuactl test"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		BasicConstraintsValid: true,
+		URIs:                  []*url.URL{{Scheme: "urn", Opaque: "otfabric:opcuactl:test"}},
 	}
 	der, err := uapolicy.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
 	if err != nil {

@@ -250,12 +250,11 @@ func newIdentity(t *testing.T, kind, appURI string) *identity {
 	serial, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
 	u, _ := url.Parse(appURI)
 	tmpl := &x509.Certificate{
-		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "opcuactl test " + kind, Organization: []string{"otfabric"}},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
-		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment |
-			x509.KeyUsageKeyEncipherment | x509.KeyUsageDataEncipherment,
+		SerialNumber:          serial,
+		Subject:               pkix.Name{CommonName: "opcuactl test " + kind, Organization: []string{"otfabric"}},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              applicationKeyUsage(key.Public(), true),
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
 		BasicConstraintsValid: true,
 		DNSNames:              []string{"localhost"},
@@ -281,6 +280,24 @@ func newIdentity(t *testing.T, kind, appURI string) *identity {
 	writePEM(t, id.certFile, "CERTIFICATE", der)
 	writePEM(t, id.keyFile, "PRIVATE KEY", keyDER)
 	return id
+}
+
+// applicationKeyUsage returns the keyUsage of an application instance
+// certificate for pub (OPC 10000-6 §6.2.2 Table 50): digitalSignature; for RSA
+// also nonRepudiation, keyEncipherment and dataEncipherment; and keyCertSign
+// when the certificate is self-signed. keyCertSign does not make it a CA: its
+// basicConstraints stay cA FALSE. crypto/x509 marks keyUsage critical, so a
+// go-opcua server from v1.52.0 refuses to add a certificate that lacks a bit of
+// it to a trust list (Part 12 §7.8.2.5, Part 4 §6.1.3 Table 100).
+func applicationKeyUsage(pub crypto.PublicKey, selfSigned bool) x509.KeyUsage {
+	ku := x509.KeyUsageDigitalSignature
+	if _, ok := pub.(*rsa.PublicKey); ok {
+		ku |= x509.KeyUsageContentCommitment | x509.KeyUsageKeyEncipherment | x509.KeyUsageDataEncipherment
+	}
+	if selfSigned {
+		ku |= x509.KeyUsageCertSign
+	}
+	return ku
 }
 
 func writePEM(t *testing.T, file, typ string, der []byte) {
