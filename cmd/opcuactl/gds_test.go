@@ -14,8 +14,10 @@ import (
 	"crypto/x509/pkix"
 	"io"
 	"math/big"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -173,9 +175,18 @@ func TestThumbprintArg(t *testing.T) {
 	}
 }
 
+// selfSigned returns a self-signed application instance certificate for key
+// (OPC 10000-6 §6.2.2 Table 50).
 func selfSigned(t *testing.T, key crypto.Signer) []byte {
 	t.Helper()
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "k"}, NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour)}
+	u, _ := url.Parse(clientURI)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "k"}, NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour),
+		KeyUsage:              applicationKeyUsage(key.Public(), true),
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		BasicConstraintsValid: true,
+		URIs:                  []*url.URL{u},
+	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
 	if err != nil {
 		t.Fatal(err)
@@ -301,5 +312,49 @@ func TestReadPKIDir(t *testing.T) {
 	}
 	if _, err := pki.ReadDir(ok, tl); err == nil {
 		t.Error("a junk file was accepted")
+	}
+}
+
+// The certificates the tests make are application instance certificates as
+// OPC 10000-6 §6.2.2 Table 50 asks, so that a server that checks their uses
+// (go-opcua from v1.52.0 for the certificates pushed to a trust list) takes
+// them: keyUsage digitalSignature, for RSA also nonRepudiation,
+// keyEncipherment and dataEncipherment, keyCertSign exactly when self-signed;
+// cA FALSE; extendedKeyUsage serverAuth and clientAuth; the ApplicationUri in
+// subjectAltName.
+func TestTestCertificatesTable50(t *testing.T) {
+	ca := newTestCA(t)
+	rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	p256, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	certs := map[string][]byte{
+		"selfSigned rsa":  selfSigned(t, rsaKey),
+		"selfSigned p256": selfSigned(t, p256),
+		"issued rsa":      ca.issue(t, rsaKey.Public(), mustParse(t, selfSigned(t, rsaKey))),
+		"issued p256":     ca.issue(t, p256.Public(), mustParse(t, selfSigned(t, p256))),
+	}
+	for _, kind := range []string{"rsa", "p256", "ed25519"} {
+		certs["newIdentity "+kind] = newIdentity(t, kind, clientURI).der
+	}
+	for name, der := range certs {
+		c := mustParse(t, der)
+		want := x509.KeyUsageDigitalSignature
+		if _, ok := c.PublicKey.(*rsa.PublicKey); ok {
+			want |= x509.KeyUsageContentCommitment | x509.KeyUsageKeyEncipherment | x509.KeyUsageDataEncipherment
+		}
+		if uapolicy.IsSelfSigned(c) {
+			want |= x509.KeyUsageCertSign
+		}
+		if c.KeyUsage != want {
+			t.Errorf("%s: keyUsage %b, want %b", name, c.KeyUsage, want)
+		}
+		if c.IsCA {
+			t.Errorf("%s: cA TRUE", name)
+		}
+		if !slices.Contains(c.ExtKeyUsage, x509.ExtKeyUsageServerAuth) || !slices.Contains(c.ExtKeyUsage, x509.ExtKeyUsageClientAuth) {
+			t.Errorf("%s: extendedKeyUsage %v", name, c.ExtKeyUsage)
+		}
+		if len(c.URIs) != 1 || c.URIs[0].String() != clientURI {
+			t.Errorf("%s: URIs %v, want %s", name, c.URIs, clientURI)
+		}
 	}
 }

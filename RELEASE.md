@@ -1,5 +1,25 @@
 # opcuactl Releases
 
+## v0.31.0
+
+**Date:** 2026-12-03
+**Previous release:** v0.30.0
+
+Moves to go-opcua v1.52.1 (was v1.50.0), by way of v1.51.0 and v1.52.0. A server of go-opcua from v1.52.0 checks the uses of the certificates that `gds trustlist add`, `gds trustlist set` and `gds update-cert` give it.
+
+### Changed
+
+- Built on go-opcua v1.52.1 ([upgrading to v1.51.0](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1510), [to v1.52.0](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1520); v1.52.1 needs nothing).
+- `opcuactl serve` with `--log-level warn`, `info` or `debug` no longer writes the AuthenticationToken a client sends into the warning it logs for a request or CloseSession that names no session (go-opcua v1.52.1; OPC 10000-4 §7.35): the warning names the request by its `secure_channel_id` and `request_id`.
+- A `--type ua-xml` value whose XmlElement holds an XML declaration (`<?xml …?>`) or a document type declaration (`<!DOCTYPE …>`, `<!ENTITY …>`) is refused as a value that cannot be decoded, before anything is sent: the content of an XmlElement is an element (OPC 10000-6 §5.3.1.9). The same holds for such an XmlElement in a PubSubConfiguration file in XML. `serve --nodeset` leaves such a Value out with a warning. A declaration before the `<Variant>` itself is accepted as before.
+- `gds trustlist add`, `gds trustlist set` and `gds update-cert` against a go-opcua server from v1.52.0 exit 6 with `Bad_CertificateUseNotAllowed` (or `Bad_CertificateIssuerUseNotAllowed` for an issuer) when a critical keyUsage or extendedKeyUsage of a certificate lacks a use of OPC 10000-6 §6.2.2 Table 50: digitalSignature, for RSA also nonRepudiation, keyEncipherment, dataEncipherment and the extendedKeyUsage serverAuth or clientAuth, and keyCertSign for a self-signed certificate (which does not make it a CA). `trustlist add` of a CA certificate or a CRL, and `trustlist set`, write the whole trust list, and the server checks every certificate of it (Part 12 §7.8.2.5): one already in the list that lacks a use refuses the change too. Certificates made with Go's `crypto/x509` mark keyUsage critical. `openssl x509 -noout -ext keyUsage,extendedKeyUsage` shows the uses.
+
+### Tests
+
+- The application instance certificates the tests make have the uses of OPC 10000-6 §6.2.2 Table 50; the self-signed ones lacked keyCertSign, and the ECC ones had keyEncipherment and dataEncipherment, which Table 50 does not recommend. `TestTestCertificatesTable50` checks them.
+
+---
+
 ## v0.30.0
 
 **Date:** 2026-12-03
