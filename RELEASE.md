@@ -17,8 +17,9 @@ Moves to go-opcua v1.50.0 (was v1.49.0): `opcuactl serve` trusts only the client
 
 - Built on go-opcua v1.50.0 ([upgrading](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1500)).
 - `fx connect` and `fx close`: a go-opcua server from v1.50.0 grants EstablishConnections and CloseConnections to the Role ConnectionAdmin only (OPC 10000-81 §6.2.4.1, §6.2.5.1). Without it both exit 9, as for any refusal, and the message names the Role. A ConnectionManager (`fx cm process`) needs the Role for its identity on the AutomationComponents of its sets.
-- `gds certs`, `gds self-signed` and `gds delete-cert` need the Role SecurityAdmin on a go-opcua server from v1.50.0, as the other push commands do.
+- `gds certs`, `gds self-signed` and `gds delete-cert` need the Role SecurityAdmin on a go-opcua server from v1.50.0 (GetCertificates, CreateSelfSignedCertificate and DeleteCertificate get the RolePermissions of UpdateCertificate, OPC 10000-12 §7.2), as the other push commands do; without it they exit 9.
 - `gds pull enroll` and `gds pull wait` against a go-opcua GDS from v1.50.0 with AutoApprove wait for an administrator to approve the first certificate of an application: AutoApprove approves only the renewal of a certificate that was approved before.
+- Against a go-opcua server from v1.50.0 whose application decides access (an AccessController or Guards), a command gets the result the specification gives every user where one applies, such as `BadNodeIdUnknown`, `BadNotWritable` or `BadSecurityModeInsufficient`, with its exit code, where it got `BadUserAccessDenied` (exit 9) before. `opcuactl serve` has no such decision points.
 
 ---
 

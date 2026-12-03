@@ -326,6 +326,20 @@ func TestE2E_FxConnect(t *testing.T) {
 	}
 }
 
+// TestE2E_FxConnectionAdmin: a go-opcua server from v1.50.0 grants
+// EstablishConnections and CloseConnections to the Role ConnectionAdmin only
+// (OPC 10000-81 §6.2.4.1, §6.2.5.1); fx connect and fx close without it exit
+// 9 and name the Role.
+func TestE2E_FxConnectionAdmin(t *testing.T) {
+	s := startFxConnServerRoles(t, fxserver.ConnectionOptions{Interval: 10 * time.Millisecond}, false)
+	dir := t.TempDir()
+	req := writeRequest(t, dir, "connect.yaml", connectYAML("ToLine", s.pubsubFile(t, dir), 7))
+	refused(t, exitPermission, []string{"fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req},
+		"EstablishConnections", "BadUserAccessDenied", "ConnectionAdmin")
+	refused(t, exitPermission, []string{"fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), nsu(fxPreset)},
+		"CloseConnections", "BadUserAccessDenied", "ConnectionAdmin")
+}
+
 // TestE2E_FxConnectAborted checks the result of a call the server aborts:
 // a verification mismatch leaves nothing behind and exits 6 with the
 // results printed.
