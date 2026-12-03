@@ -2949,6 +2949,7 @@ opcuactl serve [flags]
 | `--ecc-sign-legacy-key-length` |  | Security mode Sign with ECC_nistP256/P384 or ECC_brainpoolP256r1/P384r1: derive the keys as open62541 v1.5.9 and earlier do, not as Part 6 §6.8.1 asks |
 | `--hostname` | `string` | Host name of the endpoint URLs (default: the host of --listen, or this machine's name for a wildcard address) |
 | `--https` | `string` | Also listen for opc.https (UA Binary over HTTPS) on this address (host:port) |
+| `--insecure-accept-untrusted-clients` |  | Accept the application certificate of every client, as serve did before v0.30.0 (INSECURE: any client that reaches the server connects; not with --trusted-cert, --trust-dir or --trust-list) |
 | `--insecure-no-security` |  | Offer endpoints without message security (--security-policy None): anyone on the network can read and change the traffic |
 | `--key` | `stringArray` | Private key file of --cert (PEM/DER, repeatable) |
 | `--key-out` | `string` | Write the private keys of the application certificates (PEM, mode 0600) to this file |

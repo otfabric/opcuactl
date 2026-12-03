@@ -42,14 +42,15 @@ func containsURI(uris []string, uri string) bool {
 func TestE2E_DiscoverRegister(t *testing.T) {
 	dir := t.TempDir()
 	certOut := filepath.Join(dir, "lds.pem")
-	lds := startServe(t, "--lds", "--no-demo", "--cert-out", certOut, "--application-uri", "urn:otfabric:opcuactl:test:lds")
+	const registrant = "urn:otfabric:opcuactl:test:registrant"
+	id := newIdentity(t, "rsa", registrant)
+	lds := startServe(t, "--lds", "--no-demo", "--cert-out", certOut, "--application-uri", "urn:otfabric:opcuactl:test:lds",
+		"--trusted-cert", id.certFile)
 	if !lds.info.LDS {
 		t.Fatalf("serve --lds: lds not in %+v", lds.info)
 	}
 	url := lds.url(t, "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary")
 
-	const registrant = "urn:otfabric:opcuactl:test:registrant"
-	id := newIdentity(t, "rsa", registrant)
 	secure := []string{"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", id.certFile, "--key", id.keyFile, "--trusted-cert", certOut}
 	register := func(extra ...string) []string {
@@ -119,10 +120,12 @@ func TestE2E_DiscoverRegisterInsecure(t *testing.T) {
 
 // TestE2E_ServeRegisterWith runs one serve that registers with another.
 func TestE2E_ServeRegisterWith(t *testing.T) {
-	lds := startServe(t, "--lds", "--no-demo", "--application-uri", "urn:otfabric:opcuactl:test:lds3")
-	url := lds.url(t, "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary")
 	const uri = "urn:otfabric:opcuactl:test:registered-serve"
-	srv := startServe(t, "--no-demo", "--application-uri", uri, "--register-with", url, "--register-interval", "1m")
+	// The LDS trusts the certificate of the server that registers.
+	id := newIdentity(t, "rsa", uri)
+	lds := startServe(t, "--lds", "--no-demo", "--application-uri", "urn:otfabric:opcuactl:test:lds3", "--trusted-cert", id.certFile)
+	url := lds.url(t, "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary")
+	srv := startServe(t, "--no-demo", "--cert", id.certFile, "--key", id.keyFile, "--register-with", url, "--register-interval", "1m")
 	if len(srv.info.RegisteredWith) != 1 || srv.info.RegisteredWith[0] != url {
 		t.Fatalf("registeredWith %v", srv.info.RegisteredWith)
 	}

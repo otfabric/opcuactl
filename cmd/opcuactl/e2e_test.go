@@ -210,6 +210,17 @@ func startServerWith(t *testing.T, beforeStart func(*server.Server), opts ...ser
 	return &testServer{srv: srv, ns: ns, url: fmt.Sprintf("opc.tcp://localhost:%d", srv.Port())}
 }
 
+// trusting is the client trust list of a test server: the application
+// certificates of ids. A server of go-opcua v1.50.0 refuses a client it does
+// not trust (OPC 10000-4 §6.1.3).
+func trusting(ids ...*identity) server.Option {
+	ders := make([][]byte, len(ids))
+	for i, id := range ids {
+		ders[i] = id.der
+	}
+	return server.WithClientCertificateTrustList(ders...)
+}
+
 // identity is a self-signed application instance certificate on disk.
 type identity struct {
 	der      []byte
@@ -308,7 +319,11 @@ func TestE2E_ECCSecurityPolicies(t *testing.T) {
 	srvRSA := newIdentity(t, "rsa", serverURI)
 	srvP256 := newIdentity(t, "p256", serverURI)
 	srvEd := newIdentity(t, "ed25519", serverURI)
+	cliRSA := newIdentity(t, "rsa", clientURI)
+	cliP256 := newIdentity(t, "p256", clientURI)
+	cliEd := newIdentity(t, "ed25519", clientURI)
 	s := startServer(t,
+		trusting(cliRSA, cliP256, cliEd),
 		server.ApplicationIdentity(srvRSA.der, srvRSA.key),
 		server.ApplicationIdentity(srvP256.der, srvP256.key),
 		server.ApplicationIdentity(srvEd.der, srvEd.key),
@@ -320,10 +335,6 @@ func TestE2E_ECCSecurityPolicies(t *testing.T) {
 		server.EnableSecurity("ECC_nistP256_ChaChaPoly", ua.MessageSecurityModeSign),
 		server.EnableSecurity("ECC_curve25519", ua.MessageSecurityModeSignAndEncrypt),
 	)
-
-	cliRSA := newIdentity(t, "rsa", clientURI)
-	cliP256 := newIdentity(t, "p256", clientURI)
-	cliEd := newIdentity(t, "ed25519", clientURI)
 
 	for _, tc := range []struct {
 		policy, mode string

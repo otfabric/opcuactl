@@ -549,7 +549,7 @@ The field lists of `internal/model`, which a test keeps in step with this page. 
 
 **ServeInfo** — a server started by `opcuactl serve`.
 
-`applicationUri`, `demoNamespace`?, `demoNamespaceIndex`?, `namespaces`, `certificates`?, `clientTrust`, `anonymous`, `users`?, `limits` (`maxSessions`, `maxSubscriptions`, `maxSubscriptionsPerSession`, `maxOperations`: 0 is no limit), `lds`? (a Local Discovery Server, `--lds`), `registeredWith`? (the `--register-with` URLs), `nodeManagement`? (`--node-management`), `endpoints`
+`applicationUri`, `demoNamespace`?, `demoNamespaceIndex`?, `namespaces`, `certificates`?, `clientTrust` (`"N certificate(s)"` trusted by `--trusted-cert`, `--trust-dir` or `--trust-list`; `"none"` without them, since v0.30.0, when the secure endpoints refuse every client; `"any"` with `--insecure-accept-untrusted-clients`), `anonymous`, `users`?, `limits` (`maxSessions`, `maxSubscriptions`, `maxSubscriptionsPerSession`, `maxOperations`: 0 is no limit), `lds`? (a Local Discovery Server, `--lds`), `registeredWith`? (the `--register-with` URLs), `nodeManagement`? (`--node-management`), `endpoints`
 
 **ServeCertificate** — an application instance certificate of the server.
 

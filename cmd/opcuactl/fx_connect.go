@@ -92,6 +92,10 @@ the results tell which element failed and which commands did not run
 undo everything: ConfigurationData the call wrote and ids it reserved
 stay, so an aborted call may leave changes on the server.
 
+Part 81 recommends the Role ConnectionAdmin for EstablishConnections, and a
+go-opcua server from v1.50.0 grants it to that Role only: log in (--auth) as
+a user that has it.
+
 Exit codes: 0 when the call is Good; 6 when it is Uncertain (aborted) or
 Bad, with the results printed for Uncertain, also when an element of an
 aborted call failed with BadUserAccessDenied; 9 when the server refuses
@@ -133,8 +137,7 @@ Examples:
 				}
 				res, err := uafx.EstablishConnections(ctx, c, acID, req)
 				if err != nil {
-					format.Errf("EstablishConnections: %v", err)
-					return exitCode(exitProtocol, err)
+					return changeFailed("EstablishConnections", err, fxConnectionAdminHint)
 				}
 				return cmp.Or(writeFxConnectResult(fxConnectResult(acID, req.CommandMask, res)), fxConnectExit(res.Status))
 			})
@@ -164,6 +167,10 @@ result per endpoint.
 The server disables the DataSetReader and DataSetWriter of each endpoint.
 With --remove it also removes what EstablishConnections created for the
 endpoint, and the endpoint itself unless it is preconfigured.
+
+Part 81 recommends the Role ConnectionAdmin for CloseConnections, and a
+go-opcua server from v1.50.0 grants it to that Role only: log in (--auth) as
+a user that has it.
 
 Exit codes: 0 when every endpoint was closed; 7 when the call is
 Uncertain and some endpoints were closed; 6 when none was, or for a Bad
@@ -195,8 +202,7 @@ Examples:
 				}
 				status, results, err := uafx.CloseConnections(ctx, c, acID, ids, remove)
 				if err != nil {
-					format.Errf("CloseConnections: %v", err)
-					return exitCode(exitProtocol, err)
+					return changeFailed("CloseConnections", err, fxConnectionAdminHint)
 				}
 				out := model.FxCloseResult{
 					AutomationComponent: acID.String(), Remove: remove,
@@ -219,6 +225,14 @@ Examples:
 	_ = cmd.MarkFlagRequired("ac")
 	yesFlag(cmd, &yes)
 	return cmd
+}
+
+// fxConnectionAdminHint explains a refused EstablishConnections or
+// CloseConnections: Part 81 §6.2.4.1 and §6.2.5.1 recommend the Role
+// ConnectionAdmin for them, and a go-opcua server from v1.50.0 grants them
+// to that Role only unless it is configured otherwise.
+var fxConnectionAdminHint = map[ua.StatusCode]string{
+	ua.StatusBadUserAccessDenied: "the session needs the Role ConnectionAdmin, as on go-opcua servers from v1.50.0 (OPC 10000-81 §6.2.4.1, §6.2.5.1): log in as a user that has it",
 }
 
 // writeFxConnectResult prints the result of fx connect in the output

@@ -96,7 +96,7 @@ func endpointsServer(t *testing.T, partial bool, opts ...server.Option) (*testSe
 func TestDiscoveredEndpointsCompared(t *testing.T) {
 	cli := newIdentity(t, "rsa", clientURI)
 	for _, partial := range []bool{true, false} {
-		s, rec, srvID := endpointsServer(t, partial)
+		s, rec, srvID := endpointsServer(t, partial, trusting(cli))
 		common := []string{"get", "value", "-e", s.url, "-n", s.node("Int32"), "-q",
 			"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile}
 		for _, c := range []struct {
@@ -163,7 +163,7 @@ func TestDiscoveredEndpointsComparedReverse(t *testing.T) {
 	cli := newIdentity(t, "rsa", clientURI)
 	for _, partial := range []bool{true, false} {
 		listen := freeAddr(t)
-		_, rec, srvID := endpointsServer(t, partial, server.ApplicationURI(serverURI),
+		_, rec, srvID := endpointsServer(t, partial, trusting(cli), server.ApplicationURI(serverURI),
 			server.WithReverseConnect("opc.tcp://"+listen,
 				server.ReverseConnectRetryInterval(50*time.Millisecond, 200*time.Millisecond)))
 		stdout, stderr, err := runCLI(t, "get", "value", "-n", "i=2258", "-q", "--reverse-listen", listen, "--timeout", "30s",

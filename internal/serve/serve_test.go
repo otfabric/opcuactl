@@ -308,7 +308,7 @@ func TestUsersAndTrust(t *testing.T) {
 	}
 
 	t.Run("users", func(t *testing.T) {
-		s := start(t, Config{Users: []User{{"op", "pw"}, {"admin", "secret"}}, Identities: ids,
+		s := start(t, Config{Users: []User{{"op", "pw"}, {"admin", "secret"}}, Identities: ids, TrustedClients: [][]byte{clientIDs[0].Cert},
 			Policies: []string{ua.SecurityPolicyURINone, policy}, Modes: []ua.MessageSecurityMode{ua.MessageSecurityModeSignAndEncrypt}})
 		if err := dial(s, opcua.AuthUsername("admin", "secret")); err != nil {
 			t.Errorf("admin: %v", err)
@@ -336,6 +336,30 @@ func TestUsersAndTrust(t *testing.T) {
 			ClientTrustValidation: ua.TrustListValidationOptionsSuppressRevocationStatusUnknown})
 		if err := dial(s3, opcua.AuthUsername("op", "pw")); err != nil {
 			t.Errorf("client of the trust list: %v", err)
+		}
+	})
+	// Without a trust list no client is trusted (go-opcua v1.50.0).
+	t.Run("no trust list", func(t *testing.T) {
+		s := start(t, Config{Users: []User{{"op", "pw"}}, Identities: ids,
+			Policies: []string{policy}, Modes: []ua.MessageSecurityMode{ua.MessageSecurityModeSignAndEncrypt}})
+		if err := dial(s, opcua.AuthUsername("op", "pw")); !errors.Is(err, ua.StatusBadSecurityChecksFailed) {
+			t.Errorf("a client without a trust list: %v, want BadSecurityChecksFailed", err)
+		}
+	})
+	t.Run("accept untrusted clients", func(t *testing.T) {
+		s := start(t, Config{Users: []User{{"op", "pw"}}, Identities: ids, AcceptUntrustedClients: true,
+			Policies: []string{policy}, Modes: []ua.MessageSecurityMode{ua.MessageSecurityModeSignAndEncrypt}})
+		if err := dial(s, opcua.AuthUsername("op", "pw")); err != nil {
+			t.Errorf("AcceptUntrustedClients: %v", err)
+		}
+		for _, cfg := range []Config{
+			{TrustedClients: [][]byte{clientIDs[0].Cert}},
+			{ClientTrustList: &ua.TrustListDataType{TrustedCertificates: [][]byte{clientIDs[0].Cert}}},
+		} {
+			cfg.Listen, cfg.Anonymous, cfg.Identities, cfg.Policies, cfg.AcceptUntrustedClients = "127.0.0.1:0", true, ids, []string{policy}, true
+			if _, err := New(cfg); err == nil {
+				t.Errorf("AcceptUntrustedClients with a trust list: New succeeded")
+			}
 		}
 	})
 }

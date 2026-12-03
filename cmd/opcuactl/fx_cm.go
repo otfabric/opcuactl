@@ -47,7 +47,11 @@ A set is named by its NodeId (ns=<index>;... or nsu=<uri>;...) or by the
 path fx cm list prints: its Folders and Name joined by "/".
 
 Most servers grant these Methods to the Role ConfigureAdmin only (Part 3
-§4.9.2); a refusal is exit 9.
+§4.9.2); a refusal is exit 9. The ConnectionManager calls
+EstablishConnections and CloseConnections on the AutomationComponents of a
+set with its own identity, which needs the Role ConnectionAdmin there on
+go-opcua servers from v1.50.0; fx cm list shows a refusal in the result of
+the Connection.
 
 process, edit and import ask on a terminal, and need --yes without one (exit 13).
 

@@ -119,7 +119,8 @@ func TestE2E_Serve(t *testing.T) {
 	ctl := startCLIWorker(t)
 	dir := t.TempDir()
 	certOut, keyOut := filepath.Join(dir, "server.pem"), filepath.Join(dir, "server.key")
-	s := startServe(t, "--wss", "127.0.0.1:0", "--https", "127.0.0.1:0", "--uajson",
+	cli := newIdentity(t, "rsa", clientURI)
+	s := startServe(t, "--wss", "127.0.0.1:0", "--https", "127.0.0.1:0", "--uajson", "--trusted-cert", cli.certFile,
 		"--user", "operator:secret", "--user", "admin:admin", "--cert-out", certOut, "--key-out", keyOut,
 		"--sim-interval", "50ms", "--hostname", "127.0.0.1", "--log-level", "off")
 	tcp := s.url(t, ua.TransportProfileUATCP)
@@ -129,7 +130,7 @@ func TestE2E_Serve(t *testing.T) {
 		if info.DemoNamespace != serve.DemoNamespaceURI || info.Namespaces[info.DemoNamespaceIndex] != serve.DemoNamespaceURI {
 			t.Errorf("demo namespace %q ns=%d in %v", info.DemoNamespace, info.DemoNamespaceIndex, info.Namespaces)
 		}
-		if info.ApplicationURI != "urn:127.0.0.1:opcuactl:serve" || !info.Anonymous || strings.Join(info.Users, ",") != "operator,admin" || info.ClientTrust != "any" {
+		if info.ApplicationURI != "urn:127.0.0.1:opcuactl:serve" || !info.Anonymous || strings.Join(info.Users, ",") != "operator,admin" || info.ClientTrust != "1 certificate(s)" {
 			t.Errorf("description %+v", info)
 		}
 		if info.Limits != (model.ServeLimits{MaxSessions: 100, MaxSubscriptions: 1024, MaxSubscriptionsPerSession: 64, MaxOperations: 32}) {
@@ -196,7 +197,6 @@ func TestE2E_Serve(t *testing.T) {
 		}
 	})
 
-	cli := newIdentity(t, "rsa", clientURI)
 	secure := []string{"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", certOut}
 
@@ -258,6 +258,71 @@ func TestE2E_Serve(t *testing.T) {
 		out = ctl.mustRun(t, append([]string{"discover", "endpoints", "-e", s.url(t, ua.TransportProfileWSS)}, ca...)...)
 		wantContains(t, out, "opc.wss (json)")
 	})
+}
+
+// untrustedClientRuns are the reads of a client whose certificate serve
+// was not given, over each transport whose secure endpoints take a client
+// application certificate: opc.tcp and opc.wss at OpenSecureChannel,
+// opc.https and https-uajson at CreateSession.
+func untrustedClientRuns(t *testing.T, s *servedServer, certOut string) map[string][]string {
+	t.Helper()
+	cli := newIdentity(t, "rsa", clientURI)
+	sec := func(mode string, a ...string) []string {
+		return append([]string{"get", "value", "-n", s.node(serve.DemoInt32), "-q", "--security-policy", "Basic256Sha256", "--security-mode", mode,
+			"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", certOut, "--tls-ca", certOut}, a...)
+	}
+	return map[string][]string{
+		"opc.tcp":      sec("SignAndEncrypt", "-e", s.url(t, ua.TransportProfileUATCP)),
+		"opc.wss":      sec("SignAndEncrypt", "-e", s.url(t, ua.TransportProfileWSS)),
+		"opc.https":    sec("Sign", "-e", s.url(t, ua.TransportProfileHTTPS)),
+		"https-uajson": sec("Sign", "-e", s.url(t, ua.TransportProfileHTTPSJSON), "--transport", "https-uajson"),
+	}
+}
+
+// TestE2E_ServeRefusesUntrustedClients: without --trusted-cert, --trust-dir
+// or --trust-list serve trusts no client, and refuses a client certificate on
+// every transport with BadSecurityChecksFailed (exit 4).
+func TestE2E_ServeRefusesUntrustedClients(t *testing.T) {
+	certOut := filepath.Join(t.TempDir(), "server.pem")
+	s := startServe(t, "--wss", "127.0.0.1:0", "--https", "127.0.0.1:0", "--uajson", "--cert-out", certOut,
+		"--hostname", "127.0.0.1", "--log-level", "off")
+	if s.info.ClientTrust != "none" {
+		t.Errorf("client trust %q, want none", s.info.ClientTrust)
+	}
+	if strings.Contains(s.stderr.String(), "Warning") {
+		t.Errorf("a warning without --insecure-accept-untrusted-clients:\n%s", s.stderr)
+	}
+	for name, args := range untrustedClientRuns(t, s, certOut) {
+		t.Run(name, func(t *testing.T) {
+			refused(t, exitTransport, args, "BadSecurityChecksFailed")
+		})
+	}
+}
+
+// TestE2E_ServeAcceptUntrustedClients: --insecure-accept-untrusted-clients
+// accepts the certificate of every client on every transport, as serve did
+// before v0.30.0, and says so on stderr and in its description.
+func TestE2E_ServeAcceptUntrustedClients(t *testing.T) {
+	certOut := filepath.Join(t.TempDir(), "server.pem")
+	s := startServe(t, "--wss", "127.0.0.1:0", "--https", "127.0.0.1:0", "--uajson", "--cert-out", certOut,
+		"--hostname", "127.0.0.1", "--log-level", "off", "--insecure-accept-untrusted-clients")
+	if s.info.ClientTrust != "any" {
+		t.Errorf("client trust %q, want any", s.info.ClientTrust)
+	}
+	wantContains(t, s.stderr.String(), "Warning: --insecure-accept-untrusted-clients", "INSECURE")
+	for name, args := range untrustedClientRuns(t, s, certOut) {
+		t.Run(name, func(t *testing.T) {
+			wantContains(t, mustRun(t, args...), "42")
+		})
+	}
+
+	table := startServeOutput(t, serveOutput{format: format.Table}, "--listen", "127.0.0.1:0", "--no-demo", "--insecure-accept-untrusted-clients")
+	wantContains(t, table.stdout.String(), "Client trust:     any client certificate (--insecure-accept-untrusted-clients)")
+
+	// With a trust flag it is a usage error (exit 2), as go-opcua refuses
+	// the combination.
+	refused(t, exitUsage, []string{"serve", "--listen", "127.0.0.1:0", "--duration", "1ms", "--insecure-accept-untrusted-clients",
+		"--trusted-cert", certOut}, "--insecure-accept-untrusted-clients cannot be combined with --trusted-cert")
 }
 
 // TestE2E_ServeCertificatesAndTrust reuses the written certificate and
@@ -344,7 +409,7 @@ func TestE2E_ServeOutput(t *testing.T) {
 	})
 	t.Run("table without demo", func(t *testing.T) {
 		s := startServeOutput(t, serveOutput{format: format.Table}, append(none, "--no-demo")...)
-		wantContains(t, s.stdout.String(), "Client trust:     any client certificate", "Users:            anonymous\n")
+		wantContains(t, s.stdout.String(), "Client trust:     none: secure endpoints refuse every client", "Users:            anonymous\n")
 		if strings.Contains(s.stdout.String(), "Demo namespace") || strings.Contains(s.stdout.String(), "Certificate:") {
 			t.Errorf("table:\n%s", s.stdout)
 		}
@@ -481,6 +546,11 @@ func TestE2E_ServeFlagValidation(t *testing.T) {
 		{[]string{"--trust-dir", missing}, "--trust-dir:"},
 		{[]string{"--trust-dir", empty}, "has no certificates"},
 		{[]string{"--trust-dir", badDir}, "--trust-dir " + filepath.Join(badDir, "x.pem")},
+		{[]string{"--insecure-accept-untrusted-clients", "--trusted-cert", srvCert.certFile}, "--insecure-accept-untrusted-clients cannot be combined"},
+		{[]string{"--insecure-accept-untrusted-clients", "--trust-dir", empty}, "--insecure-accept-untrusted-clients cannot be combined"},
+		{[]string{"--insecure-accept-untrusted-clients", "--trust-list", empty}, "--insecure-accept-untrusted-clients cannot be combined"},
+		{[]string{"--insecure-accept-untrusted-clients", "--crl", missing}, "--insecure-accept-untrusted-clients cannot be combined"},
+		{[]string{"--insecure-accept-untrusted-clients", "--security-policy", "None"}, "--insecure-accept-untrusted-clients needs a secure --security-policy"},
 		{[]string{"--nodeset", missing}, "--nodeset:"},
 		{[]string{"--nodeset", badXML}, "importing " + badXML},
 		{[]string{"--cert-out", filepath.Join(missing, "c.pem")}, "--cert-out:"},

@@ -63,15 +63,21 @@ type Config struct {
 	ApplicationURI string
 	// ApplicationName is the ApplicationName of the server.
 	ApplicationName string
-	// TrustedClients, when not nil, are the certificates (CAs or
-	// self-signed application certificates) client application
-	// certificates are verified against. nil accepts any client
-	// certificate. ClientTrustList adds the certificates, issuers and CRLs
-	// of a trust list. The clients of a CA need its current CRL, unless
-	// ClientTrustValidation suppresses that.
+	// TrustedClients are the certificates (CAs or self-signed application
+	// certificates) client application certificates are verified against.
+	// ClientTrustList adds the certificates, issuers and CRLs of a trust
+	// list. The clients of a CA need its current CRL, unless
+	// ClientTrustValidation suppresses that. Without either the server
+	// trusts no client certificate and refuses every client on its secure
+	// endpoints (go-opcua v1.50.0, OPC 10000-4 §6.1.3).
 	TrustedClients        [][]byte
 	ClientTrustList       *ua.TrustListDataType
 	ClientTrustValidation ua.TrustListValidationOptions
+	// AcceptUntrustedClients accepts the application certificate of every
+	// client instead (server.WithInsecureAcceptUntrustedClientCertificates):
+	// not secure, and New fails when it is combined with TrustedClients or
+	// ClientTrustList.
+	AcceptUntrustedClients bool
 
 	// Anonymous allows anonymous sessions; Users are the accepted user
 	// names and passwords.
@@ -252,6 +258,9 @@ func (cfg *Config) options() ([]server.Option, error) {
 		}
 		tl.TrustedCertificates = slices.Concat(cfg.TrustedClients, tl.TrustedCertificates)
 		opts = append(opts, server.WithClientTrustList(&tl))
+	}
+	if cfg.AcceptUntrustedClients {
+		opts = append(opts, server.WithInsecureAcceptUntrustedClientCertificates())
 	}
 	if cfg.ClientTrustValidation != 0 {
 		opts = append(opts, server.WithTrustListValidation(cfg.ClientTrustValidation))

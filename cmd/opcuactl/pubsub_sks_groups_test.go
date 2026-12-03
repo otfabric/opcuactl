@@ -38,7 +38,7 @@ func sksServer(t *testing.T) (*security.KeyService, *security.KeyRing, []string)
 		if err := srv.EnableSecurityKeyPush(rings, server.SKSAuthorizer(security.AllowAll)); err != nil {
 			t.Fatal(err)
 		}
-	}, server.ApplicationIdentity(srvID.der, srvID.key), server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt),
+	}, server.ApplicationIdentity(srvID.der, srvID.key), server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt), trusting(cli),
 		withRoles(ua.RoleSecurityAdmin, ua.RoleConfigureAdmin, ua.RoleSecurityKeyServerPush, ua.RoleSecurityKeyServerAdmin))
 	return ks, ring, []string{"-e", s.url, "--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile}
@@ -120,7 +120,7 @@ func TestE2E_SKSDenied(t *testing.T) {
 		if _, err := srv.EnableSecurityKeyService(ks); err != nil {
 			t.Fatal(err)
 		}
-	}, server.ApplicationIdentity(srvID.der, srvID.key), server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt))
+	}, server.ApplicationIdentity(srvID.der, srvID.key), server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt), trusting(cli))
 	for _, a := range []string{"remove-group", "invalidate-keys", "force-rotation"} {
 		refused(t, exitPermission, []string{"pubsub", "sks", a, "sg", "--yes", "-e", s.url, "--security-policy", "Basic256Sha256",
 			"--security-mode", "SignAndEncrypt", "--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile},

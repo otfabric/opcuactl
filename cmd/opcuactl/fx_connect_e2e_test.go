@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,15 +63,34 @@ func startFxConnServer(t *testing.T) *fxConnServer {
 
 // startFxConnServerWith is startFxConnServer with the ConnectionOptions
 // opts (a Store for persistent endpoints); Interval is 10 ms when unset.
+// Every session, the anonymous test identity included, has the Roles
+// ConfigureAdmin and ConnectionAdmin: from go-opcua v1.50.0 the server
+// grants EstablishConnections and CloseConnections to ConnectionAdmin only
+// (OPC 10000-81 §6.2.4.1, §6.2.5.1).
 func startFxConnServerWith(t *testing.T, opts fxserver.ConnectionOptions) *fxConnServer {
 	t.Helper()
+	return startFxConnServerRoles(t, opts, true)
+}
+
+// startFxConnServerRoles is startFxConnServerWith, whose sessions have the
+// Role ConnectionAdmin only with connectionAdmin.
+func startFxConnServerRoles(t *testing.T, opts fxserver.ConnectionOptions, connectionAdmin bool) *fxConnServer {
+	t.Helper()
+	// The Role ConnectionAdmin is a node of the UAFX Data namespace, which
+	// AddModel adds after New.
+	var admin atomic.Pointer[ua.NodeID]
 	srv, err := server.New(
 		server.EndPoint("localhost", 0),
 		server.InsecureNoSecurity(),
 		server.EnableAuthMode(ua.UserTokenTypeAnonymous),
 		server.ApplicationURI(fxAppURI),
 		server.WithPubSub(nil),
-		withRoles(ua.RoleConfigureAdmin),
+		server.WithRoleMapper(func(ua.IdentityToken) []*ua.NodeID {
+			if a := admin.Load(); a != nil {
+				return []*ua.NodeID{ua.RoleConfigureAdmin.NodeID(), a}
+			}
+			return []*ua.NodeID{ua.RoleConfigureAdmin.NodeID()}
+		}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +98,9 @@ func startFxConnServerWith(t *testing.T, opts fxserver.ConnectionOptions) *fxCon
 	ns, err := fxserver.AddModel(srv, fxserver.ModelAC)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if connectionAdmin {
+		admin.Store(ns.ConnectionAdmin())
 	}
 	if err := fxserver.ImportNodeSet(srv, fxConnections); err != nil {
 		t.Fatal(err)
@@ -301,6 +324,20 @@ func TestE2E_FxConnect(t *testing.T) {
 	if code := ExitCode(err); code != exitProtocol {
 		t.Errorf("close again: exit %d (%v)", code, err)
 	}
+}
+
+// TestE2E_FxConnectionAdmin: a go-opcua server from v1.50.0 grants
+// EstablishConnections and CloseConnections to the Role ConnectionAdmin only
+// (OPC 10000-81 §6.2.4.1, §6.2.5.1); fx connect and fx close without it exit
+// 9 and name the Role.
+func TestE2E_FxConnectionAdmin(t *testing.T) {
+	s := startFxConnServerRoles(t, fxserver.ConnectionOptions{Interval: 10 * time.Millisecond}, false)
+	dir := t.TempDir()
+	req := writeRequest(t, dir, "connect.yaml", connectYAML("ToLine", s.pubsubFile(t, dir), 7))
+	refused(t, exitPermission, []string{"fx", "connect", "--yes", "-e", s.url, "--ac", nsu(fxCtl), "--request", req},
+		"EstablishConnections", "BadUserAccessDenied", "ConnectionAdmin")
+	refused(t, exitPermission, []string{"fx", "close", "--yes", "-e", s.url, "--ac", nsu(fxCtl), nsu(fxPreset)},
+		"CloseConnections", "BadUserAccessDenied", "ConnectionAdmin")
 }
 
 // TestE2E_FxConnectAborted checks the result of a call the server aborts:
