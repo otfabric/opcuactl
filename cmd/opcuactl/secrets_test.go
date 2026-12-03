@@ -120,9 +120,9 @@ func TestResolveSecret(t *testing.T) {
 // reaches the server: the right one logs in, a wrong one is exit 9.
 func TestPasswordSources(t *testing.T) {
 	certOut := filepath.Join(t.TempDir(), "server.pem")
-	s := startServe(t, "--security-policy", "Basic256Sha256", "--cert-out", certOut, "--hostname", "127.0.0.1",
-		"--log-level", "off", "--user", "operator:secret")
 	cli := newIdentity(t, "rsa", clientURI)
+	s := startServe(t, "--security-policy", "Basic256Sha256", "--cert-out", certOut, "--hostname", "127.0.0.1",
+		"--log-level", "off", "--user", "operator:secret", "--trusted-cert", cli.certFile)
 	args := []string{"get", "value", "-e", s.url(t, ua.TransportProfileUATCP), "-n", s.node(serve.DemoInt32), "-q",
 		"--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", certOut, "--auth", "username", "--username", "operator"}

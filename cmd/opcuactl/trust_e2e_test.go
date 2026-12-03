@@ -69,7 +69,7 @@ func TestE2E_TrustList(t *testing.T) {
 	ca := newTestCA(t)
 	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
 	cert := ca.issue(t, srvID.key.Public(), mustParse(t, srvID.der))
-	s := secureServer(t, cert, srvID)
+	s := secureServer(t, cert, srvID, trusting(cli))
 	crl, crlFile := ca.crl(t), ca.crlFile(t)
 	read := func(args ...string) []string { return secureRead(s, cli, args...) }
 
@@ -131,7 +131,7 @@ func TestE2E_TrustList(t *testing.T) {
 
 func TestE2E_OnUntrusted(t *testing.T) {
 	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
-	s := secureServer(t, srvID.der, srvID)
+	s := secureServer(t, srvID.der, srvID, trusting(cli))
 	read := func(args ...string) []string { return secureRead(s, cli, args...) }
 
 	answerPrompt(t, "y")
@@ -159,7 +159,7 @@ func TestE2E_OnUntrusted(t *testing.T) {
 // its own.
 func TestE2E_ObsoletePolicy(t *testing.T) {
 	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
-	s := startServer(t, server.ApplicationIdentity(srvID.der, srvID.key),
+	s := startServer(t, server.ApplicationIdentity(srvID.der, srvID.key), trusting(cli),
 		server.EnableSecurity("Basic256", ua.MessageSecurityModeSignAndEncrypt))
 	read := func(args ...string) []string {
 		return append([]string{"get", "value", "-n", s.node("Int32"), "-q", "-e", s.url, "--security-policy", "Basic256",
@@ -181,7 +181,9 @@ func TestE2E_CreateCert(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "own")
 	cli := &identity{certFile: filepath.Join(dir, "cert.pem"), keyFile: filepath.Join(dir, "key.pem")}
 	args := secureRead(s, cli, "--create-cert", "--trusted-cert", srvID.certFile)
-	wantContains(t, mustRun(t, args...), "42")
+	// The server trusts no client yet: the certificate is made, and the
+	// server refuses it until its operator trusts it.
+	refused(t, exitTransport, args, "BadSecurityChecksFailed")
 	first, err := os.ReadFile(cli.certFile)
 	if err != nil {
 		t.Fatal(err)
@@ -192,6 +194,9 @@ func TestE2E_CreateCert(t *testing.T) {
 	block, _ := pem.Decode(first)
 	if c := mustParse(t, block.Bytes); c.Subject.CommonName != "opcuactl" || len(c.URIs) != 1 {
 		t.Errorf("certificate = %v %v", c.Subject, c.URIs)
+	}
+	if err := s.srv.SetClientTrustList(&ua.TrustListDataType{TrustedCertificates: [][]byte{block.Bytes}}); err != nil {
+		t.Fatal(err)
 	}
 	wantContains(t, mustRun(t, args...), "42")
 	if again, _ := os.ReadFile(cli.certFile); string(again) != string(first) {

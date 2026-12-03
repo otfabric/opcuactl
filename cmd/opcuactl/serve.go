@@ -76,6 +76,10 @@ type serveFlags struct {
 	logClients  bool
 	duration    time.Duration
 
+	// acceptUntrusted accepts the application certificate of every client
+	// (--insecure-accept-untrusted-clients).
+	acceptUntrusted bool
+
 	maxSessions                int
 	maxSubscriptions           int
 	maxSubscriptionsPerSession int
@@ -117,10 +121,14 @@ certificate made at start (RSA, ECDSA P-256 / P-384 or Ed25519; Brainpool
 and Curve448 need --cert). --cert-out and --key-out write the certificates
 and keys, so clients can trust them and the next run can reuse them. The TLS
 certificate of opc.wss and opc.https is --tls-cert / --tls-key, or else the
-RSA application certificate. Client application certificates are accepted
-unless --trusted-cert, --trust-dir or --trust-list name the trusted ones. The
-clients of a trusted CA need its current CRL (--trust-list or --crl), unless
---suppress-revocation-unknown accepts them without one.
+RSA application certificate. --trusted-cert, --trust-dir and --trust-list
+name the client application certificates (or their CAs) the server trusts;
+it refuses every other client on its secure endpoints, and every client when
+none is named (OPC 10000-4 §6.1.3). The clients of a trusted CA need its
+current CRL (--trust-list or --crl), unless --suppress-revocation-unknown
+accepts them without one. --insecure-accept-untrusted-clients accepts the
+certificate of every client instead, as serve did before v0.30.0: for an
+isolated test network only, and not with the trust flags.
 
 Users: anonymous sessions are allowed unless --allow-anonymous=false;
 --user name:password (repeatable, or ` + serveUsersEnv + `, comma-separated)
@@ -161,7 +169,7 @@ JSON, -q: the endpoint URLs only).
 Examples:
   opcuactl serve
   opcuactl serve --listen opc.tcp://127.0.0.1:4840 --insecure-no-security --security-policy None
-  opcuactl serve --cert-out server.pem --key-out server.key --user operator:secret
+  opcuactl serve --cert-out server.pem --key-out server.key --trusted-cert client.pem --user operator:secret
   opcuactl serve --cert server.pem --key server.key --trust-dir ./pki/trusted
   opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --cert-out server.pem
   opcuactl serve --nodeset Opc.Ua.Di.NodeSet2.xml --nodeset machine.xml --format json
@@ -199,6 +207,7 @@ Examples:
 	fs.StringVar(&f.appURI, "application-uri", "", "ApplicationUri (default: the one of --cert, or urn:<hostname>:opcuactl:serve)")
 	fs.StringArrayVar(&f.trusted, "trusted-cert", nil, "Trusted client certificate or CA (PEM/DER, repeatable); other clients are rejected")
 	fs.StringVar(&f.trustDir, "trust-dir", "", "Directory of trusted client certificates or CAs (*.der, *.pem, *.crt, *.cer)")
+	fs.BoolVar(&f.acceptUntrusted, "insecure-accept-untrusted-clients", false, "Accept the application certificate of every client, as serve did before v0.30.0 (INSECURE: any client that reaches the server connects; not with --trusted-cert, --trust-dir or --trust-list)")
 	fs.BoolVar(&f.anonymous, "allow-anonymous", true, "Allow anonymous sessions")
 	fs.StringArrayVar(&f.users, "user", nil, "Accept this user name:password (repeatable, or "+serveUsersEnv+")")
 	fs.StringArrayVar(&f.nodesets, "nodeset", nil, "Import a NodeSet2 XML file (repeatable)")
@@ -239,7 +248,7 @@ type serveOutput struct {
 type serveSetup struct {
 	cfg         serve.Config
 	certFiles   map[int]string // identity index -> file it came from or went to
-	trustedFrom int            // number of trusted certificates, -1: any
+	trustedFrom int            // number of trusted certificates, -1: any (--insecure-accept-untrusted-clients)
 }
 
 // run starts the server, prints it and serves until ctx ends (or
@@ -248,6 +257,9 @@ func (f *serveFlags) run(ctx context.Context, stdout, stderr io.Writer, out serv
 	setup, err := f.setup(stderr)
 	if err != nil {
 		return exitCode(exitUsage, err)
+	}
+	if setup.cfg.AcceptUntrustedClients {
+		_, _ = fmt.Fprintln(stderr, "Warning: --insecure-accept-untrusted-clients: the application certificate of every client is accepted (INSECURE, isolated test networks only)")
 	}
 	srv, err := serve.New(setup.cfg)
 	if err != nil {
@@ -404,8 +416,19 @@ func (f *serveFlags) setup(stderr io.Writer) (*serveSetup, error) {
 	if len(cfg.Users) > 0 && !secure && cfg.HTTPS == "" {
 		return nil, fmt.Errorf("--user needs a secure --security-policy (or --https): user names are not offered on unsecured endpoints")
 	}
+	if f.acceptUntrusted {
+		// go-opcua refuses the combination as well: a trust list names the
+		// clients it trusts, the flag trusts none and accepts all.
+		if len(f.trusted) > 0 || f.trustDir != "" || connCfg.HasTrustList() {
+			return nil, fmt.Errorf("--insecure-accept-untrusted-clients cannot be combined with --trusted-cert, --trust-dir or --trust-list (--issuer-cert, --crl): it accepts every client, they name the trusted ones")
+		}
+		if !secure {
+			return nil, fmt.Errorf("--insecure-accept-untrusted-clients needs a secure --security-policy: the endpoints of --security-policy None take no client certificate")
+		}
+		cfg.AcceptUntrustedClients = true
+	}
 
-	setup := &serveSetup{certFiles: map[int]string{}, trustedFrom: -1}
+	setup := &serveSetup{certFiles: map[int]string{}}
 	if len(f.certs) != len(f.keys) {
 		return nil, fmt.Errorf("--cert and --key must be given in pairs (%d --cert, %d --key)", len(f.certs), len(f.keys))
 	}
@@ -442,6 +465,9 @@ func (f *serveFlags) setup(stderr io.Writer) (*serveSetup, error) {
 	cfg.Identities = append(cfg.Identities, generated...)
 	if setup.trustedFrom, cfg.TrustedClients, err = f.trustList(); err != nil {
 		return nil, err
+	}
+	if cfg.AcceptUntrustedClients {
+		setup.trustedFrom = -1
 	}
 	if connCfg.HasTrustList() {
 		if cfg.ClientTrustList, err = connCfg.TrustList(); err != nil {
@@ -635,10 +661,10 @@ func certificateURI(der []byte) string {
 }
 
 // trustList loads --trusted-cert and --trust-dir: the number of
-// certificates and the certificates, -1 and nil to accept any client.
+// certificates and the certificates, 0 and nil without them.
 func (f *serveFlags) trustList() (int, [][]byte, error) {
 	if len(f.trusted) == 0 && f.trustDir == "" {
-		return -1, nil, nil
+		return 0, nil, nil
 	}
 	var out [][]byte
 	add := func(file, flag string) error {
@@ -688,7 +714,7 @@ func serveInfo(srv *serve.Server, setup *serveSetup) model.ServeInfo {
 	info := model.ServeInfo{
 		ApplicationURI: srv.ApplicationURI(),
 		Namespaces:     srv.Namespaces(),
-		ClientTrust:    "any",
+		ClientTrust:    "none",
 		Anonymous:      setup.cfg.Anonymous,
 		Limits: model.ServeLimits{
 			MaxSessions:                setup.cfg.MaxSessions,
@@ -703,7 +729,10 @@ func serveInfo(srv *serve.Server, setup *serveSetup) model.ServeInfo {
 	if uri, idx, ok := srv.DemoNamespace(); ok {
 		info.DemoNamespace, info.DemoNamespaceIndex = uri, idx
 	}
-	if setup.trustedFrom >= 0 {
+	switch {
+	case setup.trustedFrom < 0:
+		info.ClientTrust = "any"
+	case setup.trustedFrom > 0:
 		info.ClientTrust = fmt.Sprintf("%d certificate(s)", setup.trustedFrom)
 	}
 	for _, u := range setup.cfg.Users {
@@ -764,9 +793,12 @@ func writeServeInfo(w io.Writer, out serveOutput, srv *serve.Server, setup *serv
 		}
 		_, _ = fmt.Fprintf(w, "Certificate:      %s %s%s\n", c.KeyType, c.Thumbprint, note)
 	}
-	if info.ClientTrust == "any" {
-		_, _ = fmt.Fprintln(w, "Client trust:     any client certificate")
-	} else {
+	switch info.ClientTrust {
+	case "any":
+		_, _ = fmt.Fprintln(w, "Client trust:     any client certificate (--insecure-accept-untrusted-clients)")
+	case "none":
+		_, _ = fmt.Fprintln(w, "Client trust:     none: secure endpoints refuse every client (trust them with --trusted-cert, --trust-dir or --trust-list)")
+	default:
 		_, _ = fmt.Fprintf(w, "Client trust:     %s\n", info.ClientTrust)
 	}
 	users := slices.Clone(info.Users)

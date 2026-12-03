@@ -22,7 +22,8 @@ import (
 // opc.https (--transport wss-uajson / https-uajson) against a server with
 // server.EnableUAJSON.
 func TestE2E_UAJSON(t *testing.T) {
-	s := startTLSServer(t, server.EnableUAJSON())
+	cli := newIdentity(t, "rsa", clientURI)
+	s := startTLSServer(t, server.EnableUAJSON(), trusting(cli))
 	ca := []string{"--tls-ca", s.cert.certFile}
 
 	for _, tc := range []struct{ name, ep, profile string }{
@@ -87,7 +88,6 @@ func TestE2E_UAJSON(t *testing.T) {
 	}
 
 	t.Run("security auto selects within the transport", func(t *testing.T) {
-		cli := newIdentity(t, "rsa", clientURI)
 		sec := []string{"--security-policy", "auto", "--security-mode", "auto",
 			"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", s.cert.certFile}
 		// https-uajson: the https policies sign the session.

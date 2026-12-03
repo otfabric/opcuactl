@@ -59,7 +59,8 @@ func TestE2E_HTTPSSignAndEncrypt(t *testing.T) {
 
 // TestE2E_HTTPSAndWebSocket runs commands over opc.wss and opc.https.
 func TestE2E_HTTPSAndWebSocket(t *testing.T) {
-	s := startTLSServer(t)
+	cli := newIdentity(t, "rsa", clientURI)
+	s := startTLSServer(t, trusting(cli))
 	ca := []string{"--tls-ca", s.cert.certFile}
 
 	for _, ep := range []string{s.wss, s.https} {
@@ -176,7 +177,6 @@ func TestE2E_HTTPSAndWebSocket(t *testing.T) {
 	})
 
 	t.Run("security auto over wss", func(t *testing.T) {
-		cli := newIdentity(t, "rsa", clientURI)
 		out := mustRun(t, append([]string{"get", "server", "-e", s.wss, "--format", "json",
 			"--security-policy", "auto", "--security-mode", "auto",
 			"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", s.cert.certFile}, ca...)...)

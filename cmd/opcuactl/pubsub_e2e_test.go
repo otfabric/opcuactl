@@ -653,6 +653,7 @@ func TestE2E_PubSubSKS(t *testing.T) {
 	},
 		server.ApplicationIdentity(srvID.der, srvID.key),
 		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt),
+		trusting(cliID),
 		server.EnableAuthMode(ua.UserTokenTypeUserName),
 		server.WithUsernameValidator(func(user, pass string) error {
 			if user == "pub" && pass == "pw" {

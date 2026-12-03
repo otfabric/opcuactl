@@ -18,7 +18,7 @@ import (
 func adminServer(t *testing.T, opts ...server.Option) (*testServer, []string) {
 	t.Helper()
 	srvID, cli := newIdentity(t, "rsa", serverURI), newIdentity(t, "rsa", clientURI)
-	s := secureServer(t, srvID.der, srvID, append([]server.Option{withRoles(ua.RoleSecurityAdmin, ua.RoleConfigureAdmin)}, opts...)...)
+	s := secureServer(t, srvID.der, srvID, append([]server.Option{trusting(cli), withRoles(ua.RoleSecurityAdmin, ua.RoleConfigureAdmin)}, opts...)...)
 	return s, []string{"-e", s.url, "--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile}
 }

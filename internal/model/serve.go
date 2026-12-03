@@ -12,8 +12,10 @@ type ServeInfo struct {
 	// Namespaces are the namespace URIs of the server, by index.
 	Namespaces   []string           `json:"namespaces"`
 	Certificates []ServeCertificate `json:"certificates,omitempty"`
-	// ClientTrust is "any" when every client application certificate is
-	// accepted, else the number of trusted certificates.
+	// ClientTrust is the number of trusted client certificates ("2
+	// certificate(s)"), "none" when no client is trusted, or "any" when
+	// every client application certificate is accepted
+	// (--insecure-accept-untrusted-clients).
 	ClientTrust string `json:"clientTrust"`
 	// Users are the user names the server accepts; Anonymous whether it
 	// accepts anonymous sessions.

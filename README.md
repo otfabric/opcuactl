@@ -779,7 +779,7 @@ communicationConfigurations:
       - {mask: [ElementAdd, ReferenceConnection], connection: 0}
 ```
 
-NodeIds take the namespace index (`ns=2;i=5`) or URI (`nsu=<uri>;i=5`, resolved with the NamespaceArray of the server); **NodeIds inside the PubSub configuration are not resolved: they keep their namespace indexes, which must be those of the target server** (read them with `pubsub config export` or the NamespaceArray). A value has a built-in `type` (Int32, Double, String, ...) or `ua-json` for a Variant in the OPC UA JSON encoding; a pair without a value checks only that the node exists. `assetVerifications` and `reserveCommunicationIds` complete the request (`opcuactl fx connect --help` shows every field); an unknown field is an error. When a command fails, the server aborts the call and returns Uncertain; the results show which element failed, and `fx connect` exits 6, also when the failure was BadUserAccessDenied (a refusal of the call itself exits 9). The rollback follows Part 81 Table 21, which leaves the ConfigurationData the call wrote and the ids it reserved: an aborted call may leave changes on the server. `fx close` exits 7 when some endpoints could not be closed and 6 when none was.
+NodeIds take the namespace index (`ns=2;i=5`) or URI (`nsu=<uri>;i=5`, resolved with the NamespaceArray of the server); **NodeIds inside the PubSub configuration are not resolved: they keep their namespace indexes, which must be those of the target server** (read them with `pubsub config export` or the NamespaceArray). A value has a built-in `type` (Int32, Double, String, ...) or `ua-json` for a Variant in the OPC UA JSON encoding; a pair without a value checks only that the node exists. `assetVerifications` and `reserveCommunicationIds` complete the request (`opcuactl fx connect --help` shows every field); an unknown field is an error. When a command fails, the server aborts the call and returns Uncertain; the results show which element failed, and `fx connect` exits 6, also when the failure was BadUserAccessDenied (a refusal of the call itself exits 9). The rollback follows Part 81 Table 21, which leaves the ConfigurationData the call wrote and the ids it reserved: an aborted call may leave changes on the server. `fx close` exits 7 when some endpoints could not be closed and 6 when none was. Part 81 recommends the Role ConnectionAdmin for EstablishConnections and CloseConnections (§6.2.4.1, §6.2.5.1), and go-opcua servers from v1.50.0 grant the two Methods to that Role only: `fx connect` and `fx close` need a user that has it (`--auth`), and exit 9 without one. The same holds for the identity a ConnectionManager uses on the AutomationComponents of its sets (`fx cm process`).
 
 go-opcua's `examples/uafx/server` is a server to try these against: its Motion FunctionalEntity has a preconfigured endpoint (`ns=6;i=1300` there) to verify and close.
 
@@ -920,7 +920,7 @@ opcuactl gds pull revoke "${GDS[@]}" "ns=2;g=5f0c..." line4.pem --yes
 opcuactl gds pull check-revocation "${GDS[@]}" line4.pem   # exit 1 when not Good
 ```
 
-The GDS returns a private key it generated only once: `finish`, `wait` and `enroll` write it next to `--cert-out` with the extension `.key` (mode 0600) unless `--key-out` names the file. A GDS may hold a request for an administrator; `finish` then exits with 6 (`Bad_NothingToDo`, waits for approval), `wait` and `enroll` poll (`--poll`, `--wait-timeout`).
+The GDS returns a private key it generated only once: `finish`, `wait` and `enroll` write it next to `--cert-out` with the extension `.key` (mode 0600) unless `--key-out` names the file. A GDS may hold a request for an administrator; `finish` then exits with 6 (`Bad_NothingToDo`, waits for approval), `wait` and `enroll` poll (`--poll`, `--wait-timeout`). A go-opcua GDS from v1.50.0 holds the first certificate of every application for an administrator, also with AutoApprove, which approves only the renewal of a certificate an administrator approved before: plan for the wait.
 
 ### Historical Data
 
@@ -1267,7 +1267,7 @@ opcuactl get server -e opc.tcp://plc:4840 --security-policy auto --security-mode
 
 `--on-untrusted ask` prints subject, issuer, ApplicationUri, validity and thumbprints and asks once; it needs a terminal (exit 2 without one). Only a certificate that is valid in every other way gets that far. `accept-valid` accepts them without asking, which stops no one who makes a certificate: for laboratories.
 
-`--create-cert` writes a self-signed certificate and its key (mode 0600) where neither file exists, so that a first secure connection needs no openssl; a CA-issued certificate is better for anything that stays. `serve` checks its clients with `--trusted-cert`, `--trust-dir` and the same trust list flags; the clients of a CA then need its CRL.
+`--create-cert` writes a self-signed certificate and its key (mode 0600) where neither file exists, so that a first secure connection needs no openssl; a CA-issued certificate is better for anything that stays. `serve` checks its clients with `--trusted-cert`, `--trust-dir` and the same trust list flags, and refuses every client without them; the clients of a CA then need its CRL.
 
 ### Security policies
 
@@ -1404,8 +1404,9 @@ opcuactl monitor value --reverse-listen 0.0.0.0:4841 --timeout 60s -n "ns=2;s=Te
 `opcuactl serve` runs an OPC UA server built on [go-opcua](https://github.com/otfabric/go-opcua): to try the commands without a PLC, to give a CI job a server, or to test another client against a known server, over UA Binary and UA JSON. It runs until Ctrl+C or SIGTERM (or for `--duration`), then closes its listeners, secure channels and sessions and exits with 0.
 
 ```sh
-# Port 4840 with None and Basic256Sha256 endpoints; save the self-signed certificate it makes
-opcuactl serve --insecure-no-security --cert-out server.pem --key-out server.key --user operator:secret
+# Port 4840 with None and Basic256Sha256 endpoints; save the self-signed certificate it makes;
+# trust the client certificate client.pem on the secure endpoints
+opcuactl serve --insecure-no-security --cert-out server.pem --key-out server.key --trusted-cert client.pem --user operator:secret
 
 # In another terminal: the demo namespace is ns=1
 export OPCUACTL_INSECURE_NO_SECURITY=true
@@ -1425,6 +1426,9 @@ opcuactl monitor value -e opc.https://localhost:4443 --transport https-uajson --
 # Next time the same certificate; only trusted clients; your information model instead of the demo
 opcuactl serve --cert server.pem --key server.key --trust-dir ./pki/trusted --no-demo --nodeset machine.NodeSet2.xml
 
+# An isolated test network where any client may connect, as serve did before v0.30.0 (INSECURE)
+opcuactl serve --listen 127.0.0.1:4840 --insecure-accept-untrusted-clients
+
 # For scripts: the server as JSON, or just the endpoint URLs
 opcuactl serve --listen 127.0.0.1:0 --format json
 opcuactl serve --listen 127.0.0.1:0 -q
@@ -1443,8 +1447,9 @@ opcuactl serve --listen 127.0.0.1:0 -q
 | `--cert`, `--key` | self-signed | Application instance certificate and key (PEM or DER, repeatable; a file may hold several, matched by key) |
 | `--cert-out`, `--key-out` | — | Write the application certificates (for clients to trust) and their keys (mode 0600, to reuse with `--cert` / `--key`) |
 | `--application-uri` | from `--cert`, else `urn:<hostname>:opcuactl:serve` | ApplicationUri of the server and its self-signed certificates |
-| `--trusted-cert`, `--trust-dir` | any client | Trusted client certificates or CAs (files, or a directory of `*.der`, `*.pem`, `*.crt`, `*.cer`); other clients are rejected. The clients of a CA need its current CRL |
+| `--trusted-cert`, `--trust-dir` | no client | Trusted client certificates or CAs (files, or a directory of `*.der`, `*.pem`, `*.crt`, `*.cer`); other clients are rejected. The clients of a CA need its current CRL |
 | `--trust-list`, `--issuer-cert`, `--crl` | — | Trust list of the clients, as for a connection; `--suppress-revocation-unknown` accepts the clients of a CA without a CRL |
+| `--insecure-accept-untrusted-clients` | off | Accept the application certificate of every client, as `serve` did before v0.30.0 (INSECURE); prints a warning; a usage error (exit 2) with `--trusted-cert`, `--trust-dir`, `--trust-list`, `--issuer-cert` or `--crl`, and without a secure `--security-policy` |
 | `--allow-obsolete-policy` | — | Allow Basic128Rsa15 or Basic256 for a registration (`--register-with`) |
 | `--allow-anonymous` | `true` | Anonymous sessions (`--allow-anonymous=false` requires a user) |
 | `--user` | — | `name:password` (repeatable); `OPCUACTL_SERVE_USERS` (comma-separated) when not given |
@@ -1476,10 +1481,11 @@ The demo namespace `urn:otfabric:opcuactl:demo` (ns=1; the namespaces of `--node
 | `Demo.Add` | method of `Demo` | `Add(a, b Int32) -> sum` |
 
 - **Certificates.** Every security policy gets an application certificate: one of `--cert`, or a self-signed one made at start (RSA for the RSA policies, ECDSA P-256 / P-384 and Ed25519 for the ECC ones; Brainpool and Curve448 need `--cert`). Its SHA-1 thumbprint is printed. The self-signed certificates name the hostname, `localhost`, `127.0.0.1` and `::1`, so clients can verify them as TLS certificates too. Without `--cert-out` a restart makes new ones.
+- **Client trust.** On its secure endpoints the server accepts only the clients whose application certificate `--trusted-cert`, `--trust-dir` or `--trust-list` trusts (OPC 10000-4 §6.1.3); without them it trusts none and refuses every client with `BadSecurityChecksFailed`: at OpenSecureChannel over `opc.tcp` and `opc.wss`, at CreateSession over `opc.https` and the UA JSON mappings. A client of `opcuactl` then exits 4. The endpoints of `--security-policy None` take no client certificate and are not affected. `--insecure-accept-untrusted-clients` accepts every client certificate instead, as `serve` did before v0.30.0: it decides trust only (the client still has to prove that it holds the key of its certificate, whose ApplicationUri has to be its own), and its sessions do not get the Role TrustedApplication. The client trust is in the output: `N certificate(s)`, `none`, or `any` with the flag.
 - **Users.** User names are offered on the secure endpoints and on opc.https, where TLS protects them; `--user` with only `--security-policy None` and no `--https` is a usage error. Anonymous and authenticated users may read, write and call.
 - **Output.** On start the server prints its ApplicationUri, the demo namespace, its certificates, the client trust and the users, then the endpoint table of `discover endpoints`. `--format json|yaml` prints all of it as one document (with `endpoints`, `certificates` and `namespaces`), `--format csv` the endpoint table and `-q` the endpoint URLs; "Serving" and "Server stopped" go to stderr.
 - **Exit codes.** 2 for an invalid flag, 3 for a file that cannot be read (before anything listens), 4 when a listener cannot start (port in use). The connection flags of the client (`-e`, `--auth`, `OPCUACTL_*` of the client) do not apply to `serve`; its `--security-policy`, `--security-mode`, `--cert`, `--key`, `--trusted-cert`, `--tls-cert` and `--tls-key` configure the server.
-- **For tests only.** Without `--trusted-cert`, `--trust-dir` or a trust list every client certificate is accepted, and the user list and passwords live on the command line or in the environment.
+- **For tests only.** The user list and passwords live on the command line or in the environment, and `--insecure-accept-untrusted-clients` lets any client connect.
 
 ## PubSub
 

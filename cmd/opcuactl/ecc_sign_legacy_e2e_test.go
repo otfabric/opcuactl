@@ -16,7 +16,8 @@ func TestE2E_ECCSignLegacyKeyLength(t *testing.T) {
 	for _, legacyServer := range []bool{false, true} {
 		dir := t.TempDir()
 		certOut := filepath.Join(dir, "server.pem")
-		args := []string{"--no-demo", "--security-policy", "ECC_nistP256", "--security-mode", "Sign", "--cert-out", certOut}
+		args := []string{"--no-demo", "--security-policy", "ECC_nistP256", "--security-mode", "Sign", "--cert-out", certOut,
+			"--trusted-cert", cli.certFile}
 		if legacyServer {
 			args = append(args, "--ecc-sign-legacy-key-length")
 		}

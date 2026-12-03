@@ -1,5 +1,27 @@
 # opcuactl Releases
 
+## v0.30.0
+
+**Date:** 2026-12-03
+**Previous release:** v0.29.0
+
+Moves to go-opcua v1.50.0 (was v1.49.0): `opcuactl serve` trusts only the client applications it is told to trust, and `--insecure-accept-untrusted-clients` restores the earlier behaviour where that is wanted.
+
+### Breaking
+
+- `opcuactl serve` without `--trusted-cert`, `--trust-dir` or `--trust-list` trusts no client application certificate. Its secure endpoints refuse every client with `BadSecurityChecksFailed` (OPC 10000-4 §6.1.3, Table 100): at OpenSecureChannel over opc.tcp and opc.wss, at CreateSession over opc.https and https-uajson; a client of opcuactl exits 4. Until v0.29.0 it accepted every client certificate. The endpoints of `--security-policy None` are not affected. Name the clients with `--trusted-cert`, `--trust-dir` or `--trust-list`.
+- Restore: `serve --insecure-accept-untrusted-clients` accepts the application certificate of every client, as before, and prints a warning on stderr. It decides trust only: a client still proves that it holds the key of its certificate, and its sessions do not get the Role TrustedApplication. It is a usage error (exit 2) together with `--trusted-cert`, `--trust-dir`, `--trust-list`, `--issuer-cert` or `--crl`, and without a secure `--security-policy`. Use it on an isolated test network only.
+- `clientTrust` in the description `serve` prints (`--format json|yaml`) is `"none"` without trust flags, where it was `"any"`; `"any"` now means `--insecure-accept-untrusted-clients`. The `Client trust:` line of the table says the same.
+
+### Changed
+
+- Built on go-opcua v1.50.0 ([upgrading](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1500)).
+- `fx connect` and `fx close`: a go-opcua server from v1.50.0 grants EstablishConnections and CloseConnections to the Role ConnectionAdmin only (OPC 10000-81 §6.2.4.1, §6.2.5.1). Without it both exit 9, as for any refusal, and the message names the Role. A ConnectionManager (`fx cm process`) needs the Role for its identity on the AutomationComponents of its sets.
+- `gds certs`, `gds self-signed` and `gds delete-cert` need the Role SecurityAdmin on a go-opcua server from v1.50.0, as the other push commands do.
+- `gds pull enroll` and `gds pull wait` against a go-opcua GDS from v1.50.0 with AutoApprove wait for an administrator to approve the first certificate of an application: AutoApprove approves only the renewal of a certificate that was approved before.
+
+---
+
 ## v0.29.0
 
 **Date:** 2026-12-02

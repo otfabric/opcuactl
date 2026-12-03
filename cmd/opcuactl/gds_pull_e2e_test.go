@@ -38,7 +38,7 @@ type gdsPullServer struct {
 	approve atomic.Bool
 }
 
-func startGDSPullServer(t *testing.T, srvID *identity) *gdsPullServer {
+func startGDSPullServer(t *testing.T, srvID, cli *identity) *gdsPullServer {
 	t.Helper()
 	p := &gdsPullServer{}
 	var g atomic.Pointer[gdsserver.GDS]
@@ -52,6 +52,7 @@ func startGDSPullServer(t *testing.T, srvID *identity) *gdsPullServer {
 	},
 		server.ApplicationIdentity(srvID.der, srvID.key),
 		server.EnableSecurity("Basic256Sha256", ua.MessageSecurityModeSignAndEncrypt),
+		trusting(cli),
 		server.EnableAuthMode(ua.UserTokenTypeUserName),
 		server.WithUsernameValidator(func(user, pass string) error {
 			if user == gdsCAAdmin && pass == gdsCAAdminPwd {
@@ -97,7 +98,7 @@ func TestE2E_GDSPull(t *testing.T) {
 	ctl := startCLIWorker(t)
 	srvID := newIdentity(t, "rsa", serverURI)
 	cli := newIdentity(t, "rsa", clientURI)
-	s := startGDSPullServer(t, srvID)
+	s := startGDSPullServer(t, srvID, cli)
 	admin := []string{"-e", s.url, "--security-policy", "Basic256Sha256", "--security-mode", "SignAndEncrypt",
 		"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", srvID.certFile,
 		"--auth", "username", "--username", gdsCAAdmin, "--password", gdsCAAdminPwd}

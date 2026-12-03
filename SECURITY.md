@@ -73,7 +73,7 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 
 - it listens on `opc.tcp://0.0.0.0:4840`, every interface: `--listen 127.0.0.1:4840` keeps it on the machine
 - anonymous sessions are allowed: `--allow-anonymous=false` with `--user` requires a user
-- every client certificate is accepted: `--trusted-cert` or `--trust-dir` lists the clients it accepts
+- `--insecure-accept-untrusted-clients` accepts every client certificate; without it, only the clients that `--trusted-cert`, `--trust-dir` or `--trust-list` name connect to the secure endpoints (since v0.30.0)
 - anonymous and authenticated users may read, write (`Demo.Level`) and call methods (`Demo.Add`): `--no-demo` leaves out the demo namespace
 - the passwords of `--user` are on its command line: `OPCUACTL_SERVE_USERS` keeps them in the environment
 - `--insecure-no-security` adds endpoints without message security; leave it off outside an isolated network

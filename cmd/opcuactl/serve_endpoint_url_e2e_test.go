@@ -21,9 +21,9 @@ func TestServeEndpointURLVariants(t *testing.T) {
 	ctl := startCLIWorker(t)
 	dir := t.TempDir()
 	certOut := filepath.Join(dir, "server.pem")
-	s := startServe(t, "--listen", "localhost:0", "--wss", "localhost:0", "--https", "localhost:0", "--uajson",
-		"--cert-out", certOut, "--log-level", "off")
 	cli := newIdentity(t, "rsa", clientURI)
+	s := startServe(t, "--listen", "localhost:0", "--wss", "localhost:0", "--https", "localhost:0", "--uajson",
+		"--cert-out", certOut, "--trusted-cert", cli.certFile, "--log-level", "off")
 	trust := []string{"--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", certOut, "--tls-ca", certOut}
 
 	variants := []struct {

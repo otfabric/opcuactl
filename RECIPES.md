@@ -1231,14 +1231,15 @@ opcuactl gds pull unregister "${GDS[@]}" "$APP" --yes           # also revokes i
 
 `opcuactl serve` gives you a server to point the other commands at: on a laptop without a PLC, in a CI job, or to check another client. Its demo namespace (ns=1) has values that change (`Demo.Counter`, `Demo.Sine`), a writable one with an alarm (`Demo.Level`, `Demo.LevelAlarm`), a historized one (`Demo.Sine`) and a method (`Demo.Add`).
 
-**Start it** with opc.tcp, opc.wss and opc.https, the UA JSON mappings, a user, and the certificate saved for the clients:
+**Start it** with opc.tcp, opc.wss and opc.https, the UA JSON mappings, a user, the client certificate it trusts, and the certificate saved for the clients:
 
 ```sh
 opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson \
-  --user operator:secret --cert-out ./pki/server.pem --key-out ./pki/server.key
+  --user operator:secret --trusted-cert ./pki/client.pem --cert-out ./pki/server.pem --key-out ./pki/server.key
 # Application URI:  urn:myhost:opcuactl:serve
 # Demo namespace:   ns=1 urn:otfabric:opcuactl:demo (ns=1;s=Demo.Counter, ...)
 # Certificate:      rsa 041463BD0F7B1FF91FF86CBD92CDF69B4587CA1F (self-signed, generated, ./pki/server.pem)
+# Client trust:     1 certificate(s)
 # ...
 # ENDPOINT URL             TRANSPORT         SECURITY POLICY  SECURITY MODE ...
 ```
@@ -1268,7 +1269,7 @@ opcuactl history event -e $EP -n "ns=1;s=Demo" --start 2026-01-01T00:00:00Z --en
 opcuactl history update-events -e $EP -n "ns=1;s=Demo" --event '{"Message":"calibrated","Severity":100}' --yes
 ```
 
-**Securely, with the user** (the client needs a certificate of its own; the server accepts any unless `--trusted-cert` / `--trust-dir` say otherwise):
+**Securely, with the user** (the client needs a certificate of its own, which the server trusts with `--trusted-cert`, `--trust-dir` or `--trust-list`; since v0.30.0 it refuses every other client, and `--insecure-accept-untrusted-clients` accepts any on an isolated test network):
 
 ```sh
 opcuactl get value -e $EP -n "ns=1;s=Demo.String" \
