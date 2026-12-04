@@ -1,5 +1,24 @@
 # opcuactl Releases
 
+## v0.32.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.31.0
+
+Moves to go-opcua v1.53.0 (was v1.52.1), by way of v1.52.2 and v1.52.3. The client of every command and `opcuactl serve` now validate the uses of the application instance certificate of their peer, and a certificate needs the authority of a CA to issue another.
+
+### Breaking
+
+- Every command that connects with a `--security-mode` other than None refuses a server whose application instance certificate has a critical keyUsage or extendedKeyUsage without a use of OPC 10000-6 §6.2.2 Table 50, or a keyUsage without digitalSignature (RSA: also keyEncipherment): `Bad_CertificateUseNotAllowed` (OPC 10000-4 §6.1.3 Table 100). A non-critical or missing extension is accepted with a warning. `opcuactl serve` refuses such client certificates the same way.
+- A peer certificate with the cA flag TRUE is refused when its revocation is not checked, for example with `--trusted-cert` and no `--crl`. Issue application instance certificates with `basicConstraints=critical,CA:FALSE`, or trust them through their CA with its revocation list.
+- A chain whose issuer has not the authority of a CA is refused with `Bad_CertificateIssuerUseNotAllowed`, also when that issuer is trusted: a trusted application instance certificate never makes the certificates its key signed trusted (go-opcua v1.52.3, Security).
+
+### Changed
+
+- Built on go-opcua v1.53.0 ([upgrading to v1.52.3](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1523), [to v1.53.0](https://github.com/otfabric/go-opcua/blob/main/docs/upgrading.md#to-v1530)). The certificate `opcuactl serve` makes for itself already has the uses of Table 50 and the cA flag FALSE.
+
+---
+
 ## v0.31.0
 
 **Date:** 2026-12-03
