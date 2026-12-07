@@ -1,5 +1,23 @@
 # opcuactl Releases
 
+## v0.33.0
+
+**Date:** 2026-12-07
+**Previous release:** v0.32.0
+
+Moves to go-opcua v1.55.0 (was v1.53.0), by way of v1.54.0 to v1.54.2.
+
+### Breaking
+
+- `opcuactl serve` gives one source of clients (an IPv4 address, an IPv6 /64) a share of its sessions and connections: by default an eighth of `--max-sessions` (at least 1), 12 of the default 100 sessions. At its share a source makes room only from its own sessions that are not activated; else its CreateSession gets `Bad_TooManySessions`. Many clients behind one address (a gateway, a NAT) may need a larger `--max-sessions`.
+- With auditing on, the audit events of requests made before authentication are paced, 16 a second for one source by default; the rest are counted and reported in a summary audit event. A channel without security beyond this pace is closed after its OpenSecureChannel response.
+
+### Changed
+
+- Built on go-opcua v1.55.0 ([release notes](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1550)): the event history is written off the goroutines that serve clients, connections use TCP keep-alive, and on Linux TCP_USER_TIMEOUT.
+
+---
+
 ## v0.32.0
 
 **Date:** 2026-12-04

@@ -28,7 +28,10 @@ type alarm105Server struct {
 
 func startAlarm105Server(t *testing.T) *alarm105Server {
 	t.Helper()
-	s := startServer(t, server.WithAuditing(true), withRoles(ua.RoleSecurityAdmin))
+	s := startServer(t, server.WithAuditing(true), withRoles(ua.RoleSecurityAdmin),
+		// Every command opens a channel without security from 127.0.0.1, one
+		// source: above the default audit rate of a source.
+		server.WithUnauthenticatedAuditRate(128, 127))
 	area := server.NewFolderNode(ua.NewStringNodeID(s.ns.ID(), "Area"), "Area")
 	s.ns.AddNode(area)
 	s.ns.Objects().AddRef(area, server.RefTypeIDOrganizes, true)
