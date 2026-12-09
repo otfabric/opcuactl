@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.33.2
+
+**Date:** 2026-12-09
+**Previous release:** v0.33.1
+
+Moves to go-opcua v1.55.2 (was v1.55.1). No changes to commands, flags or behaviour: go-opcua v1.55.2 changes only its interoperability tests and documentation ([go-opcua v1.55.2](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1552)).
+
+---
+
 ## v0.33.1
 
 **Date:** 2026-12-09
