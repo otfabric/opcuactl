@@ -36,6 +36,8 @@ Moves to go-opcua v1.55.0 (was v1.53.0), by way of v1.54.0 to v1.54.2.
 **Date:** 2026-12-04
 **Previous release:** v0.31.0
 
+**Correction (2026-12-09):** the tag v0.32.0 and its binaries were made from commit a3049e2, after the move to go-opcua v1.55.0 had been merged: this release builds with go-opcua v1.55.0, not v1.53.0, and contains the changes of v0.33.0 as well, which is the same commit. The notes below describe the changes from v0.31.0 to go-opcua v1.53.0 (commit ea1c350).
+
 Moves to go-opcua v1.53.0 (was v1.52.1), by way of v1.52.2 and v1.52.3. The client of every command and `opcuactl serve` now validate the uses of the application instance certificate of their peer, and a certificate needs the authority of a CA to issue another.
 
 ### Breaking
