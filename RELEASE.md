@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.33.1
+
+**Date:** 2026-12-09
+**Previous release:** v0.33.0
+
+Moves to go-opcua v1.55.1 (was v1.55.0). No changes to commands or flags.
+
+### Fixed
+
+- `opcuactl serve`: a monitored item that SetMonitoringMode enables again, from Disabled to Sampling or Reporting, reports its first sample at once (OPC 10000-4 §5.13.1.3). A triggering item that a client creates Disabled, links with SetTriggering and then enables brings the first samples of the items it triggers with its own ([go-opcua v1.55.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1551)).
+
+---
+
 ## v0.33.0
 
 **Date:** 2026-12-07
