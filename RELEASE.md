@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.34.0
+
+**Date:** 2026-12-10
+**Previous release:** v0.33.2
+
+Moves to go-opcua v1.56.0 (was v1.55.2). No changes to commands or flags.
+
+### Changed
+
+- `--transport wss-uajson`: a connection keeps its session on one `opcua+uajson` WebSocket and sends its requests over it side by side, matched by their RequestHandle, instead of a WebSocket per request. Sessions and subscriptions (`watch`, `subscribe`) now work over wss-uajson with UA-.NETStandard 2.0.3 servers, which bind a session to its WebSocket. Such a server answers one request of a WebSocket at a time, so a command can wait behind a pending Publish up to its keep-alive time. A lost WebSocket fails the requests that were waiting, which are not sent again, and the session is restored on a new one ([go-opcua v1.56.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1560)).
+
+---
+
 ## v0.33.2
 
 **Date:** 2026-12-09
