@@ -22,11 +22,13 @@ measurements of one run, not guarantees.
 
 ## Platforms
 
-Releases carry binaries for linux/amd64, linux/arm64, linux/armv7,
-darwin/amd64, darwin/arm64, windows/amd64 and windows/arm64. CI runs the tests
-on Linux only; macOS and Windows binaries are built but not tested in CI. The PubSub multicast tests
-need UDP multicast on the host, and the IPv6 tests of `serve` need an IPv6
-loopback. Where those are missing the tests skip (see
+The release workflow (otfabric/.github go-binary-release) publishes archives
+for linux/amd64, linux/arm64, linux/armv7, darwin/amd64, darwin/arm64,
+windows/amd64 and windows/arm64; the assets of
+[v0.35.1](https://github.com/otfabric/opcuactl/releases/tag/v0.35.1) are those
+seven. CI runs the tests on Linux only: the macOS and Windows binaries are
+built, not tested. The PubSub multicast tests need UDP multicast on the host,
+and the IPv6 tests of `serve` need an IPv6 loopback. Where those are missing the tests skip (see
 [TESTING.md](TESTING.md)).
 
 ## What is verified against independent implementations

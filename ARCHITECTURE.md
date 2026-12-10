@@ -41,8 +41,11 @@ A command that changes something on the server asks for confirmation, or needs
 ## Long-running commands
 
 `monitor`, `alarms watch`, `discover watch-*`, `pubsub subscribe` and `serve`
-run until they are interrupted or their connection ends. The context of
-`rootContext` ends on SIGINT and SIGTERM. Each goroutine such a command starts
+run until they are interrupted or their connection ends. `Execute`
+(`root.go`) runs every command with a context that ends on SIGINT and
+SIGTERM; `rootContext` returns it. Some long-running commands also take
+their own `signal.NotifyContext` (`monitor.go`, `alarms.go`, `serve.go`, the
+`pubsub_*.go` commands). Each goroutine such a command starts
 ends with that context or with its subscription, and the leak checks in the
 tests ([TESTING.md](TESTING.md)) fail when one keeps running.
 

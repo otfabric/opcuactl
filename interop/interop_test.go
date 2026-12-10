@@ -45,35 +45,58 @@ const modelURI = "urn:otfabric:opcua-interop:model"
 // suite does not depend on how the host reaches published ports.
 var binDir string
 
-// dockerErr is set when Docker is not available; the tests then skip.
-var dockerErr error
+// dockerErr is set when Docker is not available: the tests skip, or fail
+// with OPCUACTL_REQUIRE_INTEROP=1. setupErr is set when Docker is there but
+// the binary could not be built: the tests fail.
+var dockerErr, setupErr error
 
 func TestMain(m *testing.M) {
-	arch, err := exec.Command("docker", "version", "--format", "{{.Server.Arch}}").Output()
+	var stderr bytes.Buffer
+	cmd := exec.Command("docker", "version", "--format", "{{.Server.Arch}}")
+	cmd.Stderr = &stderr
+	arch, err := cmd.Output()
 	if err != nil {
-		dockerErr = err
+		dockerErr = fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 		os.Exit(m.Run())
 	}
 	dir, err := os.MkdirTemp("", "opcuactl-interop-")
-	if err == nil {
-		// The container's user reads the binary through this directory.
-		err = os.Chmod(dir, 0o755)
-	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		setupErr = err
+		os.Exit(m.Run())
 	}
 	binDir = dir
-	build := exec.Command("go", "build", "-o", filepath.Join(dir, "opcuactl"), "..")
-	build.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+strings.TrimSpace(string(arch)), "CGO_ENABLED=0")
-	build.Stdout, build.Stderr = os.Stderr, os.Stderr
-	if err := build.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "build opcuactl:", err)
-		os.Exit(1)
-	}
+	setupErr = buildLinux(dir, goarch(strings.TrimSpace(string(arch))))
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+// goarch maps the architecture a Docker server reports to GOARCH; a
+// daemon may report the kernel's name (aarch64, x86_64).
+func goarch(arch string) string {
+	switch arch {
+	case "aarch64":
+		return "arm64"
+	case "x86_64":
+		return "amd64"
+	}
+	return arch
+}
+
+// buildLinux builds opcuactl for Linux and arch into dir, which the
+// container's user reads through a bind mount.
+func buildLinux(dir, arch string) error {
+	if err := os.Chmod(dir, 0o755); err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	build := exec.Command("go", "build", "-o", filepath.Join(dir, "opcuactl"), "..")
+	build.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0")
+	build.Stdout, build.Stderr = &out, &out
+	if err := build.Run(); err != nil {
+		return fmt.Errorf("build opcuactl for linux/%s: %w\n%s", arch, err, out.Bytes())
+	}
+	return nil
 }
 
 func image(adapter string) string {
@@ -107,6 +130,9 @@ func startServer(t *testing.T, adapter string) server {
 	if dockerErr != nil {
 		skipf(t, "docker not available: %v", dockerErr)
 	}
+	if setupErr != nil {
+		t.Fatal(setupErr)
+	}
 	fixtures, err := filepath.Abs("testdata")
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +156,10 @@ func startServer(t *testing.T, adapter string) server {
 	})
 	deadline := time.Now().Add(3 * time.Minute)
 	for exec.Command("docker", "exec", name, "test", "-f", "/run/opcua-interop/ready").Run() != nil {
+		state, err := exec.Command("docker", "inspect", "-f", "{{.State.Running}}", name).Output()
+		if err != nil || strings.TrimSpace(string(state)) != "true" {
+			t.Fatalf("%s: the server container stopped before it was ready (%v)", adapter, err)
+		}
 		if time.Now().After(deadline) {
 			t.Fatalf("%s: no readiness file after 3 minutes", adapter)
 		}
