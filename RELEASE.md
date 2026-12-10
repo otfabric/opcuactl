@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.35.1
+
+**Date:** 2026-12-10
+**Previous release:** v0.35.0
+
+Moves to go-opcua v1.57.3 (was v1.57.0) ([go-opcua v1.57.3](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1573), [v1.57.2](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1572)). No command, flag or output of opcuactl changes.
+
+### Changed
+
+- `serve`: an operation on a node that is deleted while the server decides about it, or while it carries it out, has the status of the service for a node that does not exist, not `Bad_UserAccessDenied`. That is `Bad_NodeIdUnknown` for Read, Write, HistoryRead, HistoryUpdate, the samples of data MonitoredItems, Query, BrowseNext and DeleteNodes; `Bad_ParentNodeIdInvalid` for the parent of AddNodes; `Bad_SourceNodeIdInvalid` and `Bad_TargetNodeIdInvalid` for AddReferences and DeleteReferences (OPC 10000-4 5.8, 5.11). A node that another node replaced meanwhile is still `Bad_UserAccessDenied`.
+
+---
+
 ## v0.35.0
 
 **Date:** 2026-12-10
