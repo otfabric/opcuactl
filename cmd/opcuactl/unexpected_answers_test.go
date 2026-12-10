@@ -126,8 +126,10 @@ func TestE2E_ViewFolders(t *testing.T) {
 	for _, r := range [][]string{{nid("B"), nid("V")}, {nid("B"), nid("A")}, {nid("A"), nid("B")}} {
 		mustRun(t, "nodes", "add-ref", r[0], r[1], "--ref", "Organizes", "--yes", "-e", s.url)
 	}
-	// In a view a node that two references lead to is listed once.
-	for _, ref := range []string{"Organizes", "HasComponent"} {
+	// In a view a node that two references lead to is listed once. Both
+	// may start at a View: Organizes (OPC 10000-3 7.11) and HasEventSource
+	// (7.17); HasComponent may not (7.7), and the server refuses it.
+	for _, ref := range []string{"Organizes", "HasEventSource"} {
 		mustRun(t, "nodes", "add-ref", nid("V"), nid("A"), "--ref", ref, "--yes", "-e", s.url)
 	}
 	if got := runJSON[[]model.View](t, "browse", "views", "-e", s.url); len(got) != 1 || got[0].NodeID != nid("V") {

@@ -59,7 +59,9 @@ Server (LDS), the servers registered with it.
 server with the multicast extension (LDS-ME) found on the subnet with mDNS.
 --capability keeps only servers that announce all given capabilities (for
 example DA, HD, AC, LDS), --start-record and --max-records page through a
-large table.
+large table: the server returns the records after --start-record (OPC
+10000-4 5.5.3.2), so the next page starts at the record id of the last one.
+Some servers (open62541 1.5.10) return that record again.
 
 Examples:
   opcuactl discover servers --endpoint opc.tcp://localhost:4840
@@ -87,7 +89,7 @@ Examples:
 	cmd.Flags().StringVar(&serverURI, "server-uri", "", "Filter by server URI")
 	cmd.Flags().StringVar(&locale, "locale", "", "Preferred locale")
 	cmd.Flags().StringArrayVar(&capabilities, "capability", nil, "With --on-network: only servers with this capability (repeatable, e.g. DA, HD, LDS)")
-	cmd.Flags().Uint32Var(&startRecord, "start-record", 0, "With --on-network: first record id to return")
+	cmd.Flags().Uint32Var(&startRecord, "start-record", 0, "With --on-network: return the records after this record id (0 = from the first)")
 	cmd.Flags().Uint32Var(&maxRecords, "max-records", 0, "With --on-network: maximum number of records (0 = no limit)")
 	return cmd
 }
