@@ -2,12 +2,19 @@
 # independent OPC UA servers of otfabric/opcua-interop (open62541, Eclipse
 # Milo, async-opcua, UA-.NETStandard, node-opcua, asyncua, open62541
 # Python). The images are pulled by digest from the release pinned in
-# interop/interop_test.go; nothing of opcua-interop is built here. Weekly
-# and on demand, like the e2e suite.
+# interop/interop_test.go; nothing of opcua-interop is built here. Weekly,
+# on demand, and on a pull request that changes the suite or the
+# dependencies (a go-opcua bump).
 name: Interop
 run-name: "Interop (${{ github.event_name }}) on ${{ github.ref_name }} by @${{ github.actor }}"
 
 on:
+  pull_request:
+    paths:
+      - "interop/**"
+      - ".github/workflows/interop.yml"
+      - "go.mod"
+      - "go.sum"
   schedule:
     - cron: "41 5 * * 1"
   workflow_dispatch:

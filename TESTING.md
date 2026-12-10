@@ -45,8 +45,9 @@ check fails its package when a goroutine is still running after the tests.
 that release's baseline fixture. For each server the suite checks ping,
 endpoint discovery, the NamespaceArray, scalar reads, browse, a write that is
 read back, and a method call. Override one image with
-`OPCUACTL_INTEROP_<ADAPTER>_IMAGE`. The Interop workflow runs the suite weekly
-and on demand on amd64 and arm64, with `OPCUACTL_REQUIRE_INTEROP=1`.
+`OPCUACTL_INTEROP_<ADAPTER>_IMAGE`. The Interop workflow runs the suite weekly,
+on demand, and on a pull request that changes `interop/`, `go.mod` or
+`go.sum`, on amd64 and arm64, with `OPCUACTL_REQUIRE_INTEROP=1`.
 
 ## Coverage
 
