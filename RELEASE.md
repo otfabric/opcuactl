@@ -1,5 +1,25 @@
 # opcuactl Releases
 
+## v0.35.0
+
+**Date:** 2026-12-10
+**Previous release:** v0.34.0
+
+Moves to go-opcua v1.57.0 (was v1.56.0), whose specification corrections change what a connection accepts and what `serve` refuses ([go-opcua v1.57.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1570)).
+
+### Changed
+
+- Connecting: the client compares only the endpoints of its transport in the GetEndpoints and CreateSession lists, and no longer their certificates (OPC 10000-4 5.7.2.2). A server that lists opc.https or opc.wss endpoints in only one of them, or whose endpoints carry other certificates than the chosen one, is no longer refused with `Bad_SecurityChecksFailed`.
+- `discover servers --on-network --start-record`: the help now says what the server does: it returns the records after that record id (OPC 10000-4 5.5.3.2), so the next page starts at the id of the last record; open62541 1.5.10 returns that record again.
+- `serve`: a CreateSession with a client nonce of fewer than 32 or more than 128 bytes is `Bad_NonceInvalid`; AddReferences (`nodes add-ref` against it) refuses references the NodeClasses of their ends do not allow (`Bad_ReferenceNotAllowed`, OPC 10000-3 7), for example HasComponent from a View; a TrimmedString with leading or trailing whitespace is `Bad_TypeMismatch`; SetTriggering links of a subscription are bounded; the Server object has `UrisVersion`, and the capabilities `MaxSelectClauseParameters` and `MaxWhereClauseParameters`.
+- `gds pull finish` / `wait` against a go-opcua GDS: FinishRequest must come from the client certificate that started the request (OPC 10000-12 7.9.5), else `Bad_UserAccessDenied`; their help says so.
+
+### Tests
+
+- `TestE2E_ViewFolders` adds HasEventSource as the second reference from its view instead of HasComponent, which a View may not be the source of.
+
+---
+
 ## v0.34.0
 
 **Date:** 2026-12-10

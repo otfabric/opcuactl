@@ -680,7 +680,7 @@ opcuactl discover servers [flags]
 | `--max-records` | `uint32` | With --on-network: maximum number of records (0 = no limit) |
 | `--on-network` |  | Use FindServersOnNetwork instead of FindServers |
 | `--server-uri` | `string` | Filter by server URI |
-| `--start-record` | `uint32` | With --on-network: first record id to return |
+| `--start-record` | `uint32` | With --on-network: return the records after this record id (0 = from the first) |
 
 ## opcuactl discover watch-endpoints
 

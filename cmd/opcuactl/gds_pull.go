@@ -936,6 +936,11 @@ for at most --wait-timeout (Part 12 §7.9.6).`
 		Short: short,
 		Long: long + `
 
+Use the client certificate (--certificate) that started the request: "the
+Client Certificate shall be the same as the one used to call
+StartSigningRequest or StartNewKeyPairRequest" (Part 12, FinishRequest), and a
+GDS that checks it answers another one with Bad_UserAccessDenied.
+
 --cert-out writes the certificate (PEM; DER for .der), --issuers-out the CA
 certificates. For a key pair the GDS generated, the private key goes to
 --key-out, or next to --cert-out with the extension .key; the GDS returns it
