@@ -22,6 +22,7 @@ import (
 	"github.com/otfabric/go-opcua/server"
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
+	"go.uber.org/goleak"
 )
 
 // cliExecEnv makes the test binary run opcuactl with the JSON-encoded
@@ -46,7 +47,9 @@ func TestMain(m *testing.M) {
 	// The test servers run without message security; the tests that need the
 	// refusal clear this.
 	_ = os.Setenv("OPCUACTL_INSECURE_NO_SECURITY", "true")
-	os.Exit(m.Run())
+	// Fails the package when a goroutine the tests started (a watch, a
+	// subscription, a test server) still runs after them.
+	goleak.VerifyTestMain(m)
 }
 
 // syncBuffer is a bytes.Buffer safe for a writing process and a reading
