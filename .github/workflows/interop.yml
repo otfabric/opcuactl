@@ -1,0 +1,44 @@
+# The interop suite (make interop): the opcuactl binary against the
+# independent OPC UA servers of otfabric/opcua-interop (open62541, Eclipse
+# Milo, async-opcua, UA-.NETStandard, node-opcua, asyncua, open62541
+# Python). The images are pulled by digest from the release pinned in
+# interop/interop_test.go; nothing of opcua-interop is built here. Weekly,
+# on demand, and on a pull request that changes the suite or the
+# dependencies (a go-opcua bump).
+name: Interop
+run-name: "Interop (${{ github.event_name }}) on ${{ github.ref_name }} by @${{ github.actor }}"
+
+on:
+  pull_request:
+    paths:
+      - "interop/**"
+      - ".github/workflows/interop.yml"
+      - "go.mod"
+      - "go.sum"
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    name: Interop (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Interop suite
+        env:
+          OPCUACTL_REQUIRE_INTEROP: "1"
+        run: make interop

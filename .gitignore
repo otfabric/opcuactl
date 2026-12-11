@@ -7,6 +7,7 @@
 *.csv
 *.json
 !/.otfabric/docsync.json
+!/interop/testdata/*.json
 *.log
 
 # Editor settings

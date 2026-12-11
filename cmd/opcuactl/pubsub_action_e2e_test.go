@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	"github.com/otfabric/go-opcua/server"
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/model"
+	"go.uber.org/goleak"
 )
 
 // cliExecEnv makes the test binary run opcuactl with the JSON-encoded
@@ -46,7 +48,19 @@ func TestMain(m *testing.M) {
 	// The test servers run without message security; the tests that need the
 	// refusal clear this.
 	_ = os.Setenv("OPCUACTL_INSECURE_NO_SECURITY", "true")
-	os.Exit(m.Run())
+	// Fails the package when a goroutine the tests started (a watch, a
+	// subscription, a test server) still runs after them. Idle keep-alive
+	// connections of the HTTPS transport tests are closed first: they are
+	// pooled, not leaked. goleak.Find retries while goroutines wind down.
+	code := m.Run()
+	if code == 0 {
+		http.DefaultTransport.(*http.Transport).CloseIdleConnections()
+		if err := goleak.Find(); err != nil {
+			fmt.Fprintf(os.Stderr, "goroutines still running after the tests: %v\n", err)
+			code = 1
+		}
+	}
+	os.Exit(code)
 }
 
 // syncBuffer is a bytes.Buffer safe for a writing process and a reading

@@ -1,4 +1,4 @@
-.PHONY: help all run fmt lint lint-ci vet test check build build-all release-all install clean vuln e2e coverage-check coverage-merged-check coverage-pkg-check fuzz docs-check
+.PHONY: help all run fmt lint lint-ci vet test check build build-all release-all install clean vuln e2e interop coverage-check coverage-merged-check coverage-pkg-check fuzz docs-check
 
 help: ## This help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,6 +57,8 @@ lint-ci: ## Run golangci-lint (install: go install github.com/golangci/golangci-
 vet: ## Run go vet on project packages
 	@echo "Running go vet"
 	@go vet ./...
+	@go vet -tags e2e ./e2e/...
+	@GOOS=linux go vet -tags interop ./interop
 
 test: ## Run unit tests with race detector
 	@echo "Running unit tests (race detector)"
@@ -145,6 +147,9 @@ e2e: ## Build the binary and run the e2e suite against it
 	@mkdir -p bin
 	@go build $(LDFLAGS) -o bin/opcuactl $(APP_SRC)
 	@OPCUACTL_E2E_BIN=$(CURDIR)/bin/opcuactl OPCUACTL_E2E_VERSION=$(VERSION) go test -count=1 -tags=e2e ./e2e/...
+
+interop: ## Run the binary against the independent OPC UA servers of opcua-interop (Docker)
+	@go test -tags interop -p 1 -count=1 -timeout 30m -v ./interop
 
 install: build ## Install the built binary to /usr/local/bin
 	@echo "Installing $(APP_NAME) to /usr/local/bin"
