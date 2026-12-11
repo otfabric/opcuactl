@@ -1,5 +1,19 @@
 # opcuactl Releases
 
+## v0.37.0
+
+**Date:** 2026-12-11
+**Previous release:** v0.36.0
+
+Moves to go-opcua v1.59.1 (was v1.58.0) ([go-opcua v1.59.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1590), [v1.59.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1591)). No command, flag or output of opcuactl changes.
+
+### Changed
+
+- `serve`: the events of the server — the start event of Demo, the LevelAlarm transitions, audit events and ConditionRefresh — are delivered after the call that made them, in the order they were made, by a dispatcher of the server. A client may get one after the call that caused it returned.
+- `serve`: a MonitoredItem of events, the event history of Demo and a PubSub subscription get the events made after they were created or enabled.
+
+---
+
 ## v0.36.0
 
 **Date:** 2026-12-11
