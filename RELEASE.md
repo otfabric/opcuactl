@@ -5,7 +5,7 @@
 **Date:** 2026-12-11
 **Previous release:** v0.36.0
 
-Moves to go-opcua v1.59.1 (was v1.58.0) ([go-opcua v1.59.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1590), [v1.59.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1591)). No command, flag or output of opcuactl changes.
+Moves to go-opcua v1.59.2 (was v1.58.0) ([go-opcua v1.59.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1590), [v1.59.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1591), [v1.59.2](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1592)). No command, flag or output of opcuactl changes.
 
 ### Changed
 
