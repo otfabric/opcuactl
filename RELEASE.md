@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.38.0
+
+**Date:** 2026-12-11
+**Previous release:** v0.37.0
+
+Moves to go-opcua v1.60.0 (was v1.59.2) ([go-opcua v1.60.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1600)). No command, flag or output of opcuactl changes.
+
+### Changed
+
+- `serve`: the audit events the server generates are not dropped for the bound of the undelivered events, and the requests of audited services wait for room for their audit records instead of losing them.
+
+---
+
 ## v0.37.0
 
 **Date:** 2026-12-11
