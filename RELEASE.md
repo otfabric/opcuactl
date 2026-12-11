@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.36.0
+
+**Date:** 2026-12-11
+**Previous release:** v0.35.1
+
+Moves to go-opcua v1.58.0 (was v1.57.3) ([go-opcua v1.58.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1580)). No command, flag or output of opcuactl changes.
+
+### Changed
+
+- `serve`: GeneralModelChangeEvents, SemanticChangeEvents and the ModelChangeEvents of Views are delivered after the change, in the order the changes were made, by a dispatcher of the server, no longer on the goroutine of the change. A client may get one after the call that made the change returned. Under a burst the changes not yet delivered are merged per source, and past the bounds a BaseModelChangeEvent without Changes tells the client to read the address space again (OPC 10000-3 9.32.5).
+
+---
+
 ## v0.35.1
 
 **Date:** 2026-12-10
