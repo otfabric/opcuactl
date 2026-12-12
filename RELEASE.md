@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.39.0
+
+**Date:** 2026-12-12
+**Previous release:** v0.38.0
+
+Moves to go-opcua v1.61.0 (was v1.60.0) ([go-opcua v1.61.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1610)). No command or flag of opcuactl changes.
+
+### Changed
+
+- The log records of the client and of `serve` are written by a goroutine of the logger, after the call that logged them and in order: on stderr they may appear slightly after other output. A log handler that blocks no longer holds up requests; records that do not fit its queue are dropped and counted.
+
+---
+
 ## v0.38.0
 
 **Date:** 2026-12-11
