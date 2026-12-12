@@ -42,8 +42,18 @@ func (r *sessionRecorder) OnSessionActivated(info server.SessionInfo) {
 	r.mu.Unlock()
 }
 
-// reset forgets what was recorded and returns it.
+// reset forgets what was recorded and returns it. The SessionObserver is told
+// after the activations: it waits, at most 10 s, until there is one for each
+// ActivateSession request.
 func (r *sessionRecorder) reset() (activateRequests int32, modes []ua.MessageSecurityMode) {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		r.mu.Lock()
+		n := len(r.modes)
+		r.mu.Unlock()
+		if n >= int(r.activateRequests.Load()) {
+			break
+		}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	modes, r.modes = r.modes, nil
