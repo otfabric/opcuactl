@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.40.0
+
+**Date:** 2026-12-12
+**Previous release:** v0.39.0
+
+Moves to go-opcua v1.62.0 (was v1.61.0) ([go-opcua v1.62.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1620)). No command or flag of opcuactl changes.
+
+### Changed
+
+- `serve`: a client whose access decision a concurrent change of Roles, permissions, Nodes or Method handlers overtook gets a single `Bad_UserAccessDenied` (or the status of a deleted Node) instead of the decision being made again; it retries the operation.
+
+---
+
 ## v0.39.0
 
 **Date:** 2026-12-12
