@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.41.0
+
+**Date:** 2026-12-12
+**Previous release:** v0.40.0
+
+Moves to go-opcua v1.63.0 (was v1.62.0) ([go-opcua v1.63.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1630)). No command or flag of opcuactl changes; `serve` registers no serial Methods of its own.
+
+---
+
 ## v0.40.0
 
 **Date:** 2026-12-12
