@@ -1,5 +1,18 @@
 # opcuactl Releases
 
+## v0.42.0
+
+**Date:** 2026-12-12
+**Previous release:** v0.41.0
+
+Moves to go-opcua v1.64.0 (was v1.63.0) ([go-opcua v1.64.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1640)). No command or flag of opcuactl changes.
+
+### Changed
+
+- `serve --log-clients`: the records of client connections and sessions are written after the events, in their order, by a goroutine of the server; a slow log no longer holds up a client. They may appear slightly after other output.
+
+---
+
 ## v0.41.0
 
 **Date:** 2026-12-12

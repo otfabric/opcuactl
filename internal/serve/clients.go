@@ -12,8 +12,8 @@ import (
 )
 
 // clientLog logs the connections, sessions and refused requests of the
-// clients (server.SessionObserver). The server calls it synchronously; a
-// slog handler writing to stderr does not block for long.
+// clients (server.SessionObserver). The server calls it after the events, in
+// order, on a goroutine of its own; a slow handler holds up no client.
 type clientLog struct {
 	log *slog.Logger
 }
