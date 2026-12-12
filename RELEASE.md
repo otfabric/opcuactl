@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.43.0
+
+**Date:** 2026-12-12
+**Previous release:** v0.42.0
+
+Moves to go-opcua v1.65.0 (was v1.64.0) ([go-opcua v1.65.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1650)). No command, flag or behaviour of opcuactl changes: the Variables of `serve` store their values.
+
+---
+
 ## v0.42.0
 
 **Date:** 2026-12-12
