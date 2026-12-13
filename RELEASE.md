@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.46.0
+
+**Date:** 2026-12-13
+**Previous release:** v0.45.0
+
+Moves to go-opcua v1.68.0 (was v1.67.0) ([go-opcua v1.68.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1680)). No command, flag or behaviour of opcuactl changes: `serve` adds no file system.
+
+---
+
 ## v0.45.0
 
 **Date:** 2026-12-13
