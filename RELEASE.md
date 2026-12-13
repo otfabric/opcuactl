@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.48.0
+
+**Date:** 2026-12-13
+**Previous release:** v0.47.0
+
+Moves to go-opcua v1.70.0 (was v1.69.0) ([go-opcua v1.70.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1700)). The namespaces `serve` reports come from `Server.NamespaceURIs`, the names the server keeps, instead of asking each namespace; the list is the same. No command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.47.0
 
 **Date:** 2026-12-13
