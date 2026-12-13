@@ -413,13 +413,7 @@ func (s *Server) DemoNamespace() (uri string, index uint16, ok bool) {
 }
 
 // Namespaces returns the URIs of the namespaces of the server, by index.
-func (s *Server) Namespaces() []string {
-	var out []string
-	for _, ns := range s.srv.Namespaces() {
-		out = append(out, ns.Name())
-	}
-	return out
-}
+func (s *Server) Namespaces() []string { return s.srv.NamespaceURIs() }
 
 // shortPolicy returns the name of a security policy URI.
 func shortPolicy(uri string) string {
