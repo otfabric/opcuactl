@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.49.1
+
+**Date:** 2026-12-14
+**Previous release:** v0.49.0
+
+Moves to go-opcua v1.71.1 (was v1.71.0) ([go-opcua v1.71.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1711)): a go-opcua server with push management opens the TrustList files of its certificate groups without the lock of push management. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.49.0
 
 **Date:** 2026-12-14
