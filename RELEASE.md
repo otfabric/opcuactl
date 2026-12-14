@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.55.0
+
+Moves to go-opcua v1.78.0 (was v1.77.0) ([go-opcua v1.78.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1780)): the PubSub runtime asks the FieldMetaDataResolver, the default Security Key Services and the NamespaceArray before it takes its lock. opcuactl sets none of them; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.55.0
 
 **Date:** 2026-12-14
