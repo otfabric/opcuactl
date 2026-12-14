@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.54.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.53.0
+
+Moves to go-opcua v1.76.0 (was v1.75.0) ([go-opcua v1.76.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1760)): a go-opcua server samples the MonitoredItems of its own Nodes after the change, on another goroutine. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.53.0
 
 **Date:** 2026-12-14
