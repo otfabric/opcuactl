@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.50.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.49.1
+
+Moves to go-opcua v1.72.0 (was v1.71.1) ([go-opcua v1.72.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1720)): a go-opcua server with PubSub runs its PubSub configuration changes in a reservation instead of under a lock, and a call that waits for another change ends its wait with its context. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.49.1
 
 **Date:** 2026-12-14
