@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.49.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.48.1
+
+Moves to go-opcua v1.71.0 (was v1.70.1) ([go-opcua v1.71.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1710)): a TrustList that a go-opcua server serves with `ServeTrustList` answers a call that meets another one it cannot run with with `Bad_TooManyOperations` instead of waiting. opcuactl serves no such TrustList; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.48.1
 
 **Date:** 2026-12-14
