@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.54.1
+
+**Date:** 2026-12-14
+**Previous release:** v0.54.0
+
+Moves to go-opcua v1.76.1 (was v1.76.0) ([go-opcua v1.76.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1761)): the HTTPS transport of a go-opcua server closes its connections without the lock of its connection limit. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.54.0
 
 **Date:** 2026-12-14
