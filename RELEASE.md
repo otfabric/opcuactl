@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.48.1
+
+**Date:** 2026-12-14
+**Previous release:** v0.48.0
+
+Moves to go-opcua v1.70.1 (was v1.70.0) ([go-opcua v1.70.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1701)): a NodeSet import calls the namespace it adds nodes to without a lock of the server. No command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.48.0
 
 **Date:** 2026-12-13
