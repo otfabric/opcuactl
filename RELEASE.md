@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.55.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.54.1
+
+Moves to go-opcua v1.77.0 (was v1.76.1) ([go-opcua v1.77.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1770)): the PubSub runtime calls its `WithTransportConfig` and `WithKeyCredentials` hooks without its lock, with a copy of the configuration of the connection. The hook of `opcuactl pubsub action` only sets the transport configuration it is given from the flags, so no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.54.1
 
 **Date:** 2026-12-14
