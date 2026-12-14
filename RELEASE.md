@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.53.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.52.0
+
+Moves to go-opcua v1.75.0 (was v1.74.0) ([go-opcua v1.75.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1750)): a go-opcua server reserves the Value of a Variable from its read to its write instead of locking it, and a write that waits for another ends its wait with its context. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.52.0
 
 **Date:** 2026-12-14
