@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.51.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.50.0
+
+Moves to go-opcua v1.73.0 (was v1.72.0) ([go-opcua v1.73.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1730)): a go-opcua server with managed KeyCredentials reserves their changes instead of locking them, and a KeyCredential Method that waits for another one ends its wait with its context. opcuactl runs no such server; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.50.0
 
 **Date:** 2026-12-14
