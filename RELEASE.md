@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.52.0
+
+**Date:** 2026-12-14
+**Previous release:** v0.51.0
+
+Moves to go-opcua v1.74.0 (was v1.73.0) ([go-opcua v1.74.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1740)): a go-opcua server calls its ServerMetrics without the lock of the requests, for different requests concurrently. opcuactl runs no such server outside its tests, whose metrics are safe for concurrent use; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.51.0
 
 **Date:** 2026-12-14
