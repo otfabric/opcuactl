@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.5
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.4
+
+Moves to go-opcua v1.82.0 (was v1.81.0) ([go-opcua v1.82.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1820)): the Close of a PubSub runtime waits at most 10 seconds for its goroutines and transports. `opcuactl pubsub action`, `call` and `respond` close their runtime at exit and ignore its error, so a transport that does not close no longer holds the command past that. No command or flag changes.
+
+---
+
 ## v0.56.4
 
 **Date:** 2026-12-15
