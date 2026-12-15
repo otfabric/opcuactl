@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.2
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.1
+
+Moves to go-opcua v1.79.0 (was v1.78.2) ([go-opcua v1.79.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1790)): the PubSub runtime gives received DataSets to the DataSetHandlers on a bounded goroutine per reader. opcuactl sets no DataSetHandler; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.56.1
 
 **Date:** 2026-12-15
