@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.6
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.5
+
+Moves to go-opcua v1.92.0 (was v1.82.0) ([go-opcua v1.92.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1920)): the callback-isolation releases v1.83.0 to v1.92.0. In them, the stores of the RoleSet, Push Management, the PubSub configuration, the GDS and UAFX are called without the library's locks, and their waits are bounded. opcuactl configures none of these stores. A server that opcuactl talks to may now answer a configuration or certificate change made while another is being written with Bad_ServerTooBusy instead of making it wait; opcuactl reports that status as before. No command or flag changes.
+
+---
+
 ## v0.56.5
 
 **Date:** 2026-12-15
