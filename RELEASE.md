@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.3
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.2
+
+Moves to go-opcua v1.80.0 (was v1.79.0) ([go-opcua v1.80.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1800)): the PubSub runtime calls the TargetWriter on a write lane per reader with a deadline. opcuactl sets no TargetWriter; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.56.2
 
 **Date:** 2026-12-15
