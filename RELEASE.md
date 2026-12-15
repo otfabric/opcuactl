@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.4
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.3
+
+Moves to go-opcua v1.81.0 (was v1.80.0) ([go-opcua v1.81.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1810)): the PubSub runtime reads the DataSource outside the lock of its publish cycle, with a deadline. opcuactl sets no DataSource; no command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.56.3
 
 **Date:** 2026-12-15
