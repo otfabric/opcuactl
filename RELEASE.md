@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.1
+
+**Date:** 2026-12-15
+**Previous release:** v0.56.0
+
+Moves to go-opcua v1.78.2 (was v1.78.0) ([go-opcua v1.78.1](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1781), [v1.78.2](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1782)): the PubSub runtime encodes the JSON Action announcements and asks the KeySources of its replay check without its locks. No command, flag or behaviour of opcuactl changes.
+
+---
+
 ## v0.56.0
 
 **Date:** 2026-12-14
