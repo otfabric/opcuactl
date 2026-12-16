@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.8
+
+**Date:** 2026-12-16
+**Previous release:** v0.56.7
+
+Moves to go-opcua v1.94.0 (was v1.93.0) ([go-opcua v1.94.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1940)): the library runs application code (key sources, codecs, observers and access decisions) off its own locks and workers, with deadlines. The key sources opcuactl uses are the library's own and are called as before. A structure value given as JSON (`write`, `call`) now loads the DataTypes of the server it needs before each decode, not from inside the decoder, so a slow server is not cut off by the one-second deadline of the library's type lookup. No command or flag changes.
+
+---
+
 ## v0.56.7
 
 **Date:** 2026-12-16
