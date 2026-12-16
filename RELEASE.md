@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.7
+
+**Date:** 2026-12-16
+**Previous release:** v0.56.6
+
+Moves to go-opcua v1.93.0 (was v1.92.0) ([go-opcua v1.93.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1930)): the client sends no request while a lock of the client is held, and its waits end with their context. The notifications of a subscription now wait in a bounded queue of the library; when a consumer falls behind, the client suspends publishing on the server until it catches up, instead of the publish loop waiting. `opcuactl monitor` and `opcuactl alarms` read their notifications as they arrive, so they are not suspended in normal use. No command or flag changes.
+
+---
+
 ## v0.56.6
 
 **Date:** 2026-12-15
