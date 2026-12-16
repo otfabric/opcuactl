@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/otfabric/go-opcua"
 	"github.com/otfabric/go-opcua/ua"
@@ -78,10 +79,6 @@ func (in *structInput) value(ctx context.Context, c *opcua.Client, node *ua.Node
 // one, names it as UaTypeId (Part 6 §5.4.2.16).
 func structureValue(ctx context.Context, c *opcua.Client, dataType *ua.NodeID, list []map[string]json.RawMessage, array bool) (any, error) {
 	var loadErr error
-	load := func(n *ua.NodeID) *ua.DynamicTypes {
-		loadErr = errors.Join(loadErr, c.LoadDataTypes(ctx, n))
-		return c.DynamicTypes()
-	}
 	out := make([]*ua.ExtensionObject, len(list))
 	for i, m := range list {
 		if _, ok := m["UaTypeId"]; !ok {
@@ -91,8 +88,8 @@ func structureValue(ctx context.Context, c *opcua.Client, dataType *ua.NodeID, l
 			m["UaTypeId"] = b
 		}
 		b, _ := json.Marshal(m)
-		eo := new(ua.ExtensionObject)
-		if err := ua.DecodeJSON(b, eo, ua.WithDynamicTypes(load)); err != nil {
+		eo, err := decodeLoading(ctx, c, b, &loadErr)
+		if err != nil {
 			if loadErr != nil {
 				return nil, exitCodef(exitProtocol, "%w (%w)", err, loadErr)
 			}
@@ -108,6 +105,49 @@ func structureValue(ctx context.Context, c *opcua.Client, dataType *ua.NodeID, l
 		return out, nil
 	}
 	return out[0], nil
+}
+
+// maxTypeLoads bounds the rounds of decodeLoading: each loads the
+// DataTypes a decode asked for, with those they depend on.
+const maxTypeLoads = 8
+
+// decodeLoading decodes the JSON structure b with the DataTypes of the
+// server. The library asks its WithDynamicTypes function on a goroutine of
+// its own, with a deadline: the function only records the DataTypes asked
+// for, which are loaded here, outside it, before the decode is tried again.
+// The errors of the loads are joined into loadErr.
+func decodeLoading(ctx context.Context, c *opcua.Client, b []byte, loadErr *error) (*ua.ExtensionObject, error) {
+	loaded := map[string]bool{}
+	for round := 0; ; round++ {
+		var mu sync.Mutex
+		var asked []*ua.NodeID
+		lookup := func(n *ua.NodeID) *ua.DynamicTypes {
+			mu.Lock()
+			asked = append(asked, n)
+			mu.Unlock()
+			return c.DynamicTypes()
+		}
+		eo := new(ua.ExtensionObject)
+		err := ua.DecodeJSON(b, eo, ua.WithDynamicTypes(lookup))
+		if err == nil {
+			return eo, nil
+		}
+		mu.Lock()
+		todo := asked
+		mu.Unlock()
+		more := false
+		for _, n := range todo {
+			if n == nil || loaded[n.String()] {
+				continue
+			}
+			loaded[n.String()] = true
+			more = true
+			*loadErr = errors.Join(*loadErr, c.LoadDataTypes(ctx, n))
+		}
+		if !more || round+1 >= maxTypeLoads {
+			return nil, err
+		}
+	}
 }
 
 // isStructure reports whether the server has a StructureDefinition of dataType.
