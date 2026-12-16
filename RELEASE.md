@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.9
+
+**Date:** 2026-12-16
+**Previous release:** v0.56.8
+
+Moves to go-opcua v1.95.0 (was v1.94.0) ([go-opcua v1.95.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1950)): a server of the library asks the NameSpaces, value functions and service handlers of the application off its own locks and its shared sampler, with deadlines. The demo server of `opcuactl serve` uses the library's own NodeNameSpace and fixed values, so it serves as before. No command or flag changes.
+
+---
+
 ## v0.56.8
 
 **Date:** 2026-12-16
