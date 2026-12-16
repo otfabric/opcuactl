@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.8
+
+**Date:** 2026-12-16
+**Previous release:** v0.56.7
+
+Moves to go-opcua v1.94.0 (was v1.93.0) ([go-opcua v1.94.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1940)): the library runs application code (key sources, codecs, observers and access decisions) off its own locks and workers, with deadlines. opcuactl registers no such code, so the commands behave as before. No command or flag changes.
+
+---
+
 ## v0.56.7
 
 **Date:** 2026-12-16
