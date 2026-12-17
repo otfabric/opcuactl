@@ -1,5 +1,16 @@
 # opcuactl Releases
 
+## v0.57.1
+
+**Date:** 2026-12-17
+**Previous release:** v0.57.0
+
+### Fixed
+
+- go-opcua v1.96.3 (was v1.96.0): `monitor server` could fail to connect with Bad_SessionIdInvalid when the server reported the state Shutdown at the first state read, which went out while the connection still read the namespace table; the state is now read only once the connection is established. v1.96.1 and v1.96.2 change documentation and tests only.
+
+---
+
 ## v0.57.0
 
 **Date:** 2026-12-17
