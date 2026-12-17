@@ -52,7 +52,7 @@ func eventList(values ...string) *opcua.PublishNotificationData {
 }
 
 func TestStreamNotifications(t *testing.T) {
-	closed := make(chan struct{})
+	closed := make(chan string)
 	close(closed)
 	ended := make(chan time.Time)
 	close(ended)
@@ -106,6 +106,36 @@ func TestStreamNotifications(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("delivery failed", func(t *testing.T) {
+		lost, _, onDelivery := streamLoss()
+		onDelivery(opcua.DeliveryEvent{State: opcua.DeliveryFailed})
+		var err error
+		captureStderr(t, func() { err = streamNotifications(context.Background(), nil, lost, queue(0), "x", never) })
+		if got := ExitCode(err); got != exitTransport || !strings.Contains(err.Error(), lostDelivery) {
+			t.Fatalf("exit %d (%v)", got, err)
+		}
+	})
+}
+
+// TestStreamLoss: the first loss is sent once, then the channel is closed;
+// other states and delivery events end nothing.
+func TestStreamLoss(t *testing.T) {
+	lost, onState, onDelivery := streamLoss()
+	onState(opcua.Connected)
+	onDelivery(opcua.DeliveryEvent{State: opcua.DeliverySuspended})
+	select {
+	case why := <-lost:
+		t.Fatalf("ended: %q", why)
+	default:
+	}
+	onState(opcua.Disconnected)
+	onDelivery(opcua.DeliveryEvent{State: opcua.DeliveryFailed})
+	if why := <-lost; why != lostConnection {
+		t.Fatalf("got %q", why)
+	}
+	if why, ok := <-lost; ok {
+		t.Fatalf("second value %q", why)
+	}
 }
 
 func TestValuePrinter(t *testing.T) {

@@ -210,8 +210,8 @@ OPCUAServer@PUT4  urn:PUT4:WAGO:WAGO%20750-8102%20PFC100%202ETH%20RS%20T:OPCUA:S
 ```console
 $ opcuactl discover endpoints "${CONN[@]}"
 
-ENDPOINT URL         SECURITY POLICY  SECURITY MODE            LEVEL  CERT  TOKEN TYPES
-opc.tcp://PUT4:4840  None             MessageSecurityModeNone  0      no    UserTokenTypeAnonymous, UserTokenTypeUserName
+ENDPOINT URL         TRANSPORT  SECURITY POLICY  SECURITY MODE            LEVEL  CERT  TOKEN TYPES
+opc.tcp://PUT4:4840  opc.tcp    None             MessageSecurityModeNone  0      no    UserTokenTypeAnonymous, UserTokenTypeUserName
 ```
 
 ### Discover Endpoints — Best
@@ -219,8 +219,8 @@ opc.tcp://PUT4:4840  None             MessageSecurityModeNone  0      no    User
 ```console
 $ opcuactl discover endpoints "${CONN[@]}" --best
 
-ENDPOINT URL         SECURITY POLICY  SECURITY MODE            LEVEL
-opc.tcp://PUT4:4840  None             MessageSecurityModeNone  0
+ENDPOINT URL         TRANSPORT  SECURITY POLICY  SECURITY MODE            LEVEL
+opc.tcp://PUT4:4840  opc.tcp    None             MessageSecurityModeNone  0
 ```
 
 > **`--best`** selects the endpoint with the highest security level. On servers that only offer `None/None` this returns the single available endpoint.
@@ -254,7 +254,7 @@ $ opcuactl discover endpoints "${CONN[@]}" -v -f json --pretty
 ]
 ```
 
-> **Verbose mode** adds `applicationUri`, `certThumbprint` (SHA-256, when a certificate is present), and `urlMismatch` fields. The URL mismatch here shows that we connected to `109.166.142.215` but the server advertises its endpoint as `PUT4` — a common situation with PLCs that use hostnames internally.
+> **Verbose mode** adds `applicationUri`, `certThumbprint` (the SHA-1 thumbprint, 40 upper-case hex digits, when a certificate is present), and `urlMismatch` fields. The URL mismatch here shows that we connected to `109.166.142.215` but the server advertises its endpoint as `PUT4` — a common situation with PLCs that use hostnames internally.
 
 ---
 
@@ -1655,11 +1655,11 @@ The WAGO PLC above offers none of these, so the outputs below were captured agai
 ```console
 $ opcuactl discover endpoints -e opc.tcp://localhost:52812
 
-ENDPOINT URL               SECURITY POLICY      SECURITY MODE                      LEVEL  CERT  TOKEN TYPES
-opc.tcp://localhost:52812  None                 MessageSecurityModeNone            1      yes   UserTokenTypeAnonymous
-opc.tcp://localhost:52812  Basic256Sha256       MessageSecurityModeSignAndEncrypt  33     yes   UserTokenTypeAnonymous
-opc.tcp://localhost:52812  ECC_nistP256         MessageSecurityModeSignAndEncrypt  63     yes   UserTokenTypeAnonymous
-opc.tcp://localhost:52812  ECC_nistP256_AesGcm  MessageSecurityModeSignAndEncrypt  83     yes   UserTokenTypeAnonymous
+ENDPOINT URL               TRANSPORT  SECURITY POLICY      SECURITY MODE                      LEVEL  CERT  TOKEN TYPES
+opc.tcp://localhost:52812  opc.tcp    None                 MessageSecurityModeNone            1      yes   UserTokenTypeAnonymous
+opc.tcp://localhost:52812  opc.tcp    Basic256Sha256       MessageSecurityModeSignAndEncrypt  33     yes   UserTokenTypeAnonymous
+opc.tcp://localhost:52812  opc.tcp    ECC_nistP256         MessageSecurityModeSignAndEncrypt  63     yes   UserTokenTypeAnonymous
+opc.tcp://localhost:52812  opc.tcp    ECC_nistP256_AesGcm  MessageSecurityModeSignAndEncrypt  83     yes   UserTokenTypeAnonymous
 ```
 
 With an ECDSA P-256 client certificate, `--best` and `auto` pick the strongest endpoint that key can use:
@@ -1667,8 +1667,8 @@ With an ECDSA P-256 client certificate, `--best` and `auto` pick the strongest e
 ```console
 $ opcuactl discover endpoints -e opc.tcp://localhost:52812 --best --cert client-ecc.pem --key client-ecc.key
 
-ENDPOINT URL               SECURITY POLICY      SECURITY MODE                      LEVEL
-opc.tcp://localhost:52812  ECC_nistP256_AesGcm  MessageSecurityModeSignAndEncrypt  83
+ENDPOINT URL               TRANSPORT  SECURITY POLICY      SECURITY MODE                      LEVEL
+opc.tcp://localhost:52812  opc.tcp    ECC_nistP256_AesGcm  MessageSecurityModeSignAndEncrypt  83
 ```
 
 ```console

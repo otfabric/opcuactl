@@ -85,6 +85,7 @@ func TestTrustOptions(t *testing.T) {
 		{"skip verify", Config{InsecureSkipVerify: true, OnUntrusted: OnUntrustedAsk}, 1},
 		{"accept", Config{OnUntrusted: OnUntrustedAccept}, 1},
 		{"ask", Config{OnUntrusted: OnUntrustedAsk}, 1},
+		{"ask with a timeout", Config{OnUntrusted: OnUntrustedAsk, Timeout: time.Minute}, 2},
 		{"session", Config{Locales: []string{"en"}, SessionTimeout: time.Minute, SessionKeepAlive: &keepAlive, DecodeTypes: true}, 4},
 	} {
 		if got := n(c.cfg); got != c.want {

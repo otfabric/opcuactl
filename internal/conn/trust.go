@@ -90,6 +90,11 @@ func (cfg *Config) trustOptions() ([]opcua.Option, error) {
 		opts = append(opts, opcua.InsecureAcceptAnyValidCertificate())
 	case cfg.OnUntrusted == OnUntrustedAsk:
 		opts = append(opts, opcua.OnUntrustedCertificate(cfg.askUntrusted()))
+		// The answer may take as long as the connection may (--timeout),
+		// not only the library's default of 30 s.
+		if cfg.Timeout > 0 {
+			opts = append(opts, opcua.UntrustedCertificateWait(cfg.Timeout))
+		}
 	}
 	return opts, nil
 }

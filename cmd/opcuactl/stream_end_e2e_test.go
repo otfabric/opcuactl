@@ -50,7 +50,7 @@ func TestStreamNotificationsStatusChange(t *testing.T) {
 			var err error
 			// After the three, a closed lost channel ends a stream that
 			// went on.
-			lost := make(chan struct{})
+			lost := make(chan string)
 			handle := func(*opcua.PublishNotificationData) bool {
 				seen++
 				if len(ch) == 0 {

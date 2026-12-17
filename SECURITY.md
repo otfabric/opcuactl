@@ -37,7 +37,7 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 - **Obsolete policies** (Basic128Rsa15, Basic256) rely on SHA-1 and are refused unless `--allow-obsolete-policy` names the policy; `auto` does not choose one
 - **`--security-policy auto` and `--security-mode auto` select from the GetEndpoints answer**, which the server sends without security, as an explicit `--security-policy` without `--server-cert` does. Over the secured channel opcuactl compares that answer with the endpoints of CreateSession and refuses a server whose lists differ before it activates a session (exit 4, `BadSecurityChecksFailed`). `--security-policy`, `--security-mode` and `--server-cert` together do not use GetEndpoints
 - **Do not use `--insecure-skip-verify`** in production — it disables server certificate validation
-- **Size the limits of `serve`** to the clients you expect with `--max-sessions`, `--max-subscriptions` and `--max-subscriptions-per-session`: a client can open sessions before it logs in, so the limits bound what an unauthenticated client can tie up
+- **Size the limits of `serve`** to the clients you expect with `--max-sessions`, `--max-subscriptions` and `--max-subscriptions-per-session`: a client can open sessions before it logs in, so the limits bound what an unauthenticated client can tie up. One client address (IPv4, or an IPv6 /64) gets an eighth of `--max-sessions`, at least 1, so one address cannot take all sessions
 
 ### Credential Handling
 
@@ -82,5 +82,5 @@ We will acknowledge your report within 48 hours and aim to provide a fix or miti
 
 - `opcuactl` writes all data to stdout and all errors to stderr
 - Text and table output show the control characters of a string from a server or the network as escapes (`\x1b`, `\r`, `\n`, `\u202e`), on stdout and in messages on stderr, so a terminal shows the characters the string holds. JSON, JSONL, YAML and CSV output keep the value as it is: escape it before you print it to a terminal
-- Recursive walks (`browse tree`, `find`, `get vars --recursive`, `export`) visit each node once stop after `--max-nodes` nodes (default 100000) with the output so far and exit 7, and end after `--walk-timeout` (default 10m) with exit 5
+- Recursive walks (`browse tree`, `find`, `get vars --recursive`, `export`) visit each node once, stop after `--max-nodes` nodes (default 100000) with the output so far and exit 7, and end after `--walk-timeout` (default 10m) with exit 5
 - Be cautious when redirecting output to files in shared environments, as OPC UA node values may contain sensitive operational data

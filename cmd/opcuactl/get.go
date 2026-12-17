@@ -130,11 +130,7 @@ Examples:
 				return nil
 			}
 
-			showTS := timestamps
-			if timestampsToReturn != "neither" && (timestampsToReturn == "source" || timestampsToReturn == "server" || timestampsToReturn == "both") {
-				showTS = true
-			}
-			return outputValues(newWriter(), nodeIDs, resp.Results, showTS)
+			return outputValues(newWriter(), nodeIDs, resp.Results, timestamps)
 		},
 	}
 

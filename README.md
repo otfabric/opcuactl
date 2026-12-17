@@ -1218,10 +1218,10 @@ Reads, subscriptions, files on this computer, `serve`, `pubsub publish` and `pub
 | Code | Meaning |
 |------|---------|
 | `0` | Success |
-| `1` | `gds pull check-revocation`: the certificate is not valid |
+| `1` | A finding: `gds pull check-revocation` (the certificate is not valid), `fx inspect --check`, `pubsub config import --validate` / `--dry-run` (see [docs/exitcodes.md](docs/exitcodes.md)) |
 | `2` | Usage or validation error |
 | `3` | Input file that cannot be read |
-| `4` | Connection or transport failure, also a connection lost during a service, `monitor` or `alarms watch`, a subscription of `monitor` or `alarms watch` that the server ends or transfers, a server that announces its shutdown to `monitor server`, and a server whose CreateSession endpoints differ from its GetEndpoints answer (`BadSecurityChecksFailed`) |
+| `4` | Connection or transport failure, also a connection lost during a service, `monitor` or `alarms watch`, a subscription of `monitor` or `alarms watch` that the server ends or transfers or whose output does not keep up (delivery failed), a server that announces its shutdown to `monitor server`, and a server whose CreateSession endpoints differ from its GetEndpoints answer (`BadSecurityChecksFailed`) |
 | `5` | Timeout |
 | `6` | OPC UA service or status-code failure, also a response with another number of results than the request asked for |
 | `7` | Partial success (batch/export operations, `history update-events` / `delete-events` with some failed events, a recursive walk that reached `--max-nodes`) |
@@ -1265,7 +1265,7 @@ opcuactl get server -e opc.tcp://plc:4840 --security-policy auto --security-mode
   --cert client.pem --key client.key --trust-list ./pki --on-untrusted ask
 ```
 
-`--on-untrusted ask` prints subject, issuer, ApplicationUri, validity and thumbprints and asks once; it needs a terminal (exit 2 without one). Only a certificate that is valid in every other way gets that far. `accept-valid` accepts them without asking, which stops no one who makes a certificate: for laboratories.
+`--on-untrusted ask` prints subject, issuer, ApplicationUri, validity and thumbprints and asks once; it needs a terminal (exit 2 without one). The answer must come within `--timeout` (default 10s); otherwise the certificate is refused and opcuactl exits 5. Raise `--timeout` when you need longer. Only a certificate that is valid in every other way gets that far. `accept-valid` accepts them without asking, which stops no one who makes a certificate: for laboratories.
 
 `--create-cert` writes a self-signed certificate and its key (mode 0600) where neither file exists, so that a first secure connection needs no openssl; a CA-issued certificate is better for anything that stays. `serve` checks its clients with `--trusted-cert`, `--trust-dir` and the same trust list flags, and refuses every client without them; the clients of a CA then need its CRL.
 
@@ -1459,7 +1459,7 @@ opcuactl serve --listen 127.0.0.1:0 -q
 | `--log-level` | `error` | Server log on stderr: `debug`, `info`, `warn`, `error`, `off` |
 | `--log-clients` | off | A line on stderr for each client connection (with its duration), session (activated, closed and why) and refused request (an untrusted certificate, a wrong password, a token type not offered), whatever `--log-level` |
 | `--max-operations` | `32` | Operations of one service call at most, e.g. the nodes of a Read (`BadTooManyOperations`); `0` is no limit |
-| `--max-sessions` | `100` | Sessions the server keeps at most, activated or not; beyond, CreateSession is `BadTooManySessions` |
+| `--max-sessions` | `100` | Sessions the server keeps at most, activated or not. One client address (IPv4, or an IPv6 /64) gets an eighth of them, at least 1: 12 of 100. Beyond either limit CreateSession is `BadTooManySessions` (the client exits 4). Several clients on one host, a test bench on 127.0.0.1 for example, need `--max-sessions` of 8 × the sessions they open |
 | `--max-subscriptions` | `1024` | Subscriptions of all sessions together at most; beyond, CreateSubscription is `BadTooManySubscriptions` |
 | `--max-subscriptions-per-session` | `64` | Subscriptions of one session at most (`BadTooManySubscriptions`) |
 | `--lds` | off | Be a Local Discovery Server: accept RegisterServer and RegisterServer2 on secured channels from the registered application, list the registered servers in FindServers |
@@ -1722,7 +1722,7 @@ Use `--format json` (or `jsonl` for streams), `--quiet` when you only need the v
 
 ### Which servers has it been tested with?
 
-The client library underneath, [go-opcua](https://github.com/otfabric/go-opcua), runs an interoperability suite against six OPC UA stacks — open62541, Eclipse Milo, async-opcua (Rust), UA-.NETStandard (C#), node-opcua and opcua-asyncio (Python), see its [interop comparison](https://github.com/otfabric/go-opcua#go-opcua-compared-with-other-opc-ua-stacks) — including the ECC security policies, reverse connect, discovery, data-change filters, the JSON / XML encodings and PubSub (UADP and JSON, UDP and MQTT, message security, SKS and the configuration methods, against open62541); [EXAMPLES.md](EXAMPLES.md) shows outputs captured against a WAGO PLC.
+The client library underneath, [go-opcua](https://github.com/otfabric/go-opcua), runs an interoperability suite against seven OPC UA stacks — open62541, Eclipse Milo, async-opcua (Rust), UA-.NETStandard (C#), node-opcua, opcua-asyncio (Python) and the open62541 Python binding, see its [interop evidence](https://github.com/otfabric/go-opcua#interop-evidence) — including the ECC security policies, reverse connect, discovery, data-change filters, the JSON / XML encodings and PubSub (UADP and JSON, UDP and MQTT, message security, SKS and the configuration methods, against open62541); [EXAMPLES.md](EXAMPLES.md) shows outputs captured against a WAGO PLC. opcuactl itself runs against the same adapters with `make interop`; see [LIMITATIONS.md](LIMITATIONS.md) for what is verified against independent implementations.
 
 ## Development
 

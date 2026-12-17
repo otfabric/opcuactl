@@ -230,7 +230,7 @@ func watchNotification(events ...*ua.EventFieldList) *opcua.PublishNotificationD
 
 // runWatchConditions runs watchConditions with notifs queued and returns what
 // it printed.
-func runWatchConditions(t *testing.T, ctx context.Context, deadline <-chan time.Time, lost <-chan struct{}, count int, notifs ...*opcua.PublishNotificationData) (stdout, stderr string, err error) {
+func runWatchConditions(t *testing.T, ctx context.Context, deadline <-chan time.Time, lost <-chan string, count int, notifs ...*opcua.PublishNotificationData) (stdout, stderr string, err error) {
 	t.Helper()
 	// A watch that misses its end fails the assertions instead of hanging.
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -260,7 +260,7 @@ func runWatchConditions(t *testing.T, ctx context.Context, deadline <-chan time.
 func TestWatchConditions(t *testing.T) {
 	a, b, c := ua.NewStringNodeID(2, "A"), ua.NewStringNodeID(2, "B"), ua.NewStringNodeID(2, "C")
 	start := ua.NewNumericNodeID(0, id.RefreshStartEventType)
-	closed := make(chan struct{})
+	closed := make(chan string)
 	close(closed)
 	ended := make(chan time.Time)
 	close(ended)

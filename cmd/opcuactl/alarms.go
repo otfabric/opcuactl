@@ -1031,7 +1031,7 @@ Examples:
 // watchConditions prints the condition events of ch until ctx ends, deadline
 // passes, count condition events are seen (0: no limit) or lost is closed,
 // which fails with exitTransport after what arrived before it.
-func watchConditions(ctx context.Context, deadline <-chan time.Time, lost <-chan struct{}, ch <-chan *opcua.PublishNotificationData, count int, useJSON bool, node string) error {
+func watchConditions(ctx context.Context, deadline <-chan time.Time, lost <-chan string, ch <-chan *opcua.PublishNotificationData, count int, useJSON bool, node string) error {
 	received := 0
 	// handle prints the events of a notification and reports whether
 	// count is reached.
