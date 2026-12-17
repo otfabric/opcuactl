@@ -74,6 +74,13 @@ func TestE2E_WriteValue(t *testing.T) {
 	}
 	wantContains(t, mustRun(t, "write", "value", "-e", ep, "-n", level, "--value", "62", "--type", "double", "--yes"), "NODE ID", "Good")
 
+	// The timestamps are printed with --timestamps only, whatever the server
+	// is asked to return.
+	if out := mustRun(t, "get", "value", "-e", ep, "-n", level); strings.Contains(out, "TIMESTAMP") {
+		t.Errorf("get value without --timestamps:\n%s", out)
+	}
+	wantContains(t, mustRun(t, "get", "value", "-e", ep, "-n", level, "--timestamps-to-return", "source", "--timestamps"), "SOURCE TIMESTAMP")
+
 	// A dry run reads the node and does not write.
 	dry := runJSON[model.DryRunResult](t, "write", "value", "-e", ep, "-n", level, "--value", "99", "--type", "double", "--dry-run")
 	if dry.Status != "DryRun" || dry.CurrentValue != float64(62) || dry.NewValue != float64(99) || dry.DisplayName != "Level" ||

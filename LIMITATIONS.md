@@ -7,8 +7,10 @@
   error, because it is never resolved against the server's NamespaceArray. To
   find the index, read the NamespaceArray (`opcuactl get value -n i=2255`).
 - **Reconnection.** `monitor` and `alarms watch` do not reconnect. A lost
-  connection, or a subscription the server ends or transfers, ends them with
-  exit 4 (README, "Usage Examples").
+  connection, a subscription the server ends or transfers, or one whose
+  output fell so far behind that go-opcua's delivery queue filled (the
+  library then deletes the subscription), ends them with exit 4 (README,
+  "Usage Examples").
 - **The protocol itself.** opcuactl implements no OPC UA encoding, security or
   service of its own. Whatever go-opcua does not support, opcuactl does not
   support either ([ARCHITECTURE.md](ARCHITECTURE.md)).

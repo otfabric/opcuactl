@@ -1,5 +1,32 @@
 # opcuactl Releases
 
+## v0.57.0
+
+**Date:** 2026-12-17
+**Previous release:** v0.56.10
+
+Documentation and behaviour aligned with go-opcua v1.96.0 after a review of every document against the code.
+
+### Changed
+
+- **`get value` prints the timestamp columns only with `--timestamps`**, as documented. Since v0.25 they were printed whenever `--timestamps-to-return` was `source`, `server` or `both`, so always by default, and `--timestamps` did nothing. Scripts that read the table columns of `get value` without `--timestamps` see two columns fewer; JSON, YAML and CSV output is unchanged.
+- **`monitor` and `alarms watch` end with exit 4 when go-opcua deletes their subscription because its delivery queue filled** (the output did not keep up although publishing was suspended), with `subscription lost: delivery failed`. Before, the stream hung silently until Ctrl+C and exited 0.
+- **`--on-untrusted ask` waits for the answer as long as `--timeout`** allows. go-opcua waits at most 30 s by default; the connection waited at most `--timeout` (10 s by default), so a slow answer refused the certificate with exit 5. Raise `--timeout` for more time.
+
+### Documentation
+
+- `serve --max-sessions`, README and SECURITY.md: one client address (IPv4, or an IPv6 /64) gets an eighth of the sessions, at least 1 (12 of 100); a test bench on 127.0.0.1 needs `--max-sessions` of 8 × the sessions it opens.
+- README: `--on-untrusted ask` answers within `--timeout`; exit code 1 lists every finding command; the stream exit 4 includes a failed delivery; the tested stacks are seven, linked to go-opcua's interop evidence.
+- LIMITATIONS.md: a stream whose output falls far behind ends with exit 4.
+- EXAMPLES.md: the `discover endpoints` samples have the TRANSPORT column; `certThumbprint` is the SHA-1 thumbprint.
+- docs/json-output.md: only `maxOperations` of the serve limits may be 0.
+
+### Tests
+
+- `get value` without `--timestamps` prints no timestamp column; `streamLoss` and a failed delivery end a stream with exit 4; `--on-untrusted ask` with `--timeout` sets the wait.
+
+---
+
 ## v0.56.10
 
 **Date:** 2026-12-17

@@ -260,27 +260,55 @@ Examples:
 	return cmd
 }
 
-// newStreamClient connects a client for a stream, and returns a channel closed
-// when its connection is lost. A lost connection ends the stream. Reconnecting
-// would hide it: the client retries forever while the notification channel
-// stays silent, and events of the gap could go unseen.
-func newStreamClient(ctx context.Context, opts ...opcua.Option) (*opcua.Client, <-chan struct{}, error) {
-	lost := make(chan struct{})
-	var once sync.Once
-	c, err := connCfg.NewClient(ctx, append(opts, opcua.AutoReconnect(false), opcua.WithConnStateHandler(func(s opcua.ConnState) {
-		if s == opcua.Disconnected {
-			once.Do(func() { close(lost) })
-		}
-	}))...)
+// newStreamClient connects a client for a stream, and returns a channel that
+// says why the stream ended, once, and is then closed: the connection is lost,
+// or the delivery of a subscription failed (its queue filled although the
+// client suspended publishing: the library deleted it, and no notification
+// says so). Either ends the stream. Reconnecting would hide a lost connection:
+// the client retries forever while the notification channel stays silent, and
+// events of the gap could go unseen.
+func newStreamClient(ctx context.Context, opts ...opcua.Option) (*opcua.Client, <-chan string, error) {
+	lost, onState, onDelivery := streamLoss()
+	c, err := connCfg.NewClient(ctx, append(opts, opcua.AutoReconnect(false), opcua.WithConnStateHandler(onState), opcua.WithDeliveryHandler(onDelivery))...)
 	return c, lost, err
 }
+
+// streamLoss returns the channel of newStreamClient and the handlers that end
+// it: the first loss is sent, then the channel is closed.
+func streamLoss() (<-chan string, func(opcua.ConnState), func(opcua.DeliveryEvent)) {
+	lost := make(chan string, 1)
+	var once sync.Once
+	end := func(why string) {
+		once.Do(func() {
+			lost <- why
+			close(lost)
+		})
+	}
+	onState := func(s opcua.ConnState) {
+		if s == opcua.Disconnected {
+			end(lostConnection)
+		}
+	}
+	onDelivery := func(e opcua.DeliveryEvent) {
+		if e.State == opcua.DeliveryFailed {
+			end(lostDelivery)
+		}
+	}
+	return lost, onState, onDelivery
+}
+
+// The reasons newStreamClient gives.
+const (
+	lostConnection = "connection lost"
+	lostDelivery   = "subscription lost: delivery failed (the output did not keep up)"
+)
 
 // streamNotifications passes the notifications of ch to handle until ctx ends,
 // deadline passes, handle reports it is done (count reached), the server ends
 // the subscription (streamEnd) or lost is closed. The last two fail with
 // exitTransport after what arrived before them. what names the stream in that
 // failure.
-func streamNotifications(ctx context.Context, deadline <-chan time.Time, lost <-chan struct{}, ch <-chan *opcua.PublishNotificationData, what string, handle func(*opcua.PublishNotificationData) bool) error {
+func streamNotifications(ctx context.Context, deadline <-chan time.Time, lost <-chan string, ch <-chan *opcua.PublishNotificationData, what string, handle func(*opcua.PublishNotificationData) bool) error {
 	// next handles one notification: done when the handler is, or when the
 	// stream ended (err).
 	next := func(notif *opcua.PublishNotificationData) (done bool, err error) {
@@ -297,7 +325,10 @@ func streamNotifications(ctx context.Context, deadline <-chan time.Time, lost <-
 			return nil
 		case <-deadline:
 			return nil
-		case <-lost:
+		case why := <-lost:
+			if why == "" {
+				why = lostConnection
+			}
 			// What arrived before the connection went comes first.
 			for {
 				select {
@@ -306,7 +337,7 @@ func streamNotifications(ctx context.Context, deadline <-chan time.Time, lost <-
 						return err
 					}
 				default:
-					err := exitCodef(exitTransport, "%s: connection lost", what)
+					err := exitCodef(exitTransport, "%s: %s", what, why)
 					format.Errf("%v", err)
 					return err
 				}
