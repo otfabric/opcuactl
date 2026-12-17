@@ -1,5 +1,14 @@
 # opcuactl Releases
 
+## v0.56.10
+
+**Date:** 2026-12-17
+**Previous release:** v0.56.9
+
+Moves to go-opcua v1.96.0 (was v1.95.0) ([go-opcua v1.96.0](https://github.com/otfabric/go-opcua/blob/main/RELEASE.md#v1960)): a server of the library keeps admission capacity for audit events in its event stages and its PubSub event queues, and counts their losses apart; a KeyPusher reports push errors on their own lane. opcuactl uses none of the changed PubSub event or key-push interfaces, and its PubSub commands and `opcuactl serve` work as before. No command or flag changes.
+
+---
+
 ## v0.56.9
 
 **Date:** 2026-12-16
