@@ -1,5 +1,19 @@
 # opcuactl Releases
 
+## v0.57.2
+
+**Date:** 2026-12-26
+**Previous release:** v0.57.1
+
+A patch release: no command, flag or output format changes.
+
+### Fixed
+
+- go-opcua v1.96.4 (was v1.96.3): after a restart, a restored UAFX connection with PubSub security could start to publish one key too early when its key source installed new keys while they were being read. It now waits for the next key as intended.
+
+
+---
+
 ## v0.57.1
 
 **Date:** 2026-12-17
