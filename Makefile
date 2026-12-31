@@ -16,6 +16,8 @@ COVER_PKG_MIN := 90
 FUZZTIME ?= 10s
 # docsync release of docs-check (DOC-008).
 DOCSYNC_VERSION := v0.6.1
+# The version of the shared CI workflow.
+GOVULNCHECK_VERSION := v1.9.0
 
 APP_NAME       = opcuactl
 APP_SRC        = main.go
@@ -141,7 +143,7 @@ release-all: build-all ## Package the build binaries into tar.gz archives for al
 	done
 
 vuln: ## Scan the module and its dependencies for known vulnerabilities (govulncheck)
-	@govulncheck ./...
+	@go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 e2e: ## Build the binary and run the e2e suite against it
 	@mkdir -p bin
