@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -295,7 +296,7 @@ func TestCreateCert(t *testing.T) {
 	if err := cfg.createCert(); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(cfg.KeyFile); err != nil || fi.Mode().Perm()&0o077 != 0 {
+	if fi, err := os.Stat(cfg.KeyFile); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
 		t.Errorf("key: %v %v", fi, err)
 	}
 	certs, err := loadCertificatesFile(cfg.CertFile)

@@ -147,7 +147,7 @@ func TestE2E_Serve(t *testing.T) {
 			t.Errorf("transports %v", profiles)
 		}
 		st, err := os.Stat(keyOut)
-		if err != nil || st.Mode().Perm() != 0o600 {
+		if err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 			t.Errorf("--key-out: %v %v", st, err)
 		}
 	})

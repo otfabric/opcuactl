@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -256,7 +257,7 @@ func TestE2E_GDSPull(t *testing.T) {
 			t.Fatalf("wait = %+v", res)
 		}
 		st, err := os.Stat(res.KeyFile)
-		if err != nil || st.Mode().Perm() != 0o600 {
+		if err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 			t.Fatalf("key file: %v %v", err, st)
 		}
 		der, _ := os.ReadFile(certFile)
