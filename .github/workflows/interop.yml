@@ -1,7 +1,7 @@
 # The interop suite (make interop): the opcuactl binary against the
 # independent OPC UA servers of otfabric/opcua-interop (open62541, Eclipse
 # Milo, async-opcua, UA-.NETStandard, node-opcua, asyncua, open62541
-# Python). The images are pulled by digest from the release pinned in
+# Python, awcullen/opcua). The images are pulled by digest from the release pinned in
 # interop/interop_test.go; nothing of opcua-interop is built here. Weekly,
 # on demand, and on a pull request that changes the suite or the
 # dependencies (a go-opcua bump).
