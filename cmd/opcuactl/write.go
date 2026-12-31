@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/otfabric/go-opcua/ua"
 	"github.com/otfabric/opcuactl/internal/format"
@@ -112,7 +113,7 @@ Examples:
 			if dryRun {
 				result := model.DryRunResult{
 					NodeID:   nodeID.String(),
-					NewValue: goVal,
+					NewValue: format.Value(goVal),
 					NewType:  typeName,
 					Status:   "DryRun",
 				}
@@ -237,7 +238,7 @@ Examples:
 
 	cmd.Flags().StringVarP(&nodeStr, "node", "n", "", "Target node ID (required)")
 	cmd.Flags().StringVar(&value, "value", "", "Value to write (required)")
-	cmd.Flags().StringVar(&typeName, "type", "string", "Value type (bool|int16|uint16|int32|uint32|int64|uint64|float|double|string|bytes|datetime|guid|nodeid|json|struct|ua-json|ua-xml)")
+	cmd.Flags().StringVar(&typeName, "type", "string", "Value type ("+strings.Join(writeTypeValues, "|")+")")
 	cmd.Flags().StringVar(&dataType, "data-type", "", "DataType of --type struct: a NodeId or a standard name (default: the DataType of the node)")
 	cmd.Flags().StringVar(&indexRange, "index-range", "", "OPC UA index range for array writes (e.g. \"0:2\")")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate and parse only, do not send to server")

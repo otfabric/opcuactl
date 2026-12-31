@@ -116,15 +116,30 @@ func TestCoerceValue(t *testing.T) {
 		}},
 		{"2026-01-01T00:00:00Z", "datetime", false, func(v interface{}) bool { return v != nil }},
 		{"12345678-1234-1234-1234-123456789012", "guid", false, func(v interface{}) bool {
-			return v == "12345678-1234-1234-1234-123456789012"
+			g, ok := v.(*ua.GUID)
+			return ok && g.String() == "12345678-1234-1234-1234-123456789012"
+		}},
+		{"72962b91-fa75-4ae6-8d28-b404dc7daf63", "Guid", false, func(v interface{}) bool {
+			g, ok := v.(*ua.GUID)
+			return ok && g.String() == "72962B91-FA75-4AE6-8D28-B404DC7DAF63"
 		}},
 		{"short", "guid", true, nil},
+		{"12345678-1234-1234-1234-12345678901x", "guid", true, nil},
+		{"123456781234-1234-1234-1234567890-12", "guid", true, nil},
+		{"-128", "sbyte", false, func(v interface{}) bool { return v == int8(-128) }},
+		{"128", "sbyte", true, nil},
+		{"255", "byte", false, func(v interface{}) bool { return v == uint8(255) }},
+		{"256", "byte", true, nil},
+		{"-1", "byte", true, nil},
 		{"i=2258", "nodeid", false, func(v interface{}) bool {
 			nid, ok := v.(*ua.NodeID)
 			return ok && nid.String() == "i=2258"
 		}},
 		{`{"key":"val"}`, "json", false, func(v interface{}) bool { return v == `{"key":"val"}` }},
-		{"fallback", "unknown", false, func(v interface{}) bool { return v == "fallback" }},
+		{"text", "", false, func(v interface{}) bool { return v == "text" }},
+		{"1.5", "dobule", true, nil},
+		{"1", "int", true, nil},
+		{"1", " int32", true, nil},
 		{"notabool", "bool", true, nil},
 		{"notanumber", "int32", true, nil},
 	}
@@ -139,6 +154,20 @@ func TestCoerceValue(t *testing.T) {
 				t.Errorf("CoerceValue(%q, %q) = %v (%T), check failed", tt.value, tt.typeName, got, got)
 			}
 		})
+	}
+}
+
+// TestValueTypes checks that every type name of the list is known, and that
+// the error for an unknown one names them.
+func TestValueTypes(t *testing.T) {
+	for _, typ := range ValueTypes {
+		if _, err := CoerceValue("", typ); err != nil && strings.Contains(err.Error(), "unknown value type") {
+			t.Errorf("%s: %v", typ, err)
+		}
+	}
+	_, err := CoerceValue("1.5", "dobule")
+	if err == nil || !strings.Contains(err.Error(), `"dobule"`) || !strings.Contains(err.Error(), "|double|") {
+		t.Errorf("unknown type: %v", err)
 	}
 }
 

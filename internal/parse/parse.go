@@ -288,11 +288,23 @@ func AttributeIDFromName(s string) (ua.AttributeID, error) {
 	}
 }
 
-// CoerceValue converts a string value to a Go type based on the given OPC UA type name.
+// ValueTypes are the type names that CoerceValue converts to, each once.
+var ValueTypes = []string{"bool", "sbyte", "byte", "int16", "uint16", "int32", "uint32", "int64", "uint64",
+	"float", "double", "string", "bytes", "datetime", "guid", "nodeid", "json"}
+
+// CoerceValue converts a string value to the Go type of the OPC UA type
+// typeName; without a name it is a String. A name that it does not know is an
+// error: a mistyped name must not write a String.
 func CoerceValue(value, typeName string) (interface{}, error) {
 	switch strings.ToLower(typeName) {
 	case "bool", "boolean":
 		return strconv.ParseBool(value)
+	case "sbyte", "int8":
+		v, err := strconv.ParseInt(value, 10, 8)
+		return int8(v), err
+	case "byte", "uint8":
+		v, err := strconv.ParseUint(value, 10, 8)
+		return uint8(v), err
 	case "int16":
 		v, err := strconv.ParseInt(value, 10, 16)
 		return int16(v), err
@@ -316,26 +328,25 @@ func CoerceValue(value, typeName string) (interface{}, error) {
 		return float32(v), err
 	case "double", "float64":
 		return strconv.ParseFloat(value, 64)
-	case "string":
+	case "string", "", "json":
 		return value, nil
 	case "bytes", "bytestring":
 		return base64.StdEncoding.DecodeString(value)
 	case "datetime":
 		return time.Parse(time.RFC3339, value)
 	case "guid":
-		if len(value) != 36 {
-			return nil, fmt.Errorf("invalid GUID format %q: expected 36 characters", value)
+		g := ua.NewGUID(value)
+		if g == nil || !strings.EqualFold(g.String(), value) {
+			return nil, fmt.Errorf("invalid GUID %q: want the form 12345678-1234-1234-1234-123456789012", value)
 		}
-		return value, nil
+		return g, nil
 	case "nodeid":
 		nid, err := ua.ParseNodeID(value)
 		if err != nil {
 			return nil, fmt.Errorf("invalid NodeID %q: %w", value, err)
 		}
 		return nid, nil
-	case "json":
-		return value, nil
 	default:
-		return value, nil
+		return nil, fmt.Errorf("unknown value type %q (%s)", typeName, strings.Join(ValueTypes, "|"))
 	}
 }

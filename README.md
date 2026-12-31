@@ -1769,6 +1769,7 @@ internal/serve/        The server of `opcuactl serve`: configuration, certificat
 | Type | Example |
 |------|---------|
 | `bool` / `boolean` | `true`, `false` |
+| `sbyte`, `byte` | `-5`, `200` |
 | `int16`, `uint16` | `42`, `65535` |
 | `int32`, `uint32` | `100` |
 | `int64`, `uint64` | `100` |

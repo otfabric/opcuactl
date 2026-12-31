@@ -60,6 +60,16 @@ func TestValue(t *testing.T) {
 	}
 }
 
+// TestValueGuid: a Guid is its text, in an array too, and a null one is null.
+func TestValueGuid(t *testing.T) {
+	const text = "72962B91-FA75-4AE6-8D28-B404DC7DAF63"
+	g := ua.NewGUID(text)
+	b, err := json.Marshal([]any{Value(g), Value([]*ua.GUID{g, nil}), Value((*ua.GUID)(nil))})
+	if want := `["` + text + `",["` + text + `",null],null]`; err != nil || string(b) != want {
+		t.Errorf("%s, %v; want %s", b, err, want)
+	}
+}
+
 func TestStructureYAML(t *testing.T) {
 	var out bytes.Buffer
 	w := &Writer{out: &out, format: YAML}
