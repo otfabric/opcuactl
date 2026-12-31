@@ -1460,7 +1460,7 @@ opcuactl serve --listen 127.0.0.1:0 -q
 | `--log-clients` | off | A line on stderr for each client connection (with its duration), session (activated, closed and why) and refused request (an untrusted certificate, a wrong password, a token type not offered), whatever `--log-level` |
 | `--max-operations` | `32` | Operations of one service call at most, e.g. the nodes of a Read (`BadTooManyOperations`); `0` is no limit |
 | `--max-sessions` | `100` | Sessions the server keeps at most, activated or not. One client address (IPv4, or an IPv6 /64) gets an eighth of them, at least 1: 12 of 100. Beyond either limit CreateSession is `BadTooManySessions` (the client exits 4). Several clients on one host, a test bench on 127.0.0.1 for example, need `--max-sessions` of 8 × the sessions they open |
-| `--max-subscriptions` | `1024` | Subscriptions of all sessions together at most; beyond, CreateSubscription is `BadTooManySubscriptions` |
+| `--max-subscriptions` | `1024` | Subscriptions of all sessions together at most; the clients of one address have a quarter of them, or `--max-subscriptions-per-session` if that is more, up to half. Beyond, CreateSubscription is `BadTooManySubscriptions` |
 | `--max-subscriptions-per-session` | `64` | Subscriptions of one session at most (`BadTooManySubscriptions`) |
 | `--lds` | off | Be a Local Discovery Server: accept RegisterServer and RegisterServer2 on secured channels from the registered application, list the registered servers in FindServers |
 | `--lds-allow-insecure-registration`, `--lds-skip-server-uri-check` | off | `--lds` lab settings: accept registrations without security, or of another ServerUri than the client certificate's |

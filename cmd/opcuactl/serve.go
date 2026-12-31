@@ -217,7 +217,7 @@ Examples:
 	fs.BoolVar(&f.logClients, "log-clients", false, "Log each client connection, session and refused request on stderr, whatever --log-level")
 	fs.DurationVar(&f.duration, "duration", 0, "Stop after this time (default: run until Ctrl+C / SIGTERM)")
 	fs.IntVar(&f.maxSessions, "max-sessions", defaultServeMaxSessions, "Sessions the server keeps at most, activated or not; one client address (IPv4, or an IPv6 /64) gets an eighth of them, at least 1 (BadTooManySessions beyond)")
-	fs.IntVar(&f.maxSubscriptions, "max-subscriptions", defaultServeMaxSubscriptions, "Subscriptions of all sessions together at most (BadTooManySubscriptions beyond)")
+	fs.IntVar(&f.maxSubscriptions, "max-subscriptions", defaultServeMaxSubscriptions, "Subscriptions of all sessions together at most, of which the clients of one address have a quarter, or --max-subscriptions-per-session if that is more, up to half (BadTooManySubscriptions beyond)")
 	fs.IntVar(&f.maxSubscriptionsPerSession, "max-subscriptions-per-session", defaultServeMaxSubscriptionsPerSession, "Subscriptions of one session at most (BadTooManySubscriptions beyond)")
 	fs.IntVar(&f.maxOperations, "max-operations", defaultServeMaxOperations, "Operations of one service call at most, e.g. nodes of a Read (BadTooManyOperations beyond); 0 is no limit")
 
