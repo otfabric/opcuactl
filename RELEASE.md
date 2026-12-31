@@ -1,5 +1,26 @@
 # opcuactl Releases
 
+## v0.57.3
+
+**Date:** 2026-12-31
+**Previous release:** v0.57.2
+
+A patch release: no command, flag or output format changes.
+
+### Changed
+
+- go-opcua v1.97.0 (was v1.96.4): `serve` takes much less CPU time when clients monitor many values, and no longer drops changes under that load; every command encodes, decodes, signs and encrypts messages faster. The measurements are in the [go-opcua release notes](https://github.com/otfabric/go-opcua/releases/tag/v1.97.0).
+
+### Fixed
+
+- The linux/armv7 binary no longer panics at the first message of a connection ("unaligned 64-bit atomic operation"; fixed in go-opcua by [MatthewReed303](https://github.com/MatthewReed303)).
+
+### Tests
+
+- The interop suite pins opcua-interop v0.28.0 and runs against an eighth independent server, awcullen/opcua 1.5.0.
+
+---
+
 ## v0.57.2
 
 **Date:** 2026-12-26

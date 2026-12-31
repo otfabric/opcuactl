@@ -38,7 +38,7 @@ and the IPv6 tests of `serve` need an IPv6 loopback. Where those are missing the
 The interop suite (`make interop`) runs opcuactl, as a client over
 SecurityPolicy None with anonymous login, against the servers of the
 opcua-interop release it pins: open62541, Eclipse Milo, async-opcua,
-UA-.NETStandard, node-opcua, asyncua and open62541 Python. It checks ping,
+UA-.NETStandard, node-opcua, asyncua, open62541 Python and awcullen/opcua. It checks ping,
 `discover endpoints`, reading the NamespaceArray and scalar values,
 `browse children`, `write value` read back, and `call method`.
 

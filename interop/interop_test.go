@@ -20,22 +20,23 @@ import (
 // InteropRelease is the opcua-interop release whose images and baseline
 // fixture the suite uses. Override one image with
 // OPCUACTL_INTEROP_<ADAPTER>_IMAGE (upper case, "-" as "_").
-const InteropRelease = "v0.26.1"
+const InteropRelease = "v0.28.0"
 
 // images pins the InteropRelease server images by multi-arch index digest
 // (the release's manifest.json), so a re-pushed tag cannot change what the
 // suite tests. dotnet-gds is left out: it is a GDS, not a fixture server.
 var images = map[string]string{
-	"open62541":   "ghcr.io/otfabric/opcua-interop-open62541@sha256:a12e81061ed3abf853b1b6cb7cb15993f53b0e02018cbcc05ad4aa69d40c1478",
-	"milo":        "ghcr.io/otfabric/opcua-interop-milo@sha256:8fcfbdc742cb27c052d12e928a50af7022f500a478a5e436e7ec0fc7c15a133a",
-	"async-opcua": "ghcr.io/otfabric/opcua-interop-async-opcua@sha256:0fb9ca6314f912b444182f9c6ade4d85debfaf9c240f59aee69990e4180f9680",
-	"dotnet":      "ghcr.io/otfabric/opcua-interop-dotnet@sha256:5c8e5d416f0eadef6c7633882ea801929f3b5f3a05a0705debe03e8cbc88273e",
-	"node-opcua":  "ghcr.io/otfabric/opcua-interop-node-opcua@sha256:e257c410f0b63961ef1bde98e44af01dce4a2606ed0e5f6ba60ae876ba578c3c",
-	"asyncua":     "ghcr.io/otfabric/opcua-interop-asyncua@sha256:73f1cb5ad34c12b609a35d943d7723ac91680542725dced7c21ba0edf87c4f65",
-	"o6-python":   "ghcr.io/otfabric/opcua-interop-o6-python@sha256:eed997e102143d13fb0db01ee77481d5a7f196d4ebccd44ae71cfaa767087724",
+	"open62541":   "ghcr.io/otfabric/opcua-interop-open62541@sha256:b729c9c162113675661c027ee8e289e681d2dadf763461c9313f24c6c114a9d5",
+	"milo":        "ghcr.io/otfabric/opcua-interop-milo@sha256:0b09ecd29b05d84a7bae42049b8c976a66e5469fdb86d92009ab1a5dbc8d9c70",
+	"async-opcua": "ghcr.io/otfabric/opcua-interop-async-opcua@sha256:8a85442d82dfcf02b3e094241e4e49c4b880dcfb525d8e12bc8b13bf8a8d7564",
+	"dotnet":      "ghcr.io/otfabric/opcua-interop-dotnet@sha256:0b860ee850a2585965354bad20ebf17addac837102eaa1bcf2213e398293ad1a",
+	"node-opcua":  "ghcr.io/otfabric/opcua-interop-node-opcua@sha256:027d206ce773de1d211d10caf81c2451b81d033d75b176308699d6d997bc92e9",
+	"asyncua":     "ghcr.io/otfabric/opcua-interop-asyncua@sha256:bf6784447949d500d7a046c76e7fb87c3c905e07e194dbf90bc32607e859fb1c",
+	"o6-python":   "ghcr.io/otfabric/opcua-interop-o6-python@sha256:ecbfa311ed833f6c43a476290aa36b51c5214d87a4a8d0c4eee3a9d3d9a93a5f",
+	"awcullen":    "ghcr.io/otfabric/opcua-interop-awcullen@sha256:ccfa16588521bea3bcb9ade4fd2db8205cde289bfd54aadf69c880c13e4d0531",
 }
 
-var adapters = []string{"open62541", "milo", "async-opcua", "dotnet", "node-opcua", "asyncua", "o6-python"}
+var adapters = []string{"open62541", "milo", "async-opcua", "dotnet", "node-opcua", "asyncua", "o6-python", "awcullen"}
 
 // modelURI is the namespace of the fixture's nodes.
 const modelURI = "urn:otfabric:opcua-interop:model"

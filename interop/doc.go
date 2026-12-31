@@ -2,7 +2,8 @@
 
 // Package interop tests the opcuactl binary against the independent OPC UA
 // server stacks of the opcua-interop images (open62541, Eclipse Milo,
-// async-opcua, UA-.NETStandard, node-opcua, asyncua, open62541 Python):
+// async-opcua, UA-.NETStandard, node-opcua, asyncua, open62541 Python,
+// awcullen/opcua):
 // ping, endpoint discovery, the namespace table, reads of the baseline
 // fixture's scalars, browse, a write read back, and a method call. Each
 // stack serves the baseline fixture of the opcua-interop release the suite
