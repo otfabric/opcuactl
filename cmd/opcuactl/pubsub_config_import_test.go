@@ -202,7 +202,7 @@ func TestE2E_PubSubImportRefused(t *testing.T) {
 	}
 	refused(t, exitUsage, imp(file, "--mode", "x"), "unknown --mode")
 	refused(t, exitUsage, imp(file, "--validate", "--dry-run"), "exclusive")
-	refused(t, exitInvalidInput, imp(filepath.Join(dir, "missing"), "--yes"), "no such file")
+	refused(t, exitInvalidInput, imp(filepath.Join(dir, "missing"), "--yes"), noSuchFile)
 	refused(t, exitInvalidInput, imp(garbage, "--yes"), "garbage.json")
 	refused(t, exitFindings, imp(noDataSet, "--validate"), "Plant")
 	refused(t, exitInvalidInput, imp(null, "--validate"), "null")

@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -836,3 +837,11 @@ func TestE2E_UAEncodings(t *testing.T) {
 		"--type", "ua-json", "--value", `{"UaType":6,"Value":[1]}`)
 	wantContains(t, out, "DryRun")
 }
+
+// noSuchFile is a part of the message for a missing file or folder.
+var noSuchFile = func() string {
+	if runtime.GOOS == "windows" {
+		return "The system cannot find the "
+	}
+	return "no such file"
+}()

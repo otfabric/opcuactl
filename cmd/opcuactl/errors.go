@@ -97,6 +97,13 @@ func refine(code int, err error) int {
 // connectionLost reports whether a service failed because the connection
 // went away, which says nothing about what the server would have answered.
 func connectionLost(err error) bool {
+	// A failed read or write of a socket, whatever the platform calls it:
+	// Windows has its own codes (WSAECONNABORTED), which are not the ones of
+	// package syscall.
+	var op *net.OpError
+	if errors.As(err, &op) {
+		return true
+	}
 	for _, target := range []error{
 		io.EOF,
 		net.ErrClosed,

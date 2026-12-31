@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
+	"os"
 	"syscall"
 	"testing"
 
@@ -40,6 +42,7 @@ func TestExitCodes(t *testing.T) {
 		{"wrapped", fmt.Errorf("x: %w", exitCode(exitProtocol, errors.New("y"))), exitProtocol},
 		{"connection lost", exitCodef(exitProtocol, "x: %w", io.EOF), exitTransport},
 		{"connection reset", exitCode(exitProtocol, syscall.ECONNRESET), exitTransport},
+		{"connection aborted, a code of Windows", exitCode(exitProtocol, fmt.Errorf("x: %w", &net.OpError{Op: "write", Net: "tcp", Err: os.NewSyscallError("wsasend", syscall.Errno(10053))})), exitTransport},
 		{"channel closed", exitCode(exitProtocol, uaerrors.ErrSecureChannelClosed), exitTransport},
 		{"Bad_ConnectionClosed", exitCode(exitProtocol, ua.StatusBadConnectionClosed), exitTransport},
 		{"not connected", exitCode(exitProtocol, ua.StatusBadServerNotConnected), exitTransport},

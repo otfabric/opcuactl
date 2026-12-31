@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"regexp"
@@ -25,9 +26,10 @@ import (
 // first (GORACE atexit_sleep_ms): a worker does that once, at the end of the
 // test.
 
-// cliWorkerEnv makes the test binary a worker. It reads the commands from
-// file descriptor 3 and writes their results to file descriptor 4, so that
-// os.Stdout and os.Stderr stay what the commands write to.
+// cliWorkerEnv makes the test binary a worker. Its value is an address on the
+// loopback interface: the worker connects to it, reads the commands and writes
+// their results there, so that os.Stdout and os.Stderr stay what the commands
+// write to. (Windows has no inherited file descriptors, exec.Cmd.ExtraFiles.)
 const cliWorkerEnv = "OPCUACTL_TEST_WORKER"
 
 type cliRequest struct {
@@ -44,8 +46,12 @@ type cliResponse struct {
 // cliWorkerMain runs the commands of the test, until it closes its end.
 func cliWorkerMain() {
 	_ = os.Setenv("OPCUACTL_INSECURE_NO_SECURITY", "true")
-	requests := json.NewDecoder(os.NewFile(3, "requests"))
-	responses := json.NewEncoder(os.NewFile(4, "responses"))
+	conn, err := net.Dial("tcp", os.Getenv(cliWorkerEnv))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "opcuactl worker:", err)
+		os.Exit(1)
+	}
+	requests, responses := json.NewDecoder(conn), json.NewEncoder(conn)
 	for {
 		var req cliRequest
 		if err := requests.Decode(&req); err != nil {
@@ -90,35 +96,34 @@ type cliWorker struct {
 // startCLIWorker starts a worker for t. It stops when t ends.
 func startCLIWorker(t *testing.T) *cliWorker {
 	t.Helper()
-	reqR, reqW, err := os.Pipe()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("pipe: %v", err)
+		t.Fatalf("listening for the worker: %v", err)
 	}
-	respR, respW, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("pipe: %v", err)
-	}
+	defer func() { _ = l.Close() }()
 	w := &cliWorker{
-		requests:  json.NewEncoder(reqW),
-		responses: json.NewDecoder(respR),
-		output:    &syncBuffer{},
-		done:      make(chan struct{}),
+		output: &syncBuffer{},
+		done:   make(chan struct{}),
 	}
 	w.cmd = exec.Command(os.Args[0], "-test.run=^$")
-	w.cmd.Env = append(os.Environ(), cliWorkerEnv+"=1")
-	w.cmd.ExtraFiles = []*os.File{reqR, respW}
+	w.cmd.Env = append(os.Environ(), cliWorkerEnv+"="+l.Addr().String())
 	w.cmd.Stdout, w.cmd.Stderr = w.output, w.output
 	if err := w.cmd.Start(); err != nil {
 		t.Fatalf("starting the opcuactl worker: %v", err)
 	}
-	_ = reqR.Close()
-	_ = respW.Close()
 	go func() {
 		w.err = w.cmd.Wait()
 		close(w.done)
+		_ = l.Close() // a worker that never connected ends Accept
 	}()
+	_ = l.(*net.TCPListener).SetDeadline(time.Now().Add(time.Minute))
+	conn, err := l.Accept()
+	if err != nil {
+		t.Fatalf("the opcuactl worker did not connect: %v\n%s", err, w.output)
+	}
+	w.requests, w.responses = json.NewEncoder(conn), json.NewDecoder(conn)
 	t.Cleanup(func() {
-		_ = reqW.Close() // the worker exits at the end of the requests
+		_ = conn.Close() // the worker exits at the end of the requests
 		select {
 		case <-w.done:
 		case <-time.After(30 * time.Second):
@@ -126,7 +131,6 @@ func startCLIWorker(t *testing.T) *cliWorker {
 			<-w.done
 			t.Errorf("the opcuactl worker did not exit\n%s", w.output)
 		}
-		_ = respR.Close()
 		switch {
 		case strings.Contains(w.output.String(), raceReport):
 			t.Errorf("the race detector reported a data race in the opcuactl worker:\n%s", w.output)

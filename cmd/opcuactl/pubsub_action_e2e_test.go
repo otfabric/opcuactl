@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -328,6 +329,9 @@ func TestE2E_PubSubActionsResults(t *testing.T) {
 		}
 	}
 
+	if runtime.GOOS == "windows" {
+		return // No interrupt to end the responder with, and no counters without one.
+	}
 	_ = resp.cmd.Process.Signal(os.Interrupt)
 	resp.wait(t)
 	diag := diagnosticsOf(t, resp.stderr.String())
