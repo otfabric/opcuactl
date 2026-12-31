@@ -9,7 +9,7 @@
 
 - `write --type` and `call --types` refuse a type they do not know with exit code 2. Before, the value was written as a String without an error.
 - `--type guid` writes a Guid. Before, it wrote the text of the Guid as a String.
-- Structured output (`-o json`, `yaml`) shows a Guid as its text, for example `"72962b91-fa75-4ae6-8d28-b404dc7daf63"`, and no longer as an object of its parts.
+- Structured output (`-f json`, `yaml`, `jsonl`) shows a Guid as its text, for example `"72962B91-FA75-4AE6-8D28-B404DC7DAF63"`, and no longer as an object of its parts.
 
 ### Added
 
