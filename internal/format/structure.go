@@ -21,8 +21,8 @@ type Structure struct {
 }
 
 // Value returns v as the records carry it: a structure decoded with its
-// DataTypeDefinition, alone or in an array, as a *Structure; anything else
-// unchanged.
+// DataTypeDefinition, alone or in an array, as a *Structure, a Guid as its
+// text; anything else unchanged.
 func Value(v any) any {
 	switch x := v.(type) {
 	case *ua.ExtensionObject:
@@ -42,6 +42,17 @@ func Value(v any) any {
 		if decoded {
 			return out
 		}
+	case *ua.GUID:
+		// Its text (Part 6 §5.1.3), as the tables show it, and not its four fields.
+		if x != nil {
+			return x.String()
+		}
+	case []*ua.GUID:
+		out := make([]any, len(x))
+		for i, g := range x {
+			out[i] = Value(g)
+		}
+		return out
 	case *ua.DynamicStructure:
 		return structureOf(x)
 	case []*ua.DynamicStructure:

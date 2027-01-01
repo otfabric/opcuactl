@@ -1460,7 +1460,7 @@ opcuactl serve --listen 127.0.0.1:0 -q
 | `--log-clients` | off | A line on stderr for each client connection (with its duration), session (activated, closed and why) and refused request (an untrusted certificate, a wrong password, a token type not offered), whatever `--log-level` |
 | `--max-operations` | `32` | Operations of one service call at most, e.g. the nodes of a Read (`BadTooManyOperations`); `0` is no limit |
 | `--max-sessions` | `100` | Sessions the server keeps at most, activated or not. One client address (IPv4, or an IPv6 /64) gets an eighth of them, at least 1: 12 of 100. Beyond either limit CreateSession is `BadTooManySessions` (the client exits 4). Several clients on one host, a test bench on 127.0.0.1 for example, need `--max-sessions` of 8 × the sessions they open |
-| `--max-subscriptions` | `1024` | Subscriptions of all sessions together at most; beyond, CreateSubscription is `BadTooManySubscriptions` |
+| `--max-subscriptions` | `1024` | Subscriptions of all sessions together at most; the clients of one address have a quarter of them, or `--max-subscriptions-per-session` if that is more, up to half. Beyond, CreateSubscription is `BadTooManySubscriptions` |
 | `--max-subscriptions-per-session` | `64` | Subscriptions of one session at most (`BadTooManySubscriptions`) |
 | `--lds` | off | Be a Local Discovery Server: accept RegisterServer and RegisterServer2 on secured channels from the registered application, list the registered servers in FindServers |
 | `--lds-allow-insecure-registration`, `--lds-skip-server-uri-check` | off | `--lds` lab settings: accept registrations without security, or of another ServerUri than the client certificate's |
@@ -1722,7 +1722,7 @@ Use `--format json` (or `jsonl` for streams), `--quiet` when you only need the v
 
 ### Which servers has it been tested with?
 
-The client library underneath, [go-opcua](https://github.com/otfabric/go-opcua), runs an interoperability suite against eight OPC UA stacks — open62541, Eclipse Milo, async-opcua (Rust), UA-.NETStandard (C#), node-opcua, opcua-asyncio (Python), the open62541 Python binding and awcullen/opcua (Go), see its [interop evidence](https://github.com/otfabric/go-opcua#interop-evidence) — including the ECC security policies, reverse connect, discovery, data-change filters, the JSON / XML encodings and PubSub (UADP and JSON, UDP and MQTT, message security, SKS and the configuration methods, against open62541); [EXAMPLES.md](EXAMPLES.md) shows outputs captured against a WAGO PLC. opcuactl itself runs against the same adapters with `make interop`; see [LIMITATIONS.md](LIMITATIONS.md) for what is verified against independent implementations.
+The client library underneath, [go-opcua](https://github.com/otfabric/go-opcua), runs an interoperability suite against seven independent OPC UA stacks — open62541, Eclipse Milo, async-opcua (Rust), UA-.NETStandard (C#), node-opcua, opcua-asyncio (Python) and awcullen/opcua (Go) — and o6-python, a Python layer over open62541, see its [interop evidence](https://github.com/otfabric/go-opcua#interop-evidence) — including the ECC security policies, reverse connect, discovery, data-change filters, the JSON / XML encodings and PubSub (UADP and JSON, UDP and MQTT, message security, SKS and the configuration methods, against open62541); [EXAMPLES.md](EXAMPLES.md) shows outputs captured against a WAGO PLC. opcuactl itself runs against the same adapters with `make interop`; see [LIMITATIONS.md](LIMITATIONS.md) for what is verified against independent implementations.
 
 ## Development
 
@@ -1769,6 +1769,7 @@ internal/serve/        The server of `opcuactl serve`: configuration, certificat
 | Type | Example |
 |------|---------|
 | `bool` / `boolean` | `true`, `false` |
+| `sbyte`, `byte` | `-5`, `200` |
 | `int16`, `uint16` | `42`, `65535` |
 | `int32`, `uint32` | `100` |
 | `int64`, `uint64` | `100` |

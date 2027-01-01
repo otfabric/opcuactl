@@ -89,6 +89,8 @@ func TestPubSubFieldWithValue(t *testing.T) {
 	}
 	for in, check := range map[string]func(interface{}) bool{
 		"a:ByteString=AQI=":                           func(v interface{}) bool { b, ok := v.([]byte); return ok && len(b) == 2 },
+		"a:ByteString/8=AQI=":                         func(v interface{}) bool { b, ok := v.([]byte); return ok && len(b) == 2 },
+		"a:String/8=AQI=":                             func(v interface{}) bool { return v == "AQI=" },
 		"a:Guid=72962B91-FA75-4AE6-8D28-B404DC7DAF63": func(v interface{}) bool { g, ok := v.(*ua.GUID); return ok && g != nil },
 		"a:NodeId=ns=1;s=x":                           func(v interface{}) bool { n, ok := v.(*ua.NodeID); return ok && n.String() == "ns=1;s=x" },
 		"a:QualifiedName=q":                           func(v interface{}) bool { q, ok := v.(*ua.QualifiedName); return ok && q.Name == "q" },

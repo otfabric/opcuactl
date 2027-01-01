@@ -205,7 +205,7 @@ func TestReadFxRequest(t *testing.T) {
 	if string(f.CommunicationConfigurations[0].PubSubConfiguration) != `{"Enabled": true}` {
 		t.Errorf("configuration: %s", f.CommunicationConfigurations[0].PubSubConfiguration)
 	}
-	abs := filepath.Join(dir, "ps.json")
+	abs := filepath.ToSlash(filepath.Join(dir, "ps.json"))
 	if _, err := readFxRequest(write("abs.yaml", "commands: [X]\ncommunicationConfigurations: [{pubsubConfigurationFile: \""+abs+"\"}]\n")); err != nil {
 		t.Errorf("absolute path: %v", err)
 	}

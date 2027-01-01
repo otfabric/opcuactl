@@ -1,6 +1,6 @@
 # Examples
 
-Real-world command outputs captured against a **WAGO 750-8102 PFC100 2ETH RS** industrial PLC at `opc.tcp://109.166.142.215:4840`.
+Real-world command outputs captured against a **WAGO 750-8102 PFC100 2ETH RS** industrial PLC. Its address is replaced by `192.0.2.10`, an address for documentation (RFC 5737).
 
 The PLC captures were made with `opcuactl` **v0.3.0**, which used [otfabric/go-opcua](https://github.com/otfabric/go-opcua) v1.6.0 at the time; later sections name the release they were captured with, and the [Version](#version) output is from v0.15.0. The captures have not been refreshed for later releases, so current output may differ in detail, and commands added after v0.5.0 (for example `alarms`, `diagnostics`, `gds pull` and `pubsub config export`, `reserve-ids` and `add-action`) have no captures here; [Where each command is shown](#where-each-command-is-shown) points to their recipes in [RECIPES.md](RECIPES.md), and every flag is in [docs/commands.md](docs/commands.md).
 
@@ -9,7 +9,7 @@ This PLC only offers anonymous / username over `None/None`, and does not support
 > All captured commands use these connection flags:
 > ```bash
 > CONN=(
->   -e opc.tcp://109.166.142.215:4840
+>   -e opc.tcp://192.0.2.10:4840
 >   --auth anonymous
 >   --insecure-no-security
 > )
@@ -202,7 +202,7 @@ $ opcuactl ping "${CONN[@]}" -f json --pretty
 $ opcuactl discover servers "${CONN[@]}"
 
 APPLICATION NAME  APPLICATION URI                                                      TYPE                   DISCOVERY URLS
-OPCUAServer@PUT4  urn:PUT4:WAGO:WAGO%20750-8102%20PFC100%202ETH%20RS%20T:OPCUA:Server  ApplicationTypeServer  opc.tcp://109.166.142.215:4840
+OPCUAServer@PUT4  urn:PUT4:WAGO:WAGO%20750-8102%20PFC100%202ETH%20RS%20T:OPCUA:Server  ApplicationTypeServer  opc.tcp://192.0.2.10:4840
 ```
 
 ### Discover Endpoints
@@ -249,12 +249,12 @@ $ opcuactl discover endpoints "${CONN[@]}" -v -f json --pretty
     ],
     "transportProfile": "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary",
     "applicationUri": "urn:PUT4:WAGO:WAGO%20750-8102%20PFC100%202ETH%20RS%20T:OPCUA:Server",
-    "urlMismatch": "dial=109.166.142.215 ep=PUT4"
+    "urlMismatch": "dial=192.0.2.10 ep=PUT4"
   }
 ]
 ```
 
-> **Verbose mode** adds `applicationUri`, `certThumbprint` (the SHA-1 thumbprint, 40 upper-case hex digits, when a certificate is present), and `urlMismatch` fields. The URL mismatch here shows that we connected to `109.166.142.215` but the server advertises its endpoint as `PUT4` — a common situation with PLCs that use hostnames internally.
+> **Verbose mode** adds `applicationUri`, `certThumbprint` (the SHA-1 thumbprint, 40 upper-case hex digits, when a certificate is present), and `urlMismatch` fields. The URL mismatch here shows that we connected to `192.0.2.10` but the server advertises its endpoint as `PUT4` — a common situation with PLCs that use hostnames internally.
 
 ---
 

@@ -1,5 +1,37 @@
 # opcuactl Releases
 
+## v0.58.0
+
+**Date:** 2027-01-01
+**Previous release:** v0.57.3
+
+### Behaviour changes
+
+- `write --type` and `call --types` refuse a type they do not know with exit code 2. Before, the value was written as a String without an error.
+- `--type guid` writes a Guid. Before, it wrote the text of the Guid as a String.
+- Structured output (`-f json`, `yaml`, `jsonl`) shows a Guid as its text, for example `"72962B91-FA75-4AE6-8D28-B404DC7DAF63"`, and no longer as an object of its parts.
+
+### Added
+
+- The types `sbyte` and `byte` for `--type` and `--types`.
+
+### Changed
+
+- go-opcua v1.98.0 (was v1.97.0). For `serve` this means that the clients of one address have a share of what the server keeps, for example 256 of 1024 Subscriptions and 25000 of 100000 MonitoredItems; the [go-opcua release notes](https://github.com/otfabric/go-opcua/releases/tag/v1.98.0) list them.
+
+### Fixed
+
+- PubSub: a field of type ByteString with a MaxStringLength published the text of its Base64 form instead of its bytes.
+- Windows: a connection that the system aborted ends a command with exit code 4 (transport), not 6 (protocol).
+
+### Tests
+
+- The tests run on linux/arm64, macOS and Windows as well, and `docs/commands.md` is compared with the flags of every command.
+- The interop suite pins opcua-interop v0.29.0.
+- `make vuln` uses a pinned govulncheck.
+
+---
+
 ## v0.57.3
 
 **Date:** 2026-12-31

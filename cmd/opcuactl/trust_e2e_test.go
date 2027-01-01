@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -188,7 +189,7 @@ func TestE2E_CreateCert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st, err := os.Stat(cli.keyFile); err != nil || st.Mode().Perm() != 0o600 {
+	if st, err := os.Stat(cli.keyFile); err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("key file: %v, %v", st, err)
 	}
 	block, _ := pem.Decode(first)
@@ -301,7 +302,7 @@ func TestE2E_MissingFiles(t *testing.T) {
 		{"--security-policy", "auto", "--cert", cli.certFile, "--key", missing, "--trusted-cert", srvID.certFile},
 		{"--security-policy", "auto", "--cert", cli.certFile, "--key", cli.keyFile, "--trusted-cert", missing},
 	} {
-		refused(t, exitInvalidInput, append([]string{"get", "value", "-n", s.node("Int32"), "-e", s.url}, c...), "no such file")
-		refused(t, exitInvalidInput, append([]string{"alarms", "list", "-e", s.url}, c...), "no such file")
+		refused(t, exitInvalidInput, append([]string{"get", "value", "-n", s.node("Int32"), "-e", s.url}, c...), noSuchFile)
+		refused(t, exitInvalidInput, append([]string{"alarms", "list", "-e", s.url}, c...), noSuchFile)
 	}
 }

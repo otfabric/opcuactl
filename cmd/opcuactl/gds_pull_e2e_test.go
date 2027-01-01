@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -256,7 +257,7 @@ func TestE2E_GDSPull(t *testing.T) {
 			t.Fatalf("wait = %+v", res)
 		}
 		st, err := os.Stat(res.KeyFile)
-		if err != nil || st.Mode().Perm() != 0o600 {
+		if err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 			t.Fatalf("key file: %v %v", err, st)
 		}
 		der, _ := os.ReadFile(certFile)
@@ -276,7 +277,7 @@ func TestE2E_GDSPull(t *testing.T) {
 
 		fail(t, 2, "--key-password is for a key pair", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", filepath.Join(dir, "line4.csr"), "--key-password", "x"}, admin...)...)
 		fail(t, 2, "exclude each other", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", "a", "--private-key", "b"}, admin...)...)
-		fail(t, 3, "no such file", append([]string{"gds", "pull", "request", "--yes", appID, "--csr", filepath.Join(dir, "missing.csr")}, admin...)...)
+		fail(t, 3, noSuchFile, append([]string{"gds", "pull", "request", "--yes", appID, "--csr", filepath.Join(dir, "missing.csr")}, admin...)...)
 		fail(t, 2, "invalid --group", append([]string{"gds", "pull", "request", "--yes", appID, "--group", "x y"}, admin...)...)
 		fail(t, 2, "invalid --type", append([]string{"gds", "pull", "request", "--yes", appID, "--type", "dsa"}, admin...)...)
 		fail(t, 9, "DiscoveryAdmin", append([]string{"gds", "pull", "request", "--yes", appID}, anon...)...)

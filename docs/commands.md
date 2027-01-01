@@ -1,6 +1,6 @@
 # Command reference
 
-<!-- Generated from the command tree (`TestDocsyncManifest`) and each command's `--help`. Regenerate it when a command or flag changes. -->
+<!-- `TestCommandsDoc` compares the flag tables with the commands; `OPCUACTL_UPDATE_DOCS=1 go test -run TestCommandsDoc ./cmd/opcuactl` writes them. A new command needs its section first. -->
 
 Every opcuactl command and its flags, as `opcuactl <command> --help` prints them. The [README](../README.md) explains the concepts and walks through the workflows; [RECIPES.md](../RECIPES.md) has longer examples. Exit codes are in [exitcodes.md](exitcodes.md), the JSON output in [json-output.md](json-output.md).
 
@@ -480,7 +480,7 @@ opcuactl call method [flags]
 | `--introspect` |  | Show method argument signatures without calling |
 | `--method` | `string` | Method node ID (required) |
 | `--object` | `string` | Object node ID (required) |
-| `--types` | `string` | Comma-separated type names for argument coercion |
+| `--types` | `string` | Comma-separated types of the arguments (bool\|sbyte\|byte\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json; default string) |
 | `--yes` |  | Make the change without asking (required without a terminal) |
 
 ## opcuactl completion
@@ -2645,6 +2645,7 @@ opcuactl pubsub respond [flags]
 | `--qos` | `uint8` | Broker delivery guarantee: 0 at most once, 1 at least once, 2 exactly once (AMQP: as 1) |
 | `--rate` | `float` | New requests accepted per second; more are dropped (0 = 50) |
 | `--request-address` | `string` | Where the requests go: the request queue on a broker (default: see --topic-prefix); on UDP the Responder's opc.udp:// address (default: --url) |
+| `--response-topic` | `stringArray` | Broker: topic filter (+, #) or AMQP address a request may name as its ResponseAddress, besides the action-response topic of the request queue (repeatable; "#" = any) |
 | `--security-group` | `string` | SecurityGroupId whose keys secure the messages (pulled from the SKS at --endpoint) |
 | `--status` | `string` | StatusCode of the responses (name or number; a Bad status sends no outputs) (default "Good") |
 | `--target` | `stringArray` | Action target ID[:Name] (repeatable; default 1) |
@@ -2961,7 +2962,7 @@ opcuactl serve [flags]
 | `--log-level` | `string` | Server log on stderr (debug\|info\|warn\|error\|off) (default "error") |
 | `--max-operations` | `int` | Operations of one service call at most, e.g. nodes of a Read (BadTooManyOperations beyond); 0 is no limit (default 32) |
 | `--max-sessions` | `int` | Sessions the server keeps at most, activated or not; one client address (IPv4, or an IPv6 /64) gets an eighth of them, at least 1 (BadTooManySessions beyond) (default 100) |
-| `--max-subscriptions` | `int` | Subscriptions of all sessions together at most (BadTooManySubscriptions beyond) (default 1024) |
+| `--max-subscriptions` | `int` | Subscriptions of all sessions together at most, of which the clients of one address have a quarter, or --max-subscriptions-per-session if that is more, up to half (BadTooManySubscriptions beyond) (default 1024) |
 | `--max-subscriptions-per-session` | `int` | Subscriptions of one session at most (BadTooManySubscriptions beyond) (default 64) |
 | `--no-demo` |  | Leave out the demo namespace |
 | `--node-management` |  | Let clients add and delete nodes and references outside namespace 0 |
@@ -3033,6 +3034,6 @@ opcuactl write value [flags]
 | `--dry-run` |  | Validate and parse only, do not send to server |
 | `--index-range` | `string` | OPC UA index range for array writes (e.g. "0:2") |
 | `--node`, `-n` | `string` | Target node ID (required) |
-| `--type` | `string` | Value type (bool\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json\|struct\|ua-json\|ua-xml) (default "string") |
+| `--type` | `string` | Value type (bool\|sbyte\|byte\|int16\|uint16\|int32\|uint32\|int64\|uint64\|float\|double\|string\|bytes\|datetime\|guid\|nodeid\|json\|struct\|ua-json\|ua-xml) (default "string") |
 | `--value` | `string` | Value to write (required) |
 | `--yes` |  | Make the change without asking (required without a terminal) |

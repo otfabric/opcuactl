@@ -117,26 +117,8 @@ func PubSubFieldWithValue(s string) (PubSubFieldValue, error) {
 	if f.Array {
 		return PubSubFieldValue{}, fmt.Errorf("invalid field %q: arrays cannot be published from the command line", s)
 	}
-	_, typ, _ := strings.Cut(spec, ":")
-	v, err := CoerceValue(value, typ)
-	if err != nil {
-		return PubSubFieldValue{}, fmt.Errorf("invalid value for field %q: %w", f.Name, err)
-	}
+	var v interface{}
 	switch f.Type {
-	case ua.TypeIDSByte:
-		n, err := strconv.ParseInt(value, 10, 8)
-		if err != nil {
-			return PubSubFieldValue{}, fmt.Errorf("invalid value for field %q: %w", f.Name, err)
-		}
-		v = int8(n)
-	case ua.TypeIDByte:
-		n, err := strconv.ParseUint(value, 10, 8)
-		if err != nil {
-			return PubSubFieldValue{}, fmt.Errorf("invalid value for field %q: %w", f.Name, err)
-		}
-		v = uint8(n)
-	case ua.TypeIDGUID:
-		v = ua.NewGUID(value)
 	case ua.TypeIDStatusCode:
 		n, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(value), "0x"), 16, 32)
 		if err != nil {
@@ -149,6 +131,12 @@ func PubSubFieldWithValue(s string) (PubSubFieldValue, error) {
 		v = &ua.LocalizedText{Text: value, EncodingMask: ua.LocalizedTextText}
 	case ua.TypeIDVariant, ua.TypeIDDataValue, ua.TypeIDExpandedNodeID:
 		return PubSubFieldValue{}, fmt.Errorf("invalid field %q: type %s cannot be published from the command line", s, BuiltinTypeName(f.Type))
+	default:
+		// The type of the field, and not the text of spec, which can end in
+		// a MaxStringLength.
+		if v, err = CoerceValue(value, BuiltinTypeName(f.Type)); err != nil {
+			return PubSubFieldValue{}, fmt.Errorf("invalid value for field %q: %w", f.Name, err)
+		}
 	}
 	return PubSubFieldValue{Field: f, Value: v}, nil
 }

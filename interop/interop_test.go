@@ -20,20 +20,20 @@ import (
 // InteropRelease is the opcua-interop release whose images and baseline
 // fixture the suite uses. Override one image with
 // OPCUACTL_INTEROP_<ADAPTER>_IMAGE (upper case, "-" as "_").
-const InteropRelease = "v0.28.0"
+const InteropRelease = "v0.29.0"
 
 // images pins the InteropRelease server images by multi-arch index digest
 // (the release's manifest.json), so a re-pushed tag cannot change what the
 // suite tests. dotnet-gds is left out: it is a GDS, not a fixture server.
 var images = map[string]string{
-	"open62541":   "ghcr.io/otfabric/opcua-interop-open62541@sha256:b729c9c162113675661c027ee8e289e681d2dadf763461c9313f24c6c114a9d5",
-	"milo":        "ghcr.io/otfabric/opcua-interop-milo@sha256:0b09ecd29b05d84a7bae42049b8c976a66e5469fdb86d92009ab1a5dbc8d9c70",
-	"async-opcua": "ghcr.io/otfabric/opcua-interop-async-opcua@sha256:8a85442d82dfcf02b3e094241e4e49c4b880dcfb525d8e12bc8b13bf8a8d7564",
-	"dotnet":      "ghcr.io/otfabric/opcua-interop-dotnet@sha256:0b860ee850a2585965354bad20ebf17addac837102eaa1bcf2213e398293ad1a",
-	"node-opcua":  "ghcr.io/otfabric/opcua-interop-node-opcua@sha256:027d206ce773de1d211d10caf81c2451b81d033d75b176308699d6d997bc92e9",
-	"asyncua":     "ghcr.io/otfabric/opcua-interop-asyncua@sha256:bf6784447949d500d7a046c76e7fb87c3c905e07e194dbf90bc32607e859fb1c",
-	"o6-python":   "ghcr.io/otfabric/opcua-interop-o6-python@sha256:ecbfa311ed833f6c43a476290aa36b51c5214d87a4a8d0c4eee3a9d3d9a93a5f",
-	"awcullen":    "ghcr.io/otfabric/opcua-interop-awcullen@sha256:ccfa16588521bea3bcb9ade4fd2db8205cde289bfd54aadf69c880c13e4d0531",
+	"open62541":   "ghcr.io/otfabric/opcua-interop-open62541@sha256:f49e7164e9faac1bfad7f0a44488f021e8bd118b46b1fe3bc2e2193c551645e3",
+	"milo":        "ghcr.io/otfabric/opcua-interop-milo@sha256:f12f661368343f33e2a4a174e026f16c0a4ca6258a0a9194f8b16c8f14af6859",
+	"async-opcua": "ghcr.io/otfabric/opcua-interop-async-opcua@sha256:0201fea457b4a69722418c0075194698d2509b87ed347f6bf9c24718dfd62138",
+	"dotnet":      "ghcr.io/otfabric/opcua-interop-dotnet@sha256:732886d4b86085d93f313cb484a09ffeeb1bde92b4a702da1f96074847610299",
+	"node-opcua":  "ghcr.io/otfabric/opcua-interop-node-opcua@sha256:b7c42ed0f26dcbe78b9877f1c5e09afbb09259075c456359cf926b28fa7a1cf8",
+	"asyncua":     "ghcr.io/otfabric/opcua-interop-asyncua@sha256:3e029d05a2008e34a26e4b6fb7b30059c1da6193914c448e728380f4664fe499",
+	"o6-python":   "ghcr.io/otfabric/opcua-interop-o6-python@sha256:cb27a87c86ba53b2333dbd28cb3535c21b00e16cedd040f597027844e9c5ea5c",
+	"awcullen":    "ghcr.io/otfabric/opcua-interop-awcullen@sha256:f0c229a3de583037f497606a8c4a3148ec865384af411a2dc8ad89c40645e02a",
 }
 
 var adapters = []string{"open62541", "milo", "async-opcua", "dotnet", "node-opcua", "asyncua", "o6-python", "awcullen"}

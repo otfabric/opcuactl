@@ -298,7 +298,7 @@ Examples:
 	cmd.Flags().StringVar(&objectStr, "object", "", "Object node ID (required)")
 	cmd.Flags().StringVar(&methodStr, "method", "", "Method node ID (required)")
 	cmd.Flags().StringArrayVar(&argStrs, "arg", nil, "Method argument value (repeatable)")
-	cmd.Flags().StringVar(&typesStr, "types", "", "Comma-separated type names for argument coercion")
+	cmd.Flags().StringVar(&typesStr, "types", "", "Comma-separated types of the arguments ("+strings.Join(parse.ValueTypes, "|")+"; default string)")
 	cmd.Flags().StringVar(&argJSON, "arg-json", "", "Arguments as a JSON array (e.g. '[5, \"hello\"]'), typed by the InputArguments of the method")
 	cmd.Flags().StringVar(&argFile, "arg-file", "", "Read arguments from a JSON file containing an array")
 	cmd.Flags().BoolVar(&introspect, "introspect", false, "Show method argument signatures without calling")

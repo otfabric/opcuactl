@@ -303,7 +303,7 @@ func TestE2E_GDS(t *testing.T) {
 		if tl := s.srv.TrustList(); len(tl.IssuerCertificates) != 0 || len(tl.IssuerCrls) != 0 {
 			t.Fatalf("issuers = %d", len(tl.IssuerCertificates))
 		}
-		fail(t, 3, "no such file", append([]string{"gds", "trustlist", "add", "--yes", filepath.Join(t.TempDir(), "missing.der")}, admin...)...)
+		fail(t, 3, noSuchFile, append([]string{"gds", "trustlist", "add", "--yes", filepath.Join(t.TempDir(), "missing.der")}, admin...)...)
 	})
 
 	t.Run("set", func(t *testing.T) {
@@ -434,7 +434,7 @@ func TestE2E_GDS(t *testing.T) {
 		wantContains(t, out, "q.csr")
 		fail(t, 2, "invalid --type", append([]string{"gds", "csr", "--type", "dsa"}, admin...)...)
 		fail(t, 6, "CreateSigningRequest", append([]string{"gds", "csr", "--type", "ecc-p256"}, admin...)...)
-		fail(t, 3, "no such file", append([]string{"gds", "csr", "--out", filepath.Join(t.TempDir(), "missing", "x.csr")}, admin...)...)
+		fail(t, 3, noSuchFile, append([]string{"gds", "csr", "--out", filepath.Join(t.TempDir(), "missing", "x.csr")}, admin...)...)
 	})
 
 	t.Run("update-cert with a key", func(t *testing.T) {
@@ -466,7 +466,7 @@ func TestE2E_GDS(t *testing.T) {
 		}
 
 		fail(t, 2, "does not match", append([]string{"gds", "update-cert", "--yes", certFile, "--private-key", cli.keyFile}, admin...)...)
-		fail(t, 3, "no such file", append([]string{"gds", "update-cert", "--yes", certFile, "--private-key", filepath.Join(dir, "missing")}, admin...)...)
+		fail(t, 3, noSuchFile, append([]string{"gds", "update-cert", "--yes", certFile, "--private-key", filepath.Join(dir, "missing")}, admin...)...)
 		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", "--yes", cli.keyFile}, admin...)...)
 		fail(t, 2, "not a certificate", append([]string{"gds", "update-cert", "--yes", certFile, "--issuer", cli.keyFile}, admin...)...)
 		fail(t, 2, "invalid --type", append([]string{"gds", "update-cert", "--yes", certFile, "--type", "dsa"}, admin...)...)
