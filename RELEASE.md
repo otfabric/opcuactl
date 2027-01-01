@@ -2,7 +2,7 @@
 
 ## v0.58.0
 
-**Date:** 2026-12-31
+**Date:** 2027-01-01
 **Previous release:** v0.57.3
 
 ### Behaviour changes
