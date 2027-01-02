@@ -1,5 +1,20 @@
 # opcuactl Releases
 
+## v0.58.1
+
+**Date:** 2027-01-02
+**Previous release:** v0.58.0
+
+### Fixed
+
+- `monitor watch` ends with exit code 4 (transport) and "connection lost" whenever the connection is lost, as its help says. When the watch ended before the client had told of the loss, the command ended with exit code 0 if it had printed a value, and otherwise with exit code 4 and another message.
+
+### Tests
+
+- The interop suite pins opcua-interop v0.29.1 (Eclipse Milo 1.2.1, node-opcua 2.199.3).
+
+---
+
 ## v0.58.0
 
 **Date:** 2027-01-01

@@ -80,6 +80,45 @@ func TestStreamNotificationsStatusChange(t *testing.T) {
 	}
 }
 
+// A lost connection ends monitor watch with exit 4, whether the client tells of
+// it first or the watch ends first, and whether a value was printed before.
+func TestPrintWatch_ConnectionLost(t *testing.T) {
+	value := opcua.ValueChange{NodeID: ua.NewTwoByteNodeID(1), Value: &ua.DataValue{Value: ua.MustVariant(int32(42))}}
+	ended := make(chan string)
+	close(ended)
+	for _, c := range []struct {
+		name   string
+		lost   chan string
+		values int
+		err    error
+	}{
+		{"the watch ends first, no value", make(chan string), 0, ua.StatusBadConnectionClosed},
+		{"the watch ends first, after a value", make(chan string), 1, ua.StatusBadConnectionClosed},
+		{"the client tells first", ended, 0, context.Canceled},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			watch := func(yield func(opcua.ValueChange, error) bool) {
+				for range c.values {
+					if !yield(value, nil) {
+						return
+					}
+				}
+				yield(opcua.ValueChange{}, c.err)
+			}
+			var err error
+			stderr := captureStderr(t, func() {
+				err = printWatch(context.Background(), &lines{flags: &watchFlags{}}, c.lost, watch, "watching i=1")
+			})
+			if got := ExitCode(err); got != exitTransport {
+				t.Fatalf("exit %d, want %d (%v)", got, exitTransport, err)
+			}
+			if !strings.Contains(stderr, "watching i=1: connection lost") {
+				t.Errorf("stderr %q", stderr)
+			}
+		})
+	}
+}
+
 // transferServer is a test server that reports the subscription id of every
 // CreateMonitoredItems it answered.
 //
