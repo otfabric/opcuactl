@@ -5,6 +5,7 @@ package opcuactl
 import (
 	"context"
 	"fmt"
+	"iter"
 	"strings"
 	"time"
 
@@ -66,27 +67,39 @@ Examples:
 			}()
 
 			out := &lines{flags: &wf}
-			for ch, err := range c.WatchValues(watchCtx, wf.interval, nodeIDs...) {
-				if ctx.Err() != nil {
-					break
-				}
-				select {
-				case <-lost:
-					err := exitCodef(exitTransport, "watching %s: connection lost", strings.Join(nodes, ", "))
-					format.Errf("%v", err)
-					return err
-				default:
-				}
-				if done, err := printWatched(out, ch, err); done {
-					return err
-				}
-			}
-			return nil
+			return printWatch(ctx, out, lost, c.WatchValues(watchCtx, wf.interval, nodeIDs...), "watching "+strings.Join(nodes, ", "))
 		},
 	}
 	cmd.Flags().StringArrayVarP(&nodes, "node", "n", nil, "Node ID to watch (repeatable)")
 	wf.register(cmd, time.Second, "samples")
 	return cmd
+}
+
+// printWatch prints the values of watch until ctx is done, --count is reached,
+// the watch fails or the connection is lost: that is exitTransport, whatever
+// was printed before. The client tells of the loss on lost, and ends the watch
+// with an error of its own, in either order.
+func printWatch(ctx context.Context, out *lines, lost <-chan string, watch iter.Seq2[opcua.ValueChange, error], what string) error {
+	for ch, err := range watch {
+		if ctx.Err() != nil {
+			return nil
+		}
+		gone := connectionLost(err)
+		select {
+		case <-lost:
+			gone = true
+		default:
+		}
+		if gone {
+			err := exitCodef(exitTransport, "%s: %s", what, lostConnection)
+			format.Errf("%v", err)
+			return err
+		}
+		if done, err := printWatched(out, ch, err); done {
+			return err
+		}
+	}
+	return nil
 }
 
 // printWatched prints a watched value or takes the error of the watch, and
