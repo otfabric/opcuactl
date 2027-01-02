@@ -693,3 +693,17 @@ func TestE2E_ServeLogClients(t *testing.T) {
 		}
 	}
 }
+
+// TestE2E_ServeMonitorClock: the clock of the server, which the examples of
+// monitor value read, reports more than its first value.
+func TestE2E_ServeMonitorClock(t *testing.T) {
+	s := startServe(t, "--security-policy", "None", "--log-level", "off")
+	out, errOut, err := runCLI(t, "monitor", "value", "-e", s.info.Endpoints[0].EndpointURL, "-n", "i=2258",
+		"--insecure-no-security", "--count", "2", "--duration", "20s", "--jsonl")
+	if err != nil {
+		t.Fatalf("monitor value: %v\n%s", err, errOut)
+	}
+	if lines := strings.Count(strings.TrimSpace(out), "\n") + 1; lines != 2 {
+		t.Errorf("%d values of the clock, want 2:\n%s", lines, out)
+	}
+}

@@ -1,5 +1,24 @@
 # opcuactl Releases
 
+## v0.58.2
+
+**Date:** 2027-01-02
+**Previous release:** v0.58.1
+
+### Fixed
+
+- `serve`: a client that monitors the ServerStatus, such as `monitor value -n i=2258` (the clock) or `-n i=2259` (the State), gets the changes; before it got the first value only. From go-opcua v1.98.1.
+
+### Documentation
+
+- `serve --uajson`: the examples of the help, the README and RECIPES.md have `--insecure-no-security`, without which `serve` offers no wss-uajson endpoint.
+
+### Dependencies
+
+- go-opcua v1.98.1 (was v1.98.0).
+
+---
+
 ## v0.58.1
 
 **Date:** 2027-01-02
