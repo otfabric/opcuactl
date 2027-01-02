@@ -1418,8 +1418,9 @@ opcuactl get value -e opc.tcp://localhost:4840 -n "ns=1;s=Demo.String" \
   --security-policy Basic256Sha256 --security-mode SignAndEncrypt --cert client.pem --key client.key \
   --trusted-cert server.pem --auth username --username operator --password-file operator.txt
 
-# opc.wss and opc.https next to opc.tcp, with their UA JSON mappings; the RSA certificate serves TLS
-opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --cert-out server.pem
+# opc.wss and opc.https next to opc.tcp, with their UA JSON mappings; the RSA certificate serves TLS.
+# wss-uajson exists without message security only, so it needs --insecure-no-security
+opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --insecure-no-security --cert-out server.pem
 opcuactl get value -e opc.wss://localhost:4843 --transport wss-uajson --tls-ca server.pem -n "ns=1;s=Demo.Sine"
 opcuactl monitor value -e opc.https://localhost:4443 --transport https-uajson --tls-ca server.pem -n "ns=1;s=Demo.Counter"
 
@@ -1439,7 +1440,7 @@ opcuactl serve --listen 127.0.0.1:0 -q
 | `--listen` | `opc.tcp://0.0.0.0:4840` | opc.tcp address (`opc.tcp://host:port` or `host:port`; port 0 picks a free one) |
 | `--hostname` | host of `--listen` | Host of the endpoint URLs; for a wildcard `--listen` the name of the machine |
 | `--wss`, `--https` | off | Also listen for `opc.wss` (WebSocket over TLS) and `opc.https` (UA Binary over HTTPS) on `host:port` |
-| `--uajson` | off | Serve wss-uajson and https-uajson on those listeners as well |
+| `--uajson` | off | Serve wss-uajson and https-uajson on those listeners as well; wss-uajson has no message security (TLS protects it) and is offered with `--insecure-no-security` only |
 | `--tls-cert`, `--tls-key` | the RSA application certificate | TLS certificate of `opc.wss` / `opc.https` (PEM) |
 | `--insecure-no-security` | off | Offer endpoints without message security; needed for `--security-policy None` and adds None to the default policies |
 | `--security-policy` | `Basic256Sha256` | Policies to offer (repeatable or comma-separated): `None`, `Basic256Sha256`, `Aes128Sha256RsaOaep`, `Aes256Sha256RsaPss`, `ECC_nistP256`, …, `ECC_curve448` |

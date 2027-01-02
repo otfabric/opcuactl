@@ -1234,7 +1234,7 @@ opcuactl gds pull unregister "${GDS[@]}" "$APP" --yes           # also revokes i
 **Start it** with opc.tcp, opc.wss and opc.https, the UA JSON mappings, a user, the client certificate it trusts, and the certificate saved for the clients:
 
 ```sh
-opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson \
+opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --insecure-no-security \
   --user operator:secret --trusted-cert ./pki/client.pem --cert-out ./pki/server.pem --key-out ./pki/server.key
 # Application URI:  urn:myhost:opcuactl:serve
 # Demo namespace:   ns=1 urn:otfabric:opcuactl:demo (ns=1;s=Demo.Counter, ...)
@@ -1248,6 +1248,7 @@ opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson \
 
 ```sh
 EP=opc.tcp://localhost:4840
+export OPCUACTL_INSECURE_NO_SECURITY=true   # without message security, as serve offers it here
 opcuactl browse children -e $EP -n "ns=1;s=Demo"
 opcuactl monitor value -e $EP -n "ns=1;s=Demo.Counter" -n "ns=1;s=Demo.Sine" --count 10
 opcuactl call method -e $EP --object "ns=1;s=Demo" --method "ns=1;s=Demo.Add" --arg 2 --arg 40 --types int32,int32 --yes
@@ -1278,7 +1279,7 @@ opcuactl get value -e $EP -n "ns=1;s=Demo.String" \
   --auth username --username operator --password-file operator.txt
 ```
 
-**UA JSON** over the same listeners: wss-uajson is None only (TLS protects it), https-uajson also signs the session with Basic256Sha256. The server certificate is the TLS certificate, so it is the `--tls-ca` too:
+**UA JSON** over the same listeners: wss-uajson is None only (TLS protects it), so `serve` offers it with `--insecure-no-security`; https-uajson also signs the session with Basic256Sha256. The server certificate is the TLS certificate, so it is the `--tls-ca` too:
 
 ```sh
 opcuactl discover endpoints -e opc.wss://localhost:4843 --tls-ca ./pki/server.pem --transport-profile wss-uajson

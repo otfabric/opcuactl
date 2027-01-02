@@ -108,7 +108,8 @@ SIGTERM, or for --duration.
 The server listens on --listen (opc.tcp, default ` + defaultServeListen + `) and,
 with --wss and --https, on opc.wss (WebSocket over TLS) and opc.https (UA
 Binary over HTTPS) as well; --uajson adds the UA JSON mappings wss-uajson and
-https-uajson on those listeners. The endpoint URLs carry --hostname (default:
+https-uajson on those listeners, wss-uajson with --insecure-no-security only as
+it has no message security but TLS. The endpoint URLs carry --hostname (default:
 the host of --listen, or the name of this machine when that is a wildcard
 address).
 
@@ -171,7 +172,7 @@ Examples:
   opcuactl serve --listen opc.tcp://127.0.0.1:4840 --insecure-no-security --security-policy None
   opcuactl serve --cert-out server.pem --key-out server.key --trusted-cert client.pem --user operator:secret
   opcuactl serve --cert server.pem --key server.key --trust-dir ./pki/trusted
-  opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --cert-out server.pem
+  opcuactl serve --wss 0.0.0.0:4843 --https 0.0.0.0:4443 --uajson --insecure-no-security --cert-out server.pem
   opcuactl serve --nodeset Opc.Ua.Di.NodeSet2.xml --nodeset machine.xml --format json
   opcuactl serve --lds --listen opc.tcp://0.0.0.0:4840 --no-demo
   opcuactl serve --listen opc.tcp://0.0.0.0:4841 --register-with opc.tcp://lds.example:4840`,
